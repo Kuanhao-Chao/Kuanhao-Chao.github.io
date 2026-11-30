@@ -6,26 +6,34 @@
 
 import { ALGORITHMS } from './algorithms';
 
+const educationParagraph =
+  'I earned my Ph.D. in Computer Science from Johns Hopkins University in August 2025, advised by Steven Salzberg and Mihaela Pertea at the Center for Computational Biology. I also hold a B.S. in Electrical Engineering from National Taiwan University.';
+
 const bioParagraphs = [
-  'I’m a Senior Deep Learning/AI Engineer at the Illumina AI Lab. I develop machine-learning models and open-source software to understand gene regulation, RNA splicing, and the effects of genetic variation. My work spans sequence-to-function modeling and DNA language models, alongside methods for genome annotation and pangenome analysis.',
-  'I earned my Ph.D. in Computer Science from Johns Hopkins University in August 2025, advised by Steven Salzberg and Mihaela Pertea at the Center for Computational Biology. I also hold a B.S. in Electrical Engineering from National Taiwan University.',
+  'I’m a Machine Learning Scientist at Calico Life Sciences LLC (Alphabet Inc.). I build sequence-to-function models and DNA language models to study gene regulation, RNA splicing, and the effects of genetic variants. My open-source work includes tools for genome annotation and pangenome analysis.',
+  educationParagraph,
 ] as const;
+
+const terminalBio = [
+  'I’m a Machine Learning Scientist in the Kelley Lab at Calico Life Sciences LLC, a subsidiary of Alphabet Inc. I develop machine-learning models and open-source software to understand gene regulation, RNA splicing, and the effects of genetic variation. My work spans sequence-to-function modeling and DNA language models, alongside methods for genome annotation and pangenome analysis.',
+  educationParagraph,
+].join(' ');
 
 export const site = {
   name: 'Kuan-Hao Chao',
   nameZh: '趙冠豪',
-  role: 'Senior Deep Learning/AI Engineer, Illumina AI Lab',
+  role: 'Machine Learning Scientist, Calico Life Sciences LLC',
   shortRole: 'Computational biologist',
   // Shared headline for the homepage and terminal profile.
   tagline: 'I build models and tools to understand how genomes work.',
   bioParagraphs,
   // Preserve the plain-text contract used by both terminal experiences.
-  bio: bioParagraphs.join(' '),
+  bio: terminalBio,
   philosophy: 'Build what you need, use what you build.',
   url: 'https://khchao.com',
   email: 'kuanhao.chao@gmail.com',
   description:
-    'Kuan-Hao Chao is a computational biologist and Senior Deep Learning/AI Engineer at the Illumina AI Lab, working on AI for genomics: sequence-to-function models, genome annotation, and DNA language models.',
+    'Kuan-Hao Chao is a computational biologist and Machine Learning Scientist at Calico Life Sciences LLC, working on AI for genomics: sequence-to-function models, genome annotation, and DNA language models.',
 };
 
 /**
@@ -33,8 +41,12 @@ export const site = {
  * Knowledge-Graph signal stays in sync with the rendered bio/CV.
  */
 export const identity = {
-  jobTitle: 'Senior Deep Learning/AI Engineer',
-  worksFor: { name: 'Illumina', url: 'https://www.illumina.com' },
+  jobTitle: 'Machine Learning Scientist',
+  worksFor: {
+    name: 'Calico Life Sciences LLC',
+    url: 'https://www.calicolabs.com/',
+    parentOrganization: { name: 'Alphabet Inc.', url: 'https://abc.xyz/' },
+  },
   alumniOf: [
     { name: 'Johns Hopkins University', url: 'https://www.jhu.edu' },
     { name: 'National Taiwan University', url: 'https://www.ntu.edu.tw/english/' },

@@ -10,10 +10,17 @@ export type Position = {
 
 export const experience: Position[] = [
   {
+    role: 'Machine Learning Scientist',
+    org: 'Calico Life Sciences LLC',
+    unit: 'Kelley Lab',
+    period: 'Nov 2026 – Present',
+    url: 'https://www.calicolabs.com/',
+  },
+  {
     role: 'Senior Deep Learning/AI Engineer',
     org: 'Illumina',
     unit: 'AI Lab',
-    period: 'Aug 2025 – Present',
+    period: 'Aug 2025 – Nov 2026',
     url: 'https://www.illumina.com/informatics/ai-in-genomics.html',
   },
   {

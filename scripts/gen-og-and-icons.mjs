@@ -59,12 +59,13 @@ const overlay = Buffer.from(`
   <rect x="0" y="0" width="14" height="${H}" fill="${C.accent}"/>
   <circle cx="${cxc}" cy="${cyc}" r="${D / 2 + 13}" fill="none" stroke="${C.accent}" stroke-width="3" opacity="0.55"/>
   <g font-family="${FONT}">
-    <text x="92" y="214" font-size="23" font-weight="600" letter-spacing="4" fill="${C.accent}">COMPUTATIONAL BIOLOGIST</text>
-    <text x="90" y="308" font-size="76" font-weight="700" fill="${C.ink}">Kuan-Hao Chao</text>
-    <text x="92" y="362" font-size="29" font-weight="600" fill="${C.ink}">Senior Deep Learning/AI Engineer, Illumina AI Lab</text>
-    <text x="92" y="424" font-size="23" font-weight="400" fill="${C.muted}">AI for genomics — sequence-to-function models,</text>
-    <text x="92" y="458" font-size="23" font-weight="400" fill="${C.muted}">genome annotation &amp; DNA language models.</text>
-    <text x="92" y="536" font-size="28" font-weight="700" fill="${C.accent}">khchao.com</text>
+    <text x="92" y="196" font-size="23" font-weight="600" letter-spacing="4" fill="${C.accent}">COMPUTATIONAL BIOLOGIST</text>
+    <text x="90" y="286" font-size="76" font-weight="700" fill="${C.ink}">Kuan-Hao Chao</text>
+    <text x="92" y="344" font-size="29" font-weight="600" fill="${C.ink}">Machine Learning Scientist</text>
+    <text x="92" y="382" font-size="25" font-weight="500" fill="${C.ink}">Calico Life Sciences LLC</text>
+    <text x="92" y="440" font-size="23" font-weight="400" fill="${C.muted}">AI for genomics — sequence-to-function models,</text>
+    <text x="92" y="474" font-size="23" font-weight="400" fill="${C.muted}">genome annotation &amp; DNA language models.</text>
+    <text x="92" y="546" font-size="28" font-weight="700" fill="${C.accent}">khchao.com</text>
   </g>
 </svg>`);
 
@@ -111,7 +112,7 @@ const manifest = {
   name: 'Kuan-Hao Chao',
   short_name: 'KH Chao',
   description:
-    'Kuan-Hao Chao — computational biologist and Senior Deep Learning/AI Engineer at the Illumina AI Lab.',
+    'Kuan-Hao Chao — computational biologist and Machine Learning Scientist at Calico Life Sciences LLC.',
   start_url: '/',
   display: 'minimal-ui',
   background_color: C.bg,

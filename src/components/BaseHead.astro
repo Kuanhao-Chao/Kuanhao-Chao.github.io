@@ -38,6 +38,11 @@ const personLd = {
     '@type': 'Organization',
     name: identity.worksFor.name,
     url: identity.worksFor.url,
+    parentOrganization: {
+      '@type': 'Organization',
+      name: identity.worksFor.parentOrganization.name,
+      url: identity.worksFor.parentOrganization.url,
+    },
   },
   alumniOf: identity.alumniOf.map((a) => ({
     '@type': 'CollegeOrUniversity',

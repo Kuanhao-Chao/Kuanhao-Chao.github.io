@@ -1,7 +1,7 @@
 # khchao.com
 
 Personal academic website for **Kuan-Hao Chao** — computational biologist and
-Senior Deep Learning/AI Engineer at the Illumina AI Lab.
+Machine Learning Scientist at Calico Life Sciences LLC.
 
 Built with [Astro](https://astro.build) (content collections, zero client-side
 frameworks), self-hosted variable fonts, and a small CSS design-token system.

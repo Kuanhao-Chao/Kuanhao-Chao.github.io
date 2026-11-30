@@ -35,7 +35,7 @@ const tools = software
   .map((t) => t.name.toLowerCase().replace(/\s+/g, '-'));
 
 const demo = [
-  { cmd: 'whoami', out: [site.name, `${identity.jobTitle}, ${identity.worksFor.name} AI Lab`] },
+  { cmd: 'whoami', out: [site.name, site.role] },
   ...(newestNews
     ? [
         {

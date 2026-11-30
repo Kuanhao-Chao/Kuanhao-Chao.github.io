@@ -82,7 +82,7 @@ export async function GET() {
   add('/home/khc/about.txt', {
     title: 'About',
     href: '/',
-    keywords: `${identity.alternateNames.join(' ')} ${identity.jobTitle} ${identity.worksFor.name}`,
+    keywords: `${identity.alternateNames.join(' ')} ${identity.jobTitle} ${identity.worksFor.name} ${identity.worksFor.parentOrganization.name} Kelley Lab`,
     body: [
       `${site.name} (${site.nameZh}) — ${site.role}`,
       '',
@@ -114,7 +114,7 @@ export async function GET() {
     title: 'Experience',
     href: '/cv/',
     keywords:
-      'job work employment position career engineer scientist illumina calico academia sinica anu ntu',
+      'job work employment position career engineer scientist illumina calico alphabet kelley academia sinica anu ntu',
     body: experience
       .map((p) => `${p.period}\n  ${p.role}\n  ${p.org}${p.unit ? ` — ${p.unit}` : ''}`)
       .join('\n\n'),

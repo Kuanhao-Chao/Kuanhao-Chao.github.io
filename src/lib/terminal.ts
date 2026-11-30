@@ -154,8 +154,11 @@ export const HOME = '/home/khc';
 export const USER = 'khc';
 export const HOST = 'genome';
 
-/** Illumina AI Lab start date — the shell's notional boot time for `uptime`. */
-const BOOT_ISO = '2025-08-01T09:00:00Z';
+/** Calico Life Sciences LLC start date — the shell's notional boot time for `uptime`. */
+const BOOT_ISO = '2026-11-30T09:00:00Z';
+
+const uptimeDays = (now: Date) =>
+  Math.max(0, Math.floor((now.getTime() - Date.parse(BOOT_ISO)) / 86_400_000));
 
 export function createShell(index: TermIndex | null = null): ShellState {
   return { cwd: HOME, history: [], histIndex: 0, chatMode: false, index };
@@ -291,13 +294,15 @@ export function tokenize(text: string): string[] {
  * a genuine term match.
  */
 const EXPANSIONS: Record<string, string[]> = {
-  work: ['illumina', 'engineer', 'experience'],
-  works: ['illumina', 'engineer', 'experience'],
-  working: ['illumina', 'engineer', 'experience'],
-  job: ['illumina', 'engineer', 'experience'],
-  employer: ['illumina', 'experience'],
-  company: ['illumina', 'experience'],
-  role: ['illumina', 'engineer', 'experience'],
+  work: ['calico', 'scientist', 'experience'],
+  works: ['calico', 'scientist', 'experience'],
+  working: ['calico', 'scientist', 'experience'],
+  job: ['calico', 'scientist', 'experience'],
+  employer: ['calico', 'experience'],
+  company: ['calico', 'experience'],
+  role: ['calico', 'scientist', 'experience'],
+  alphabet: ['calico', 'experience'],
+  kelley: ['calico', 'shorkie', 'experience'],
   career: ['experience', 'education'],
   phd: ['hopkins', 'dissertation', 'education'],
   doctorate: ['hopkins', 'dissertation', 'education'],
@@ -3221,11 +3226,16 @@ export const COMMANDS: Record<string, Cmd> = {
   uptime: {
     summary: 'how long this shell has been running',
     run: ({ now }) => {
-      const days = Math.floor((now.getTime() - Date.parse(BOOT_ISO)) / 86_400_000);
+      const bootMs = Date.parse(BOOT_ISO);
+      const days = uptimeDays(now);
       const time = now.toISOString().slice(11, 19);
+      const note =
+        now.getTime() < bootMs
+          ? ' (scheduled boot: Nov 30, 2026 — Calico Life Sciences LLC start date)'
+          : ' (booted the day the Calico Life Sciences LLC job started)';
       return [
         { text: ` ${time} up ${days} days,  1 user,  load average: 0.42, 0.71, 1.03` },
-        { text: ' (booted the day the Illumina AI Lab job started)', tone: 'dim' },
+        { text: note, tone: 'dim' },
       ];
     },
   },
@@ -3282,7 +3292,7 @@ export const COMMANDS: Record<string, Cmd> = {
     run: ({ index, now, narrow }) => {
       const id = index.identity;
       const s = index.stats;
-      const days = Math.floor((now.getTime() - Date.parse(BOOT_ISO)) / 86_400_000);
+      const days = uptimeDays(now);
       const papersLine =
         s.papers !== undefined
           ? `Papers:     ${s.publications} (${s.papers} lit summaries)`
@@ -3509,7 +3519,7 @@ export const COMMANDS: Record<string, Cmd> = {
     summary: 'display cluster and node resource statistics',
     run: ({ now }) => {
       const time = now.toISOString().slice(11, 19);
-      const days = Math.max(1, Math.floor((now.getTime() - Date.parse(BOOT_ISO)) / 86_400_000));
+      const days = Math.max(1, uptimeDays(now));
       return [
         { text: `top - ${time} up ${days} days, 1 user, load average: 4.12, 3.85, 3.40`, tone: 'head' },
         { text: 'Tasks: 148 total, 5 running, 143 sleeping, 0 stopped, 0 zombie' },
@@ -4114,11 +4124,11 @@ export const COMMANDS: Record<string, Cmd> = {
       if (!url) return err('curl: try `curl wttr.in` or `curl khchao.com`');
       if (url.includes('wttr.in') || url === 'weather') {
         return [
-          { text: 'Weather report: San Diego, CA (Illumina AI Lab)', tone: 'head' },
-          { text: '   \\  /       Partly cloudy' },
-          { text: ' _ /""\\ _    72 °F (22 °C)' },
-          { text: '   \\__/       Wind: 8 mph WSW' },
-          { text: '   /  \\       Humidity: 62% · UV: 6' },
+          { text: 'Weather report: South San Francisco, CA (Calico Life Sciences LLC — Kelley Lab)', tone: 'head' },
+          { text: '   \\  /       Partly cloudy · Bay breeze' },
+          { text: ' _ /""\\ _    61 °F (16 °C)' },
+          { text: '   \\__/       Wind: 11 mph WNW' },
+          { text: '   /  \\       Humidity: 68% · UV: 4' },
           { text: '' },
           { text: 'Weather report: Baltimore, MD (Johns Hopkins University)', tone: 'head' },
           { text: '  \\  /        Sunny' },
@@ -4141,7 +4151,7 @@ export const COMMANDS: Record<string, Cmd> = {
       return [
         { text: `HTTP/2 200 OK (${url})`, tone: 'ok' },
         { text: '<!DOCTYPE html><html><head><title>khchao.com</title></head>' },
-        { text: '<body>Kuan-Hao Chao — Senior Deep Learning/AI Engineer</body></html>' },
+        { text: '<body>Kuan-Hao Chao — Machine Learning Scientist, Calico Life Sciences LLC</body></html>' },
       ];
     },
   },
@@ -4158,7 +4168,7 @@ export const COMMANDS: Record<string, Cmd> = {
       { text: 'NVIDIA_VISIBLE_DEVICES=all' },
       { text: 'GENOME_REF=T2T-CHM13v2.0' },
       { text: 'SLURM_JOB_ID=849201' },
-      { text: 'SLURM_NODELIST=illumina-ai-node-[01-04]' },
+      { text: 'SLURM_NODELIST=calico-ml-node-[01-04]' },
       { text: 'PATH=/home/khc/software:/usr/local/bin:/usr/bin:/bin' },
     ],
   },
@@ -4744,10 +4754,14 @@ export const COMMANDS: Record<string, Cmd> = {
       if (sub === 'log' || sub === 'tree' || sub === 'graph') {
         return [
           {
-            text: '*   commit f94b1e (HEAD -> main, tag: v2026.11) 1st place — 2026 Virtual Cell Challenge (CellularAI, Illumina BioInsight AI Lab)',
+            text: '*   commit c11a30 (HEAD -> main, tag: v2026.11.30) Joined Calico Life Sciences LLC — Kelley Lab as Machine Learning Scientist (Nov 2026)',
             tone: 'head',
           },
-          { text: '|\\  Author: Kuan-Hao Chao <kuanhao.chao@gmail.com> · Nov 2026', tone: 'dim' },
+          { text: '|\\  Author: Kuan-Hao Chao <kuanhao.chao@gmail.com> · South San Francisco, CA (Alphabet Inc.)', tone: 'dim' },
+          {
+            text: '| * commit f94b1e 1st place — 2026 Virtual Cell Challenge (CellularAI, Illumina BioInsight AI Lab · Nov 2026)',
+            tone: 'accent',
+          },
           { text: '| * commit e72a04 SpliceAI2 preprint & SpliceCOV published in Genes (Oct 2026)', tone: 'accent' },
           { text: '* | commit d48c91 Genome-wide OpenSpliceAI vs SpliceAI SNV technical report (Sep 2026)', tone: 'ok' },
           { text: '|/  commit c31f6a T2T Q100 diploid HG002 benchmark published in Cell (Aug 2026)', tone: 'dim' },
@@ -4756,7 +4770,7 @@ export const COMMANDS: Record<string, Cmd> = {
             tone: 'head',
           },
           {
-            text: '*   commit a05d77 Joined Illumina AI Lab as Senior Deep Learning/AI Engineer (Aug 2025)',
+            text: '*   commit a05d77 Senior Deep Learning/AI Engineer, Illumina AI Lab (Aug 2025 – Nov 2026)',
             tone: 'ok',
           },
           {
@@ -4784,7 +4798,7 @@ export const COMMANDS: Record<string, Cmd> = {
         ];
       }
       if (sub === 'status') {
-        const role = index?.identity?.role || 'Senior Deep Learning/AI Engineer, Illumina AI Lab';
+        const role = index?.identity?.role || 'Machine Learning Scientist, Calico Life Sciences LLC';
         return [
           { text: 'On branch main', tone: 'ok' },
           { text: "Your branch is up to date with 'origin/main'." },
@@ -4793,7 +4807,7 @@ export const COMMANDS: Record<string, Cmd> = {
           { text: `  Role:    ${role}` },
           { text: '  Degree:  Ph.D. in Computer Science, Johns Hopkins University (Salzberg & Pertea)' },
           { text: '  Focus:   Sequence-to-function models, RNA splicing, DNA LMs, virtual cells, genome annotation' },
-          { text: '  Recent:  2026 Virtual Cell Challenge (1st place, CellularAI) · SpliceAI2 · SpliceCOV · Shorkie' },
+          { text: '  Recent:  Joined Calico Life Sciences LLC (Nov 2026) · 2026 Virtual Cell Challenge (1st place) · SpliceAI2 · Shorkie' },
           { text: '' },
           { text: 'nothing to commit, working tree clean (actively building & publishing)', tone: 'dim' },
         ];

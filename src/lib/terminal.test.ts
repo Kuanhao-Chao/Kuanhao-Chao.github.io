@@ -37,13 +37,13 @@ const fixture = (): TermIndex => ({
   identity: {
     name: 'Kuan-Hao Chao',
     nameZh: '趙冠豪',
-    role: 'Senior Deep Learning/AI Engineer, Illumina AI Lab',
+    role: 'Machine Learning Scientist, Calico Life Sciences LLC',
     email: 'kuanhao.chao@gmail.com',
     tagline: 'Building machine learning for genomics.',
     philosophy: 'Build what you need, use what you build.',
     bio: 'I build machine learning for genomics.',
-    jobTitle: 'Senior Deep Learning/AI Engineer',
-    worksFor: 'Illumina',
+    jobTitle: 'Machine Learning Scientist',
+    worksFor: 'Calico Life Sciences LLC',
     alumniOf: ['Johns Hopkins University', 'National Taiwan University'],
     knowsAbout: ['Genomics', 'Deep learning'],
     alternateNames: ['趙冠豪', 'Kuanhao Chao'],
@@ -105,7 +105,7 @@ const fixture = (): TermIndex => ({
       title: 'About',
       href: '/',
       kind: 'file',
-      text: 'Kuan-Hao Chao machine learning for genomics Illumina',
+      text: 'Kuan-Hao Chao machine learning for genomics Calico Life Sciences LLC',
     },
     // News chunks deliberately share the digest's path — the shape that made the
     // offline answer print the wrong file before `kind` was consulted.
@@ -520,7 +520,7 @@ describe('history navigation', () => {
 describe('wrapText', () => {
   it('never emits a line longer than the column budget', () => {
     const prose =
-      'Kuan-Hao Chao works on sequence to function models, genome annotation, and DNA language models at the Illumina AI Lab.';
+      'Kuan-Hao Chao works on sequence to function models, genome annotation, and DNA language models at Calico Life Sciences LLC.';
     for (const line of wrapText(prose, 40)) expect(line.length).toBeLessThanOrEqual(40);
   });
 
@@ -803,15 +803,19 @@ describe('query expansion', () => {
       title: 'Experience',
       href: '/cv/',
       kind: 'file',
-      text: 'Senior Deep Learning/AI Engineer Illumina AI Lab Aug 2025 Present',
+      text: 'Machine Learning Scientist Calico Life Sciences LLC Kelley Lab Nov 2026 Present Senior Deep Learning/AI Engineer Illumina AI Lab Aug 2025 Nov 2026',
     });
     index.fs[`${HOME}/cv/experience.txt`] = {
       title: 'Experience',
-      body: 'Aug 2025 – Present\n  Senior Deep Learning/AI Engineer\n  Illumina — AI Lab',
+      body:
+        'Nov 2026 – Present\n  Machine Learning Scientist\n  Calico Life Sciences LLC — Kelley Lab\n\n' +
+        'Aug 2025 – Nov 2026\n  Senior Deep Learning/AI Engineer\n  Illumina — AI Lab',
       href: '/cv/',
       kind: 'file',
     };
-    expect(joined(offlineAnswer(index, 'who does he work for?'))).toContain('Illumina');
+    expect(joined(offlineAnswer(index, 'who does he work for?'))).toContain('Calico');
+    expect(joined(offlineAnswer(index, 'alphabet'))).toContain('Calico');
+    expect(joined(offlineAnswer(index, 'kelley'))).toContain('Calico');
   });
 
   it('does not let an expansion outrank a direct term match', () => {
@@ -904,10 +908,19 @@ describe('the offline brain', () => {
   });
 
   it('never returns an empty answer for a query that matched something', () => {
-    for (const q of ['lifton', 'splam', 'genomics', 'illumina', 'chao']) {
-      const lines = offlineAnswer(fixture(), q);
+    const index = fixture();
+    index.chunks.push({
+      path: `${HOME}/news.txt`,
+      title: '1st place in the 2026 Virtual Cell Challenge',
+      href: '/news/',
+      kind: 'news',
+      text: 'Illumina BioInsight AI Lab team CellularAI 2026 Virtual Cell Challenge',
+    });
+    for (const q of ['lifton', 'splam', 'genomics', 'calico', 'illumina', 'chao']) {
+      const lines = offlineAnswer(index, q);
       expect(lines.length, `"${q}" produced nothing`).toBeGreaterThan(1);
       expect(joined(lines).trim(), `"${q}" produced blank text`).not.toBe('');
+      expect(lines.some((l) => l.text === 'sources'), `"${q}" should cite a source`).toBe(true);
     }
   });
 
@@ -1152,17 +1165,23 @@ describe('unix utilities and content navigation commands', () => {
 
   it('curl command fetches weather and simulated API endpoints', () => {
     const weather = exec(shell(), 'curl wttr.in');
-    expect(joined(weather.lines)).toContain('Weather report: San Diego');
+    expect(joined(weather.lines)).toContain('Weather report: South San Francisco');
+    expect(joined(weather.lines)).toContain('Calico Life Sciences LLC');
+    expect(joined(weather.lines)).toContain('Kelley Lab');
     expect(joined(weather.lines)).toContain('Weather report: Baltimore');
 
     const gh = exec(shell(), 'curl github.com/gffbase');
     expect(joined(gh.lines)).toContain('Kuanhao-Chao');
+
+    const home = exec(shell(), 'curl khchao.com');
+    expect(joined(home.lines)).toContain('Machine Learning Scientist, Calico Life Sciences LLC');
   });
 
   it('env command outputs cluster environment variables', () => {
     const out = exec(shell(), 'env');
     expect(joined(out.lines)).toContain('USER=khc');
     expect(joined(out.lines)).toContain('CUDA_VISIBLE_DEVICES=0,1,2,3');
+    expect(joined(out.lines)).toContain('SLURM_NODELIST=calico-ml-node-[01-04]');
   });
 
   it('sort, uniq, less, and more inspect files', () => {
@@ -1210,6 +1229,9 @@ describe('unix utilities and content navigation commands', () => {
     const state = shell();
     const gitLog = exec(state, 'git log');
     const logText = joined(gitLog.lines);
+    expect(logText).toContain('Calico Life Sciences LLC');
+    expect(logText).toContain('Kelley Lab');
+    expect(logText).toContain('Alphabet Inc.');
     expect(logText).toContain('2026 Virtual Cell Challenge');
     expect(logText).toContain('CellularAI');
     expect(logText).toContain('Illumina AI Lab');
@@ -1228,8 +1250,8 @@ describe('unix utilities and content navigation commands', () => {
     const gitStatus = exec(state, 'git status');
     const statusText = joined(gitStatus.lines);
     expect(statusText).toContain('On branch main');
-    expect(statusText).toContain('Senior Deep Learning/AI Engineer');
-    expect(statusText).toContain('Illumina');
+    expect(statusText).toContain('Machine Learning Scientist');
+    expect(statusText).toContain('Calico Life Sciences LLC');
     expect(statusText).not.toContain('Ph.D. Candidate');
 
     const gitBranch = exec(state, 'git branch');
@@ -1238,6 +1260,26 @@ describe('unix utilities and content navigation commands', () => {
 
     const gitDiff = exec(state, 'git diff');
     expect(joined(gitDiff.lines)).toContain('ResidualCNN_Transformer');
+  });
+
+  it('uptime and neofetch handle dates before and after 2026-11-30 without negative days', () => {
+    const preStart = new Date('2026-11-27T12:00:00Z');
+    const upPre = joined(exec(shell(), 'uptime', preStart).lines);
+    expect(upPre).toContain('up 0 days');
+    expect(upPre).toContain('scheduled boot: Nov 30, 2026');
+    expect(upPre).not.toContain('up -');
+
+    const neoPre = joined(exec(shell(), 'neofetch', preStart).lines);
+    expect(neoPre).toContain('Uptime:     0 days');
+    expect(neoPre).toContain('Calico Life Sciences LLC');
+
+    const postStart = new Date('2026-12-10T12:00:00Z');
+    const upPost = joined(exec(shell(), 'uptime', postStart).lines);
+    expect(upPost).toContain('up 10 days');
+    expect(upPost).toContain('booted the day the Calico Life Sciences LLC job started');
+
+    const neoPost = joined(exec(shell(), 'neofetch', postStart).lines);
+    expect(neoPost).toContain('Uptime:     10 days');
   });
 
   it('tview and samtools tview render ASCII sequence alignment window', () => {
