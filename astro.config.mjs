@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import { careerPageLastModified } from './src/data/indexingDates.mjs';
 import { legacyRedirects } from './src/legacy-redirects.mjs';
 
 // https://astro.build/config
@@ -47,6 +48,9 @@ export default defineConfig({
         !page.includes('/deep_dives/') &&
         !page.includes('/photos/'),
       serialize(item) {
+        const lastmod = careerPageLastModified.get(new URL(item.url).pathname);
+        if (lastmod) item.lastmod = lastmod;
+
         // Nudge crawl priority based on content depth and discovery value:
         if (item.url === 'https://khchao.com/') {
           item.priority = 1.0;

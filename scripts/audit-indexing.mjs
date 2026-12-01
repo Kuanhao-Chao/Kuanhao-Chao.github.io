@@ -2,10 +2,12 @@ import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { careerPageLastModified, profileModifiedAt } from '../src/data/indexingDates.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = join(ROOT, 'dist');
 const SITE = 'https://khchao.com';
+const PERSON_ID = `${SITE}/#person`;
 const SCHOLAR_MAX_PDF_BYTES = 5_000_000;
 
 const errors = [];
@@ -77,21 +79,23 @@ async function walkFiles(dir) {
   return files;
 }
 
-async function sitemapUrls() {
+async function readSitemap() {
+  const entries = new Map();
   if (!(await pathExists(DIST))) {
     errors.push('dist/ does not exist. Run npm run build before npm run audit:indexing.');
-    return new Set();
+    return entries;
   }
 
   const files = (await readdir(DIST)).filter((file) => /^sitemap.*\.xml$/.test(file));
-  const urls = new Set();
   for (const file of files) {
     const xml = await readFile(join(DIST, file), 'utf8');
-    for (const match of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-      urls.add(match[1]);
+    for (const [, entry] of xml.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/g)) {
+      const url = entry.match(/<loc>([^<]+)<\/loc>/)?.[1];
+      const lastmod = entry.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1];
+      if (url) entries.set(url, lastmod);
     }
   }
-  return urls;
+  return entries;
 }
 
 function metaContents(html, name) {
@@ -104,6 +108,24 @@ function metaContents(html, name) {
 
 function hasCanonical(html, url) {
   return new RegExp(`<link\\s+[^>]*rel=["']canonical["'][^>]*href=["']${url}["']`, 'i').test(html);
+}
+
+function structuredDataNodes(html, url) {
+  const nodes = [];
+  for (const [, text] of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const data = JSON.parse(text);
+      nodes.push(...(data?.['@graph'] ?? [data]).flat());
+    } catch {
+      errors.push(`Invalid JSON-LD on ${url}`);
+    }
+  }
+  return nodes;
+}
+
+function careerFields(nodes) {
+  const person = nodes.find((node) => node?.['@type'] === 'Person' && node['@id'] === PERSON_ID);
+  return [person?.jobTitle, person?.worksFor?.name, person?.worksFor?.parentOrganization?.name];
 }
 
 function htmlPathForUrl(url) {
@@ -313,15 +335,7 @@ async function auditStaticPhotoAsset() {
   }
 }
 
-async function auditPublicRichSnippets(urls) {
-  const homePath = join(DIST, 'index.html');
-  if (await pathExists(homePath)) {
-    const html = await readFile(homePath, 'utf8');
-    if (!html.includes('"@type":"ProfilePage"') || !html.includes('"@type":"Person"')) {
-      errors.push('Homepage is missing ProfilePage/Person JSON-LD graph.');
-    }
-  }
-
+async function auditPublicRichSnippets() {
   const chromatinPath = join(DIST, 'chromatin', 'index.html');
   if (await pathExists(chromatinPath)) {
     const html = await readFile(chromatinPath, 'utf8');
@@ -454,6 +468,19 @@ async function auditResearchResources() {
 }
 
 async function auditPublicPageBasics(urls) {
+  const homeUrl = `${SITE}/`;
+  const homePath = htmlPathForUrl(homeUrl);
+  const homeHtml = (await pathExists(homePath)) ? await readFile(homePath, 'utf8') : '';
+  const homeNodes = structuredDataNodes(homeHtml, homeUrl);
+  const expectedCareer = careerFields(homeNodes);
+  const hasCareer = expectedCareer.every((field) => typeof field === 'string' && field.trim().length > 0);
+  if (!hasCareer) errors.push('Homepage Person JSON-LD is missing its title, employer, or parent organization.');
+
+  const profile = homeNodes.find((node) => node?.['@type'] === 'ProfilePage');
+  if (profile?.mainEntity?.['@id'] !== PERSON_ID || profile?.dateModified !== profileModifiedAt) {
+    errors.push('Homepage ProfilePage JSON-LD has an incorrect main entity or dateModified.');
+  }
+
   for (const url of urls) {
     if (!url.startsWith(SITE)) continue;
     if (url.endsWith('.xml')) continue;
@@ -464,7 +491,7 @@ async function auditPublicPageBasics(urls) {
       continue;
     }
 
-    const html = await readFile(htmlPath, 'utf8');
+    const html = url === homeUrl ? homeHtml : await readFile(htmlPath, 'utf8');
     if (!hasCanonical(html, url)) errors.push(`Sitemap page has missing/incorrect canonical URL: ${url}`);
     if (!/<title>[^<]+<\/title>/i.test(html)) errors.push(`Sitemap page is missing title: ${url}`);
     if (!metaContents(html, 'description').length) {
@@ -474,6 +501,33 @@ async function auditPublicPageBasics(urls) {
       errors.push(`Sitemap page is not indexable by robots meta tag: ${url}`);
     }
     if (!html.includes('<h1')) errors.push(`Sitemap page is missing visible h1: ${url}`);
+
+    if (hasCareer && url !== homeUrl) {
+      const career = careerFields(structuredDataNodes(html, url));
+      if (expectedCareer.some((field, index) => field !== career[index])) {
+        errors.push(`Sitemap page Person JSON-LD does not match the homepage: ${url}`);
+      }
+    }
+
+    if (hasCareer && url === `${SITE}/cv/`) {
+      const [title, employer, parent] = expectedCareer;
+      const affiliation = `${title} at ${employer}`;
+      const lead = html.match(/<p\b[^>]*class=["'][^"']*\bpage-lead\b[^"']*["'][^>]*>([^<]*)<\/p>/i)?.[1];
+      if (!lead?.includes(`${affiliation} (${parent})`)) {
+        errors.push('CV page is missing the current affiliation in its visible introduction.');
+      }
+      if (!metaContents(html, 'description').some((description) => description.includes(affiliation))) {
+        errors.push('CV meta description is missing the current affiliation.');
+      }
+    }
+  }
+}
+
+function auditCareerSitemap(sitemap) {
+  for (const [path, date] of careerPageLastModified) {
+    if (Date.parse(sitemap.get(`${SITE}${path}`) ?? '') !== Date.parse(date)) {
+      errors.push(`Sitemap page is missing its verified lastmod date: ${path}`);
+    }
   }
 }
 
@@ -495,6 +549,20 @@ async function auditUtilityPages(urls) {
 
   if (!(await pathExists(searchJsonPath))) {
     errors.push('/search.json index is missing from dist.');
+  }
+
+  const errorPath = join(DIST, '404.html');
+  if (urls.has(`${SITE}/404.html`) || urls.has(`${SITE}/404/`)) {
+    errors.push('The 404 page appears in the sitemap.');
+  }
+  if (!(await pathExists(errorPath))) {
+    errors.push('/404.html is missing built HTML.');
+    return;
+  }
+
+  const errorHtml = await readFile(errorPath, 'utf8');
+  if (!metaContents(errorHtml, 'robots').includes('noindex, nofollow')) {
+    errors.push('/404.html is missing noindex.');
   }
 }
 
@@ -573,7 +641,8 @@ async function auditReport(entry, urls) {
 }
 
 async function main() {
-  const urls = await sitemapUrls();
+  const sitemap = await readSitemap();
+  const urls = new Set(sitemap.keys());
   const posts = await readCollection('posts');
   const reports = await readCollection('reports');
   const snvSupplement = reports.find((entry) => entry.slug === 'full-snv-scoring-supplement');
@@ -591,11 +660,12 @@ async function main() {
   await auditDeepDivesIndex(urls);
   await auditPhotosIndex(urls);
   await auditStaticPhotoAsset();
-  await auditPublicRichSnippets(urls);
+  await auditPublicRichSnippets();
   await auditNoDraftReportPdfs(reports);
   await auditTerminalIndex(posts, reports);
   await auditResearchResources();
   await auditPublicPageBasics(urls);
+  auditCareerSitemap(sitemap);
   await auditUtilityPages(urls);
 
   for (const post of posts) {

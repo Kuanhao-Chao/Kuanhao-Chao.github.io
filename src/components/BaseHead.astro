@@ -1,5 +1,6 @@
 ---
 import { site, identity } from '../data/site';
+import { profileModifiedAt } from '../data/indexingDates.mjs';
 import type { ScholarMeta } from '../lib/scholar';
 
 interface Props {
@@ -74,6 +75,7 @@ const profilePageLd =
         '@id': `${canonical}#profilepage`,
         url: canonical,
         name: pageTitle,
+        dateModified: profileModifiedAt,
         isPartOf: { '@id': `${site.url}/#website` },
         mainEntity: { '@id': `${site.url}/#person` },
         description,

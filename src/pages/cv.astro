@@ -1,7 +1,9 @@
 ---
 import PageLayout from '../layouts/PageLayout.astro';
 import Icon from '../components/Icon.astro';
+import { identity, site } from '../data/site';
 
+const affiliation = `${identity.jobTitle} at ${identity.worksFor.name}`;
 const docs = [
   { id: 'cv', label: 'CV', url: 'https://storage.googleapis.com/storage.khchao.com/CV.pdf' },
   {
@@ -15,8 +17,8 @@ const docs = [
 <PageLayout
   title="CV"
   eyebrow="Curriculum vitae"
-  lead="Full academic CV and a compact résumé. View inline below or download the PDF."
-  description="Curriculum vitae and résumé of Kuan-Hao Chao."
+  lead={`I’m a ${affiliation} (${identity.worksFor.parentOrganization.name}). View or download my academic CV and résumé.`}
+  description={`Academic CV and résumé of ${site.name}, ${affiliation}.`}
 >
   <div class="cv" data-cv>
     <div class="cv-tabs" role="tablist" aria-label="Document">

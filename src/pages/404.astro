@@ -10,7 +10,7 @@ for (let x = 14; x <= 306; x += 12) {
   bars.push({ x, y: 64 - h, h });
 }
 ---
-<BaseLayout title="Page not found">
+<BaseLayout title="Page not found" noindex>
   <section class="notfound container">
     <p class="eyebrow">Error 404</p>
 
@@ -30,16 +30,7 @@ for (let x = 14; x <= 306; x += 12) {
       <a class="btn btn--accent" href="/">Back home</a>
       {nav.map((item) => <a class="notfound-link" href={item.href}>{item.label}</a>)}
     </nav>
-    <p class="notfound-archive muted">
-      Looking for a page from my previous site? It may still be on the{' '}
-      <a id="archive-link" href="https://archive.khchao.com">archived version</a>.
-    </p>
   </section>
-  <script is:inline>
-    // Point the archive link at the same path the visitor was trying to reach.
-    var a = document.getElementById('archive-link');
-    if (a) a.href = 'https://archive.khchao.com' + window.location.pathname + window.location.search;
-  </script>
 </BaseLayout>
 
 <style>
@@ -102,13 +93,5 @@ for (let x = 14; x <= 306; x += 12) {
   }
   .notfound-link:hover {
     color: var(--color-accent);
-  }
-  .notfound-archive {
-    margin-top: 2rem;
-    font-size: var(--fs-small);
-  }
-  .notfound-archive a {
-    color: var(--color-accent);
-    text-decoration: underline;
   }
 </style>
