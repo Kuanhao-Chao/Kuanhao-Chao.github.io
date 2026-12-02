@@ -1,7 +1,7 @@
 ---
 title: 'Building complete and diverse reference genomes'
 area: 'Genome assembly'
-summary: 'I assembled and annotated Han1, a gapless Southern Han Chinese genome, and contributed gene annotation to the complete diploid HG002 benchmark.'
+summary: 'I assembled and annotated Han1, a gapless Southern Han Chinese reference genome, and contributed gene annotation to the T2T Consortium diploid HG002 benchmark.'
 image: ../../assets/research/genome-assembly.png
 status: published
 advisors: ['Steven L. Salzberg', 'Mihaela Pertea']
@@ -10,9 +10,9 @@ featured: true
 relatedPosts: ['han1', 'hg002-diploid-benchmark']
 relatedPublications:
   - publication: '2023-01-han1'
-    note: 'A gapless, reference-quality, fully annotated genome assembled from a Southern Han Chinese individual and compared gene by gene with T2T-CHM13.'
+    note: 'A gapless, haplotype-merged Southern Han Chinese reference genome (3.1 Gb across 25 sequences, including roughly 120 Mb of T2T-CHM13 gap-closing sequence) annotated and compared with T2T-CHM13.'
   - publication: '2026-08-diploid-benchmark'
-    note: 'I contributed to the genome annotation, including using LiftOn and miniprot to help identify additional gene copies on the HG002 haplotypes.'
+    note: 'Gene annotation contribution on the T2T Consortium diploid HG002v1.1 benchmark, using LiftOn and miniprot to recover 51 additional haplotype gene copies.'
 relatedReports: []
 references:
   - text: 'Cheng, H. et al. Haplotype-resolved de novo assembly using phased assembly graphs with hifiasm. Nature Methods (2021).'
@@ -28,30 +28,30 @@ references:
   - text: 'Hansen, N. F. et al. A complete diploid human genome benchmark for personalized genomics. Cell (2026).'
     doi: 'https://doi.org/10.1016/j.cell.2026.06.016'
 ---
-Assembly reconstructs chromosomes from reads, and the regions that matter most are the hardest to place: segmental duplications, centromeres, ribosomal DNA arrays, and structurally variable loci. Accurate long reads and graph-based assemblers such as [hifiasm (Cheng et al., 2021)](https://doi.org/10.1038/s41592-020-01056-5) changed what is possible. The Telomere-to-Telomere Consortium completed a human genome end to end ([Nurk et al., 2022](https://doi.org/10.1126/science.abj6987)), and [Verkko (Rautiainen et al., 2023)](https://doi.org/10.1038/s41587-023-01662-6) automated telomere-to-telomere assembly of both haplotypes.
+Genome assembly reconstructs full chromosomes from sequencing reads, and the hardest regions to place are often biologically active: segmental duplications, centromeres, ribosomal DNA arrays, and structurally variable gene clusters. High-accuracy long reads and phased graph assemblers such as [hifiasm (Cheng et al., 2021)](https://doi.org/10.1038/s41592-020-01056-5) transformed what single-genome assemblies could resolve. The Telomere-to-Telomere Consortium finished a complete human genome end to end ([Nurk et al., 2022](https://doi.org/10.1126/science.abj6987)), and [Verkko (Rautiainen et al., 2023)](https://doi.org/10.1038/s41587-023-01662-6) automated telomere-to-telomere assembly across both haplotypes.
 
-During my Ph.D., I worked on what comes after a complete assembly: turning it into a reference others can use. That takes provenance, annotation, and diversity as much as contiguity.
+During my Ph.D., my assembly work focused on turning complete human assemblies into usable references with explicit base-level provenance and careful gene annotation.
 
-## Questions that shaped this work
+## Provenance and annotation on finished genomes
 
-**What does “complete” mean?** A gapless assembly can still contain sequence that did not come from the individual. A useful reference says which bases were assembled from that person’s reads and which were borrowed.
+A gapless assembly can still incorporate patch sequence from an existing reference to close unresolved repeat regions. Documenting exactly which bases came from the individual's own sequencing reads and which were filled from another genome prevents downstream studies from mistaking borrowed sequence for native variation.
 
-**Whose genomes become references?** GRCh38 is a mosaic of several individuals, and T2T-CHM13 is one genome. Neither represents human diversity, which is why the [Human Pangenome Reference (Liao et al., 2023)](https://doi.org/10.1038/s41586-023-05896-x) assembles many haplotype-resolved genomes.
+Ancestry diversity matters equally for reference quality. GRCh38 is a mosaic assembled from several donors, and T2T-CHM13 represents a single hydatidiform mole genome. Efforts such as the [Human Pangenome Reference (Liao et al., 2023)](https://doi.org/10.1038/s41586-023-05896-x) address that limitation by assembling many haplotype-resolved genomes across populations.
 
-**Why must sequence and annotation advance together?** Without genes, two assemblies are hard to compare biologically; with a careless annotation, assembly errors become apparent gene differences.
+Sequence finishing and annotation also depend on each other. Without consistent gene models, comparing finished assemblies at gene resolution is slow, while careless transfer across repeats can turn assembly or lift-over artifacts into false gene differences.
 
 ## What I built
 
-### Han1: a complete Southern Han Chinese genome
+### Han1: a gapless Southern Han Chinese reference genome
 
-**Han1** ([Chao et al., 2023](https://doi.org/10.1093/g3journal/jkac321)) was my first Ph.D. project. After T2T-CHM13, Steven Salzberg proposed completing a genome from another ancestry, and I chose HG00621, a Southern Han Chinese individual with deep HiFi and ultralong Nanopore data. We built a hifiasm backbone, scaffolded it to chromosomes, closed gaps with HiFi and Nanopore contigs, resolved the last gaps by hand, and polished the result. Han1 is 3.1 Gb in 25 sequences, every chromosome a single gapless contig. About 120 Mb in the hardest repeat-rich regions was filled with T2T-CHM13 sequence, so Han1 is mostly, but not purely, HG00621.
+Han1 ([Chao et al., 2023](https://doi.org/10.1093/g3journal/jkac321)) was my first Ph.D. project with Steven Salzberg and Mihaela Pertea. Following T2T-CHM13, we selected HG00621, a Southern Han Chinese individual with deep HiFi and ultralong Nanopore sequencing data, to build a gapless, haplotype-merged reference genome. Starting from a hifiasm backbone, we scaffolded contigs to chromosomes, closed gaps iteratively with HiFi and Nanopore contigs, resolved the last pericentromeric gaps manually, and polished the finished sequence. Han1 totals 3,099,707,698 bp (about 3.1 Gb) across 25 gapless sequences (chromosomes 1-22, X, Y, and the mitochondrial genome), including roughly 120 Mb of T2T-CHM13 sequence used to close the most intractable repeat-rich gaps.
 
-We lifted over 60,708 genes, 20,003 of them protein-coding, with a two-pass Liftoff workflow that handled ribosomal DNA arrays separately. Gene by gene, Han1 and T2T-CHM13 are largely collinear. Of 235 protein-coding genes with major predicted coding differences, 46 carried homozygous non-SNP coding changes once heterozygous calls were excluded; the two genomes also differ by a 4.1 Mb inversion over the chromosome 8 β-defensin cluster and by copy number in 94 near-identical gene clusters.
+To annotate Han1 cleanly without scattering spurious copies across repeats, we built a two-pass Liftoff workflow that masked ribosomal DNA arrays separately, transferring 60,708 putative genes including 20,003 protein-coding genes. Gene-by-gene comparison showed that Han1 and T2T-CHM13 are broadly collinear while differing at specific structural and coding loci: a 4.1 Mb inversion spanning the chromosome 8 β-defensin cluster, 94 near-identical gene clusters showing copy-number losses relative to T2T-CHM13 (46 absent in Han1, 43 losing one copy, and 5 losing more), and 235 protein-coding genes with major predicted coding differences that narrowed after raw-read filtering for homozygous non-SNP mutations to 54 sites across 46 distinct genes.
 
-### Annotating a complete diploid genome
+### Gene annotation on the diploid HG002 benchmark
 
-The complete diploid HG002 benchmark ([Hansen et al., 2026](https://doi.org/10.1016/j.cell.2026.06.016)) represents the maternal and paternal haplotypes separately. I joined the annotation effort, whose pipeline extended the two-pass approach from Han1, and contributed an extra-copy search that recovered 51 gene copies across the two haplotypes. A diploid reference keeps differences that a single consensus erases: *GSTT1* appears only on the maternal haplotype and *GSTM1* only on the paternal.
+The complete diploid HG002 benchmark assembled by the T2T Consortium ([Hansen et al., 2026](https://doi.org/10.1016/j.cell.2026.06.016)) resolves the maternal and paternal haplotypes separately. On the released HG002v1.1 annotation, Hyun Joo Ji led the main Liftoff workflow extending the two-pass rDNA masking backbone from Han1, and I contributed the extra-copy search: aligning 19,354 GRCh38 MANE v1.4 proteins with miniprot and filtering candidates with LiftOn's copy logic recovered 51 additional gene copies (30 maternal and 21 paternal). Keeping both haplotypes separate preserves structural differences erased in a collapsed consensus, such as *GSTT1* appearing only on the maternal haplotype and *GSTM1* only on the paternal haplotype.
 
 ## What remains open
 
-One genome is not a reference for everyone. The open problem is making many complete, haplotype-resolved genomes comparable, each with provenance precise enough to say where every base came from and each annotated on both haplotypes rather than one.
+A single reference genome cannot represent human structural and gene-copy diversity. The open challenge is comparing large cohorts of complete, diploid genomes where every base carries clear assembly provenance and both parental haplotypes are annotated to the same standard.

@@ -1,7 +1,7 @@
 ---
 title: 'Building accurate genome annotations'
 area: 'Genome annotation'
-summary: 'I develop LiftOn, which combines DNA and protein alignments to transfer accurate gene models onto new assemblies and related species, including complete and diploid human genomes.'
+summary: 'I develop LiftOn, which combines DNA and protein alignments to transfer accurate coding gene models onto new assemblies, divergent species, and diploid human genomes.'
 image: ../../assets/research/annotation-workflow.png
 status: ongoing
 advisors: ['Steven L. Salzberg', 'Mihaela Pertea']
@@ -10,13 +10,13 @@ featured: true
 relatedPosts: ['lifton', 'lifton-v1-0-10', 'hg002-diploid-benchmark']
 relatedPublications:
   - publication: '2025-01-lifton'
-    note: 'My central contribution: a new protein-centric annotation lift-over algorithm that combines DNA and protein alignments to construct more accurate coding models.'
+    note: 'LiftOn, a protein-centric annotation lift-over tool that combines DNA and protein alignments to build more accurate coding gene models.'
   - publication: '2026-08-diploid-benchmark'
-    note: 'I contributed to the gene annotation, using LiftOn to help identify additional gene copies on the maternal and paternal HG002 haplotypes.'
+    note: 'Gene annotation contribution on the T2T Consortium diploid HG002v1.1 benchmark, using LiftOn and miniprot to recover 51 additional haplotype gene copies.'
   - publication: '2023-10-chess3'
-    note: 'My contribution focused on lifting the CHESS 3 annotation from GRCh38 to the complete T2T-CHM13 assembly.'
+    note: 'Lifted the CHESS 3 human gene catalog from GRCh38 onto the complete T2T-CHM13 assembly.'
   - publication: '2023-01-han1'
-    note: 'Earlier annotation lift-over work using Liftoff to build a comparable gene annotation for the gapless Southern Han Chinese reference genome.'
+    note: 'Two-pass Liftoff annotation of the gapless Southern Han Chinese Han1 assembly, handling ribosomal DNA arrays separately.'
 relatedReports: ['lifton-v1-0-11-technical-report', 'lifton2-technical-report']
 references:
   - text: 'O’Leary, N. A. et al. Reference sequence (RefSeq) database at NCBI: current status, taxonomic expansion, and functional annotation. Nucleic Acids Research (2016).'
@@ -36,28 +36,26 @@ references:
   - text: 'Hansen, N. F. et al. A complete diploid human genome benchmark for personalized genomics. Cell (2026).'
     doi: 'https://doi.org/10.1016/j.cell.2026.06.016'
 ---
-An assembly gives a genome’s sequence; an annotation says what that sequence encodes. Assemblies now arrive far faster than curated annotations such as [NCBI RefSeq (O’Leary et al., 2016)](https://doi.org/10.1093/nar/gkv1189) can follow, and the newest are complete or haplotype-resolved. Lift-over closes part of the gap by carrying a trusted annotation from a reference onto a new assembly.
+Genome assembly recovers chromosome sequence, while genome annotation maps what that sequence encodes. Complete and haplotype-resolved assemblies are now produced far faster than curated catalogs such as [NCBI RefSeq (O'Leary et al., 2016)](https://doi.org/10.1093/nar/gkv1189) can be updated manually. Annotation lift-over transfers an existing reference annotation onto a new assembly so downstream analyses can begin immediately.
 
-The difficulty is that a transferred gene can land in the right place and still be wrong: a shifted splice site, a frameshift, a premature stop, a missing copy. I work on lift-over that checks what it transfers against the protein it is supposed to encode.
+Even when a transferred gene lands at the expected locus, sequence divergence or alignment ambiguity can introduce shifted splice sites, frameshifts, premature stop codons, or missed paralogs. My annotation work focuses on lift-over algorithms that check transferred coding models directly against the reference proteins they should encode.
 
-## Questions I’m pursuing
+## Why DNA lift-over needs protein evidence
 
-**How should DNA and protein evidence be combined?** [Liftoff (Shumate and Salzberg, 2021)](https://doi.org/10.1093/bioinformatics/btaa1016) maps whole gene models by DNA alignment and keeps their structure, but it degrades as sequences diverge. Protein aligners such as [miniprot (Li, 2023)](https://doi.org/10.1093/bioinformatics/btad014) reach farther yet emit coding exons only, with no UTRs or noncoding genes. The two fail in different places, which is what makes them worth combining.
+DNA-based tools such as [Liftoff (Shumate and Salzberg, 2021)](https://doi.org/10.1093/bioinformatics/btaa1016) preserve full gene structures, including untranslated regions and noncoding transcripts, while losing exon accuracy as genomes diverge. Protein-to-genome aligners such as [miniprot (Li, 2023)](https://doi.org/10.1093/bioinformatics/btad014) stay accurate across greater evolutionary distance, yet they predict coding exons alone and omit UTRs and noncoding genes. Because the two approaches fail in different places, combining them improves protein-coding accuracy without discarding transcript structure.
 
-**What counts as a correct gene model?** Mapping to the expected locus is not enough. I judge a transferred model by the protein it encodes, the integrity of its reading frame, and whether the copies present in the target genome are found.
-
-**Does it hold at genome scale?** A method is useful only if it finishes whole genomes, including very large and repetitive genes, and produces valid, reproducible output. De novo pipelines such as [BRAKER3 (Gabriel et al., 2024)](https://doi.org/10.1101/gr.278090.123) serve genomes without a close reference; lift-over serves the many that have one.
+Evaluating a transferred coding model requires checking its translated protein sequence, reading-frame integrity, and copy number in the target genome alongside locus placement. Practical methods also have to finish whole genomes cleanly, including very long and repetitive loci, and produce valid GFF annotations. While de novo pipelines such as [BRAKER3 (Gabriel et al., 2024)](https://doi.org/10.1101/gr.278090.123) target species without a close annotated relative, reference-guided lift-over handles the growing number of assemblies that have one.
 
 ## What I have built
 
 ### LiftOn
 
-**LiftOn** ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)) runs Liftoff and miniprot, pairs their models locus by locus, and aligns both translations to the reference protein. A protein-maximization chaining algorithm splits the two models where they cover the same span of the reference protein and keeps, for each segment, the version with higher identity. An open-reading-frame search repairs remaining frameshifts and premature stops, and a copy search adds gene copies that one-to-one transfer misses; noncoding features stay on the DNA path. Lifting RefSeq from GRCh38 to T2T-CHM13, LiftOn mapped 99.6% of genes, improved 866 protein-coding transcripts over Liftoff, and found extra copies of 86 genes at 320 new loci. The largest gains came in the more divergent pairs: from mouse to rat, it improved 15,420 transcripts over Liftoff.
+LiftOn ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)) runs Liftoff and miniprot, pairs their predicted gene models locus by locus, and aligns both translated proteins against the reference protein. A protein-maximization chaining algorithm splits competing models wherever they span the same region of the reference protein and retains the higher-identity coding segment. An open-reading-frame search repairs remaining frameshifts and premature stops, an extra-copy search recovers gene copies missed by one-to-one transfer, and noncoding features remain on the DNA lift-over path. Lifting RefSeq release 220 from GRCh38 to T2T-CHM13, LiftOn mapped 37,828 of 37,986 genes (99.6%), improved 866 protein-coding transcripts over Liftoff by reference-protein identity (with 113 reaching 100% identity), and recovered extra copies of 86 protein-coding genes across 320 additional loci. Gains grew with evolutionary distance: lifting from mouse to rat mapped 94.3% of genes and improved 15,420 protein-coding transcripts over Liftoff.
 
 ### Annotating complete human genomes
 
-Complete genomes test lift-over hardest. Annotating Han1 ([Chao et al., 2023](https://doi.org/10.1093/g3journal/jkac321)) was one of the threads that led me to LiftOn, and for CHESS 3 ([Varabyou et al., 2023](https://doi.org/10.1186/s13059-023-03088-4)) I lifted the catalog from GRCh38 to T2T-CHM13. For the complete diploid HG002 benchmark ([Hansen et al., 2026](https://doi.org/10.1016/j.cell.2026.06.016)), my contribution was an extra-copy search: aligning MANE proteins to each haplotype with miniprot and filtering them with LiftOn’s copy logic recovered 51 gene copies (30 maternal, 21 paternal) that DNA-based lift-over had missed.
+Complete human genomes stress lift-over pipelines most heavily in duplicated and repetitive regions. Annotating Han1 ([Chao et al., 2023](https://doi.org/10.1093/g3journal/jkac321)) motivated several of LiftOn's design choices, and for CHESS 3 ([Varabyou et al., 2023](https://doi.org/10.1186/s13059-023-03088-4)) I lifted the human gene catalog from GRCh38 to T2T-CHM13. On the T2T Consortium diploid HG002v1.1 benchmark ([Hansen et al., 2026](https://doi.org/10.1016/j.cell.2026.06.016)), where Hyun Joo Ji led the main Liftoff pipeline using a two-pass rDNA masking backbone extended from Han1, I contributed the extra-copy search: aligning 19,354 GRCh38 MANE v1.4 proteins to both haplotypes with miniprot and filtering candidates with LiftOn's copy logic recovered 51 additional gene copies (30 maternal and 21 paternal) missed by DNA-based transfer.
 
 ## Future directions
 
-As complete genomes and pangenomes multiply, the interesting questions compare individuals: which genes one person carries and another lacks, and which copies differ. Lift-over will produce most of those annotations, so it has to make its errors visible. I want transfer methods that keep working as evolutionary distance grows, record the evidence behind each change, and let a reader tell real gene-content variation from an artifact of the transfer.
+As complete diploid assemblies and pangenomes expand, comparative genomics increasingly asks which genes and gene copies differ from one individual to another. Because automated lift-over will generate most of those annotations, an open engineering problem is keeping transfer accurate across wider evolutionary distance while recording per-exon evidence clearly enough to separate real gene-content variation from lift-over artifacts.

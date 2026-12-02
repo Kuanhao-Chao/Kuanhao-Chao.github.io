@@ -1,7 +1,7 @@
 ---
 title: 'Learning the rules of RNA splicing'
 area: 'RNA splicing'
-summary: 'I build deep-learning models of splice sites and junctions, and use them as evidence for cleaner RNA-seq alignments, cross-species prediction, and variant interpretation.'
+summary: 'I build deep-learning models of splice sites and junctions, including Splam and OpenSpliceAI, to clean RNA-seq alignments, train across species, and score splicing variants.'
 image: ../../assets/research/splice-overview.jpg
 status: ongoing
 advisors: ['Steven L. Salzberg', 'Mihaela Pertea']
@@ -10,10 +10,10 @@ featured: true
 relatedPosts: ['openspliceai', 'splam']
 relatedPublications:
   - publication: '2024-08-splam'
-    note: 'A splice-junction recognizer designed to distinguish well-supported junctions from spurious RNA-seq alignments and improve transcript assembly.'
+    note: 'A splice-junction model trained on multi-isoform human junctions to filter spurious RNA-seq alignments and improve transcript assembly.'
     resourceLabel: 'Splam paper'
   - publication: '2025-06-openspliceai'
-    note: 'An efficient, modular PyTorch implementation of SpliceAI that supports training, transfer learning, genome-scale prediction, and variant scoring across species.'
+    note: 'A modular PyTorch reimplementation of SpliceAI supporting data preparation, training, transfer learning, calibration, genome-scale prediction, and variant scoring across species.'
     resourceLabel: 'OpenSpliceAI paper'
   - publication: '2026-10-spliceai2'
     note: 'A unified quantitative model of splice-site usage, splice-junction usage, and transcript isoforms, with experimental and population-based evaluation of variant effects.'
@@ -29,28 +29,28 @@ references:
   - text: 'Chao, K.-H. et al. OpenSpliceAI provides an efficient modular implementation of SpliceAI enabling easy retraining across nonhuman species. eLife (2025).'
     doi: 'https://doi.org/10.7554/eLife.107454.3'
 ---
-Splicing removes introns at single-nucleotide precision, yet the GT and AG that mark most intron ends occur millions of times in a genome; they are necessary, not sufficient. Branch points, splicing enhancers and silencers, and broader sequence context decide which sites are used and how often. Alternative choices create isoforms; wrong choices disrupt proteins and cause disease. [SpliceAI (Jaganathan et al., 2019)](https://doi.org/10.1016/j.cell.2018.12.015) showed that a deep network reading 10,000 nucleotides of flanking context can recognize splice sites from sequence alone, and [Pangolin (Zeng and Li, 2022)](https://doi.org/10.1186/s13059-022-02664-4) extended prediction to tissue-specific usage.
+Pre-mRNA splicing removes introns at single-nucleotide precision, while the GT and AG dinucleotides that mark most intron ends appear millions of times across a genome. Branch points, splicing enhancers and silencers, and wider sequence context determine which candidate sites get used and how strongly. Alternative site choices generate distinct isoforms, and disrupted splicing can break protein coding and cause disease. [SpliceAI (Jaganathan et al., 2019)](https://doi.org/10.1016/j.cell.2018.12.015) showed that a deep residual network reading 10,000 nucleotides of flanking sequence can recognize splice sites from DNA alone, and [Pangolin (Zeng and Li, 2022)](https://doi.org/10.1186/s13059-022-02664-4) extended sequence prediction to tissue-specific splice usage.
 
-I treat a splice-site model as a component of genomics workflows. Its output should improve a concrete decision: which RNA-seq junction to keep, which gene model to trust, which variant to follow up.
+I build splice models as components inside working genomics pipelines. Each model is designed around a concrete downstream task, such as filtering candidate RNA-seq junctions, training on newly sequenced genomes, or prioritizing splicing variants.
 
-## Questions I’m pursuing
+## Matching splice models to genomics workflows
 
-**What should the model recognize?** Scanning a chromosome for splice sites and judging a donor–acceptor pair proposed by an aligner are different tasks. The input, the training data, and the evaluation should match the decision being made.
+Scanning a chromosome for candidate splice sites and evaluating a donor-acceptor pair proposed by an RNA-seq aligner pose different modeling problems. Input window design, training labels, and evaluation metrics work best when they match the downstream decision.
 
-**How do we separate new biology from noise?** An unannotated junction in RNA-seq may be a real isoform or an alignment artifact, and read count alone does not settle it. Sequence gives evidence independent of the alignment, and the two are stronger together.
+Unannotated junctions in short-read RNA-seq can represent real alternative isoforms or alignment artifacts around repeats and paralogs, and read count alone often leaves that ambiguity unresolved. Sequence models supply evidence independent of read mapping, letting pipelines combine sequence support with alignment support.
 
-**How far does a model travel?** Species differ in intron length, sequence composition, and annotation quality. A human model carries some signal elsewhere; a retrainable one can learn the target species directly.
+Generalization across species adds a third constraint. Intron lengths, GC composition, and annotation completeness vary sharply across eukaryotes. Human-trained models retain some predictive power in related species, while retrainable workflows allow direct adaptation to a target genome.
 
 ## What I have built
 
 ### Splam: scoring junctions in RNA-seq alignments
 
-**Splam** ([Chao et al., 2024](https://doi.org/10.1186/s13059-024-03379-4)) evaluates a candidate intron as a unit. It reads 400 nt centered on the donor and 400 nt centered on the acceptor, scores both sites in one pass, and reports the weaker of the two. Because it was trained on junctions from multiple annotated isoforms, alternative splicing counts as signal rather than error. In 20 human RNA-seq samples, removing low-scoring junctions raised intron precision by 14 to 37 percentage points at a cost of about 1% recall or less, and improved the transcripts assembled from the cleaned alignments. Without retraining, it recalled 91%, 87%, and 80% of junctions in chimpanzee, mouse, and *Arabidopsis*, against 57%, 47%, and 20% for SpliceAI at the same threshold.
+Splam ([Chao et al., 2024](https://doi.org/10.1186/s13059-024-03379-4)) scores each candidate intron as a paired unit. It takes an 800 nt input (400 nt centered on the donor concatenated with 400 nt centered on the acceptor), scores both splice sites in a single pass, and reports the lower of the two scores. Training on junctions drawn from multiple annotated isoforms lets the model retain alternative splicing while flagging weak candidate junctions. Across 20 human RNA-seq samples aligned with HISAT2, filtering low-scoring junctions increased RefSeq intron precision by 14 to 25 percentage points in 10 poly(A)-capture samples with under 1% recall loss, and by 28 to 37 percentage points in 10 rRNA-depletion samples with a 0.7 to 1.0% recall drop; assembling the cleaned rRNA-depletion alignments with StringTie also added roughly 500 to 600 RefSeq-matching transcripts. Without retraining, at a score threshold of 0.8, Splam recalled 91%, 87%, and 80% of junctions in chimpanzee, mouse, and *Arabidopsis thaliana*, compared with 57%, 47%, and 20% for SpliceAI.
 
-### OpenSpliceAI: a retrainable SpliceAI
+### OpenSpliceAI: a retrainable PyTorch implementation
 
-**OpenSpliceAI** ([Chao et al., 2025](https://doi.org/10.7554/eLife.107454.3)) reimplements SpliceAI in PyTorch and exposes the full cycle: data preparation, training, transfer learning, calibration, genome-scale prediction, and variant scoring. In mouse, zebrafish, honeybee, and *Arabidopsis*, models trained on the target species outperformed the human SpliceAI model, and transfer from a human checkpoint converged faster and more stably than training from scratch in the settings we tested. The point is a model anyone can inspect, reproduce, and retrain.
+OpenSpliceAI ([Chao et al., 2025](https://doi.org/10.7554/eLife.107454.3)) reimplements SpliceAI in PyTorch, matching its donor and acceptor accuracy with lower runtime and memory while exposing data preparation, training, transfer learning, calibration, genome-scale prediction, and variant scoring in one modular package. On mouse, zebrafish, honeybee, and *Arabidopsis thaliana*, models retrained on the target species outperformed human SpliceAI, and transfer learning from a human checkpoint converged faster and more stably than training from scratch across the settings we tested.
 
 ## Future directions
 
-Recognizing a splice site is the first step. What I want to model is splicing as a quantity: how often each site and junction is used, how those choices combine into transcripts, and how a variant shifts them in the tissue where it matters. A splice score is evidence, not a verdict. It earns its place when it is calibrated, combined with RNA-seq rather than substituted for it, and judged by whether the transcripts and variant calls built on it are better.
+Detecting splice-site locations is only part of modeling RNA processing. The harder open problem is predicting splicing quantitatively: estimating how often individual sites and junctions are used, how those choices combine into full transcript isoforms, and how sequence variants shift usage in specific tissues. Well-calibrated sequence predictions remain most useful when paired with RNA-seq evidence and judged directly by gains in transcript assembly and variant interpretation.

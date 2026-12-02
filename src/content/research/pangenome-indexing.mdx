@@ -1,7 +1,7 @@
 ---
 title: 'Indexing genomic diversity with sequence graphs'
 area: 'Pangenome indexing'
-summary: 'I built tools to generate, recognize, and verify Wheeler graphs, the sequence graphs that admit BWT-style indexing, so that whether a pangenome graph can be indexed becomes something one can check.'
+summary: 'I built the Wheeler Graph Toolkit (WGT) to generate, recognize, and visualize Wheeler graphs, making BWT-style indexability testable on pangenome graphs.'
 image: ../../assets/research/pangenome-pipeline.jpg
 status: published
 advisors: ['Ben Langmead', 'Sanjit A. Seshia']
@@ -10,7 +10,7 @@ featured: true
 relatedPosts: ['wgt', 'wgt-verified']
 relatedPublications:
   - publication: '2023-08-wgt'
-    note: 'A toolkit and set of algorithms for generating, recognizing, and visualizing Wheeler graphs, which support BWT-style indexing on labeled graphs.'
+    note: 'Algorithms and tools for generating, recognizing, and visualizing Wheeler graphs, the edge-labeled sequence graphs that support BWT-style indexing.'
 relatedReports: ['wgt-technical-report']
 references:
   - text: 'Ferragina, P. and Manzini, G. Indexing compressed text. Journal of the ACM (2005).'
@@ -26,28 +26,26 @@ references:
   - text: 'Liao, W.-W. et al. A draft human pangenome reference. Nature (2023).'
     doi: 'https://doi.org/10.1038/s41586-023-05896-x'
 ---
-A linear reference picks one path through a species’ variation, and reads from other paths align worse. A pangenome graph stores shared sequence once and lets alternative alleles branch, as in [vg (Garrison et al., 2018)](https://doi.org/10.1038/nbt.4227) and the [Human Pangenome Reference (Liao et al., 2023)](https://doi.org/10.1038/s41586-023-05896-x). The cost is search. For a string, the Burrows–Wheeler transform and FM-index give compact, fast full-text search ([Ferragina and Manzini, 2005](https://doi.org/10.1145/1082036.1082039)); an arbitrary graph comes with no such guarantee.
+A linear reference genome selects a single path through a species' genetic variation, which biases alignment against reads carrying alternate alleles. Pangenome graphs store shared sequence once while allowing variants to branch, as implemented in [vg (Garrison et al., 2018)](https://doi.org/10.1038/nbt.4227) and used in the [Human Pangenome Reference (Liao et al., 2023)](https://doi.org/10.1038/s41586-023-05896-x). Indexing those graphs for fast pattern matching is much harder than indexing linear strings. On a string, the Burrows-Wheeler transform and FM-index provide compact full-text search ([Ferragina and Manzini, 2005](https://doi.org/10.1145/1082036.1082039)), whereas an arbitrary sequence graph offers no equivalent guarantee.
 
-I worked on the boundary between graphs that can be indexed this way and graphs that cannot, and on making that boundary something a user can check.
+My work in this area focused on identifying which sequence graphs admit BWT-style indexes and building practical tools to test and inspect that property.
 
-## Questions that shaped this work
+## Deciding whether a graph supports BWT indexing
 
-**Which graphs admit BWT-style indexes?** Wheeler graphs ([Gagie et al., 2017](https://doi.org/10.1016/j.tcs.2017.06.016)) are edge-labeled graphs whose nodes admit an order compatible with their edge labels, and that order is what lets an FM-index generalize from strings to graphs. Deciding whether such an order exists is NP-complete for alphabets of two or more letters, even for acyclic graphs ([Gibney and Thankachan, 2019](https://doi.org/10.4230/LIPIcs.ESA.2019.51)).
+Wheeler graphs ([Gagie et al., 2017](https://doi.org/10.1016/j.tcs.2017.06.016)) are edge-labeled graphs whose nodes admit a total order compatible with their edges: zero-indegree nodes precede all others, edges are ordered by label, and edges sharing a label preserve the order of their source nodes. That ordering lets an FM-index generalize path queries from strings to graphs. Deciding whether a Wheeler ordering exists is NP-complete for alphabets of at least two letters, even on acyclic graphs ([Gibney and Thankachan, 2019](https://doi.org/10.4230/LIPIcs.ESA.2019.51)).
 
-**Can the decision be made in practice?** A class defined by an NP-complete property is useful only if real graphs can be checked at realistic sizes. My bet was that cheap structural reasoning could do most of the work before any search began.
-
-**Can a solver’s answer be trusted?** Heuristics and SMT solvers make hard problems tractable, but a faster wrong answer helps no one. Every accepted graph should come with an order that can be checked independently.
+Making an NP-complete graph class practical depends on resolving most node-order constraints cheaply before exponential search or formal solving begins. Equally important, any solver claiming a graph is Wheeler should emit an explicit node ordering that can be checked independently against the axioms.
 
 ## What I built
 
 ### WGT: the Wheeler Graph Toolkit
 
-With Pei-Wei Chen, Sanjit Seshia, and Ben Langmead, I built **WGT** ([Chao et al., 2023](https://doi.org/10.1016/j.isci.2023.107402)) to generate, recognize, and visualize Wheeler graphs. Its recognizer, Wheelie, first propagates label constraints: nodes are grouped and renamed by their incoming edges until each is confined to a narrow range of positions, or until a contradiction proves the graph is not Wheeler. Only the remaining ambiguity goes to permutation search or the Z3 SMT solver. With a 30-second limit, the earlier exponential algorithm timed out on 8,461 benchmark graphs and Wheelie’s permutation search on 784, all random; on de Bruijn and reverse-deterministic graphs, the renaming step cut SMT time by two to three orders of magnitude. Generators supply known Wheeler and non-Wheeler graphs, and the visualizer shows the order behind each answer.
+With Pei-Wei Chen, Sanjit Seshia, and Ben Langmead, I built the Wheeler Graph Toolkit, WGT ([Chao et al., 2023](https://doi.org/10.1016/j.isci.2023.107402)), to generate, recognize, and visualize Wheeler graphs. Its recognizer, Wheelie, first runs an iterative renaming heuristic over incoming edge labels: nodes are grouped and relabeled repeatedly until each node is pinned to a narrow interval of valid indices or a contradiction proves no Wheeler ordering exists. Only unresolved ties pass to permutation search (`Wheelie-PR`) or the Z3 SMT solver (`Wheelie-SMT`). Under a 30-second timeout across de Bruijn, trie, reverse-deterministic, and random benchmark graphs, the earlier Gibney-Thankachan algorithm timed out on 8,461 graphs compared with 784 for `Wheelie-PR` (all on random graphs, with zero timeouts on structured graphs). On de Bruijn and reverse-deterministic graphs, applying the renaming heuristic before SMT cut solving time by two to three orders of magnitude. WGT also provides generators for Wheeler and non-Wheeler graphs alongside a visualizer that renders the valid node order.
 
-### Making the answer verifiable
+### Verification and repair after the paper
 
-After the paper, I tested the recognizer against a brute-force oracle on small graphs, re-checked every emitted order against the Wheeler axioms, and made the solver add its within-label ordering constraints lazily, only where a candidate order violated them. I also unfolded non-Wheeler acyclic graphs into Wheeler graphs that spell exactly the same set of strings, so a graph that fails recognition becomes a starting point rather than a dead end.
+In follow-up engineering on the toolkit after the 2023 *iScience* paper, I validated the recognizer against an independent brute-force oracle on small graphs and added independent re-verification of every emitted node order against the Wheeler axioms. I also updated the SMT backend to generate within-label ordering constraints lazily from counterexamples when candidate orders violate them, and implemented string-preserving unfolding of non-Wheeler directed acyclic graphs into Wheeler graphs that spell the exact same set of sequences.
 
 ## What remains open
 
-An index buys its speed with an assumption about the shape of the data, and that assumption is usually invisible to whoever runs it. The useful direction is to make it visible: graph construction that aims for indexable structure from the start, repair that preserves what a graph spells without inflating it, and node orders that can be checked without trusting the solver that produced them.
+Compressed graph indexes gain speed from structural assumptions that are usually hidden from users. The main open direction is making indexability constructive throughout pangenome workflows: building graphs with Wheeler structure in mind from the start, repairing non-Wheeler regions without excessive node inflation, and pairing every accepted graph with a fast, solver-independent ordering certificate.
