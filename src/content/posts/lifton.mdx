@@ -1,20 +1,17 @@
 ---
 title: 'LiftOn: combining DNA and protein evidence for genome annotation'
-description: 'LiftOn carries annotations onto new assemblies by joining Liftoff DNA alignments with miniprot protein evidence, using protein maximization to preserve accurate coding models.'
+description: 'LiftOn combines Liftoff DNA alignments and miniprot protein evidence to build accurate coding gene models on new genomes and related species.'
 authors: ['Kuan-Hao Chao']
 abstract: >-
-  LiftOn addresses a practical failure mode in annotation transfer: DNA alignments preserve gene structure near the
-  reference, while protein alignments stay informative across larger evolutionary distances but lose noncoding context.
-  The post explains how LiftOn reconciles Liftoff and miniprot annotations with a two-step protein-maximization
-  algorithm and what the paper showed across human, same-species, and cross-species annotation transfers.
+  LiftOn addresses a common failure mode when lifting gene annotations onto new assemblies: DNA alignments preserve full exon-intron and UTR structure near the reference, while protein alignments stay accurate across wider evolutionary distance without defining noncoding features. This post explains how LiftOn pairs Liftoff and miniprot models, optimizes coding segments via protein maximization and ORF repair, recovers extra gene copies, and performs across human and cross-species transfers.
 date: 2025-02-01
-updated: 2026-07-01
+updated: 2026-12-01
 category: summary
 tags: ['Genome annotation', 'Comparative genomics', 'Open source']
 linkLabel: 'LiftOn'
 image: ../../assets/posts/lifton/lifton-algorithm.png
 logo: ../../assets/logos/software/lifton.png
-imageAlt: "LiftOn's protein-maximization algorithm: a chaining step that combines Liftoff (DNA) and miniprot (protein) annotations, followed by an open-reading-frame search that repairs start codons and frameshifts."
+imageAlt: "LiftOn's protein-maximization pipeline: a chaining step combining Liftoff DNA and miniprot protein models, followed by an open-reading-frame search that repairs start codons, stop sites, and frameshifts."
 references:
   - text: 'Chao, K.-H. et al. Combining DNA and protein alignments to improve genome annotation with LiftOn. Genome Research (2025).'
     doi: 'https://doi.org/10.1101/gr.279620.124'
@@ -37,102 +34,94 @@ import figExtraCopies from '../../assets/posts/lifton/lifton-extra-copies.png';
 import figFixes from '../../assets/posts/lifton/lifton-fixes.png';
 import figCrossSpecies from '../../assets/posts/lifton/lifton-cross-species.png';
 
-Genome assembly has accelerated faster than genome annotation. Public databases now contain thousands of eukaryotic assemblies, but many lack a comparably complete map of their genes and other biological features. A bare assembly is a long string of A, C, G, and T; the *annotation* identifies where genes begin and end, how transcripts are structured, and which regions encode proteins.
+Genome assembly has accelerated faster than curated gene annotation. Public repositories now hold thousands of eukaryotic assemblies, while many still lack a complete gene map marking exon boundaries, transcript isoforms, and protein-coding sequences.
 
-The pragmatic way to draw that map is to borrow one. If a closely related genome is already well annotated — say, the human reference — you can *lift* its genes over to the new assembly: line the two genomes up and carry each gene across to its matching location. Done well, annotation lift-over is fast, reproducible, and far cheaper than annotating from scratch. Done badly, it quietly fills your new genome with broken genes.
+When a related species already has a well-curated reference (such as GRCh38 for human), annotation lift-over offers a practical starting point: align the two genomes and project known genes onto their homologous coordinates in the new assembly. Lift-over runs quickly and reproducibly, yet mapping to the right locus can still leave coding models broken with shifted splice junctions, frameshifts, premature stop codons, or missed paralogs.
 
-**LiftOn** ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)) is the algorithm we built for that problem: use DNA and protein as complementary evidence, then construct the gene model that best preserves the reference protein.
+With Jakob M. Heinz, Celine Hoh, Alan Mao, Mihaela Pertea, and Steven Salzberg, I built LiftOn ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)) to fix that failure mode by combining DNA and protein evidence under an explicit coding-protein objective.
 
-## Why not just lift over the DNA?
+## Why DNA alignment alone loses accuracy
 
-My lab already had a DNA-based lift-over tool: [Liftoff (Shumate and Salzberg, 2021)](https://doi.org/10.1093/bioinformatics/btaa1016), written by Alaina Shumate and Steven Salzberg. Liftoff maps annotation hierarchies between assemblies and performs especially well for closely related genomes. As evolutionary distance increases, however, nucleotide alignments become harder to interpret and can yield misplaced splice sites or disrupted open reading frames.
+Our groups at Johns Hopkins already maintained [Liftoff (Shumate and Salzberg, 2021)](https://doi.org/10.1093/bioinformatics/btaa1016), a DNA-based lift-over tool developed by Alaina Shumate and Steven Salzberg. Liftoff transfers complete gene hierarchies cleanly when assemblies come from the same species or close relatives. As genomes diverge, however, nucleotide alignments lose resolution across introns and degenerate third-codon positions, which can introduce shifted splice sites or disrupted reading frames.
 
-Protein alignment provides complementary evidence. Orthologous protein sequences can remain conserved across distances where their nucleotide sequences have diverged, in part because synonymous substitutions do not change amino acids. Heng Li's [miniprot (Li, 2023)](https://doi.org/10.1093/bioinformatics/btad014) aligns a reference protein directly to a target genome and can recover coding models across relatively distant species.
+Protein-to-genome alignment offers a natural complement. Amino-acid sequences evolve more slowly than nucleotide sequence because synonymous base substitutions leave proteins unchanged. Using [miniprot (Li, 2023)](https://doi.org/10.1093/bioinformatics/btad014), protein alignments remain informative across tens of millions of years of divergence.
 
-Protein alignment has its own limitations. It does not define untranslated regions; it can miss very small exons; it is susceptible to processed pseudogenes (intron-less, reverse-transcribed gene copies); and it can merge nearby members of tandem gene families. Neither evidence source solves the full annotation-transfer problem alone.
+On its own, miniprot has complementary blind spots: it emits coding exons (CDS) only without untranslated regions (UTRs) or noncoding transcripts, can miss very short exons, and can match intronless processed pseudogenes or merge neighboring members of tandem gene families. Because DNA and protein aligners break in different ways, LiftOn pairs them at each locus and chooses locally whichever alignment reproduces the reference protein more faithfully, while retaining UTRs and noncoding features from DNA alignment.
 
-The insight behind LiftOn is simple: **DNA alignment and protein alignment fail in different ways.** Where one is weak, the other is often strong. So instead of choosing one source, LiftOn pairs them at the same locus, lets each contribute the coding segments it supports best, and uses the reference protein as the scoring target. I built LiftOn on that idea in Steven Salzberg's and Mihaela Pertea's groups at Johns Hopkins — the same place Liftoff was born, with Liftoff's own author on the team.
+## How LiftOn combines DNA and protein evidence
 
-## How LiftOn combines the evidence
-
-LiftOn is a homology-based annotation lift-over algorithm, implemented as open-source software, that runs Liftoff and miniprot and reconciles their annotations around one explicit objective: preserve as much of the reference protein as possible without discarding the broader structure supplied by DNA alignment. The workflow is not a vote between two finished annotations. It pairs corresponding models, compares them in reference-protein coordinates, constructs a new CDS (coding sequence, the exon segments that translate into protein) chain, checks alternative open reading frames, and then controls where additional copies may be placed.
+LiftOn runs both Liftoff and miniprot and reconciles their outputs around a transparent goal: maximize identity to the reference protein while keeping full transcript structure from DNA alignment. Instead of voting globally between two finished annotations, it matches overlapping locus predictions, segments them in reference-protein coordinates, chains the higher-identity coding pieces, checks alternative reading frames when defects remain, and applies copy-number filters to recover missing paralogs.
 
 ### 1. Map and pair the two annotations
 
-Liftoff first maps the reference annotation hierarchy through DNA alignment, including genes, transcripts, exons, CDS features, and UTR context. miniprot independently maps each reference protein to the target genome and produces CDS-only transcript models. LiftOn pairs a miniprot transcript with a Liftoff transcript when their loci overlap and the protein mapping does not cross an unrelated Liftoff gene. Read-through mappings that span multiple loci are rejected; when several protein mappings remain for one transcript, LiftOn selects the one with the highest reference-protein identity.
+Liftoff transfers the full reference annotation hierarchy (genes, transcripts, exons, CDS intervals, and UTRs) using DNA alignment, while miniprot aligns each reference protein independently to emit CDS-only models. LiftOn pairs a miniprot model with a Liftoff transcript when their genomic intervals overlap and the protein alignment does not bridge across an unrelated Liftoff gene (filtering out read-through alignments). When multiple protein mappings qualify for one transcript, LiftOn keeps the highest-identity match.
 
-This pairing step is also an important boundary on what protein maximization does. It operates on matched **protein-coding transcripts**. Noncoding genes and other features have no reference protein to optimize, so they remain on the DNA-based transfer path. If the Liftoff translation is already identical to the reference protein, the published algorithm has no coding discrepancy to repair.
+This pairing rule restricts protein maximization to matched protein-coding transcripts. Noncoding genes have no reference protein, so they stay untouched on the DNA path, and any coding transcript whose Liftoff translation already reaches 100% reference-protein identity passes through unchanged.
 
 <LiftOnPairing />
 
 ### 2. Synchronize and chain the CDS groups
 
-For a matched pair, LiftOn translates both candidate CDS models and globally aligns each protein to the full-length reference protein. It then projects every CDS boundary onto those protein alignments. Starting at the 5′ end, the algorithm walks both CDS lists until Liftoff and miniprot have consumed the same cumulative number of reference amino acids. Those shared endpoints delimit directly comparable chunks, even when one source uses one CDS and the other uses several to cover the same reference interval.
+For each matched pair, LiftOn translates both the Liftoff and miniprot CDS models into proteins and performs global pairwise alignments against the reference protein, projecting exon boundaries onto reference amino-acid positions. Scanning from the 5' end, the chaining algorithm walks both exon lists until both models account for the same cumulative span of reference amino acids, breaking the coding sequence into directly aligned segments even when one aligner splits an exon where the other merges it.
 
-Within each chunk, LiftOn calculates partial protein identity and keeps the higher-scoring source. An exact tie goes to Liftoff, preserving the DNA-derived structure when protein evidence offers no improvement. Concatenating the selected chunks creates a new CDS model assembled from the strongest local evidence rather than choosing either input wholesale.
-
-The walkthrough follows the worked example in Figure 1 of the paper: the two protein alignments are annotated with their CDS boundaries, divided into five comparable groups, and resolved into the final L1–L2–M3–M4–L5–L6–L7 chain.
+Within every segment, LiftOn scores partial identity to the reference protein and picks the higher-scoring source, awarding ties to Liftoff so DNA-derived exon structure stays intact whenever protein evidence gives no improvement. Concatenating the winning pieces forms the hybrid chain (such as the worked example's `L1-L2-M3-M4-L5-L6-L7` chain matching Figure 1 in the paper).
 
 <LiftOnChaining mode="published" />
 
 ### 3. Search for a better open reading frame
 
-Chaining can still leave a frameshift (an insertion or deletion that shifts the reading frame out of register), a premature stop (a stop codon that appears earlier than the true one, truncating the protein), a lost stop codon, or a lost start codon. For transcripts with these damaging patterns, LiftOn scans the spliced transcript in all three reading frames. It retains the longest valid ORF from each frame, translates those candidates, aligns each one to the reference protein, and selects the highest-identity candidate. The CDS boundaries are updated only when that ORF improves on the current annotation.
-
-This search changes the annotation, not the underlying genome. Figure 1 shows six possible outcomes: repairing a frameshift, stopping at an earlier valid stop, switching to a downstream start after stop gain, extending into the 3′ UTR after stop loss, and moving a lost start either downstream or upstream into the 5′ UTR. The selector below applies the same search rule to each case.
+Chained models can still harbor frameshifts, premature stop codons, lost stop codons, or disrupted start codons caused by sequence divergence or minor alignment shifts. Whenever a coding defect remains, LiftOn translates the spliced transcript in all three reading frames, keeps the longest valid open reading frame (ORF) from each frame, aligns each candidate to the reference protein, and adopts a replacement ORF only if it strictly increases reference-protein identity. Figure 1 in the paper illustrates six repair outcomes (resolving frameshifts, choosing an earlier stop, moving downstream after stop gain, extending into the 3' UTR after stop loss, and shifting a start codon upstream or downstream), which the widget below lets you step through.
 
 <LiftOnORF />
 
 ### 4. Resolve overlaps and recover additional copies
 
-A one-to-one transfer is not enough when the target contains duplicated genes. LiftOn lets Liftoff search for DNA-supported copies first because DNA mapping can preserve UTRs and the full feature hierarchy. New loci must satisfy the requested sequence-identity threshold and may overlap existing genes only where that overlap exists in the reference or remains within the allowed 10%.
+A strict one-to-one transfer misses real duplicated genes present in newer complete assemblies. LiftOn runs Liftoff's DNA-based extra-copy search first so newly found copies retain UTRs and noncoding features, accepting candidates that meet the sequence-identity threshold and overlap existing annotations at most 10% (unless the overlap already exists in the reference).
 
-LiftOn then considers protein mappings that Liftoff missed. These miniprot-only candidates face stricter safeguards against potential processed or partial mappings: at most 10% overlap with accepted loci; a single CDS only when the reference transcript is also single-CDS; and a coding-length ratio between 0.9 and 1.5 relative to the reference gene's longest isoform. An accepted protein-only copy receives a reconstructed gene–mRNA–CDS hierarchy, but no UTRs, because protein alignment does not define them. Noncoding copies therefore depend on Liftoff.
+LiftOn then inspects miniprot alignments that Liftoff missed, applying tighter guards against processed pseudogenes and fragments: at most 10% overlap with accepted loci, single-CDS calls allowed only when the reference transcript is also single-CDS, and a coding length ratio between 0.9 and 1.5 relative to the longest reference isoform. Surviving protein-only copies receive reconstructed gene-mRNA-CDS GFF records without UTRs, while extra noncoding copies rely solely on Liftoff.
 
 <LiftOnCopies />
 
-Together, these stages explain what “combining DNA and protein evidence” means operationally. DNA supplies location and transcript structure; protein supplies a conserved scoring coordinate; LiftOn makes each replacement or addition under an explicit rule rather than blending the signals into an opaque consensus.
+Each step above keeps DNA and protein roles distinct: Liftoff anchors genomic locus, UTRs, and noncoding genes, while miniprot and protein-maximization chaining repair coding exons where nucleotide divergence degrades DNA alignment.
 
-## What it showed
+## Evaluation across human and cross-species transfers
 
-**It improves where the two inputs disagree.** The first test was the human genome itself: lifting [RefSeq release 220 (O'Leary et al., 2016)](https://doi.org/10.1093/nar/gkv1189) from GRCh38 onto the complete telomere-to-telomere assembly, [T2T-CHM13 (Nurk et al., 2022)](https://doi.org/10.1126/science.abj6987). LiftOn mapped 37,828 of 37,986 genes, a 99.6% gene mapping rate, while the protein-coding transcript analysis showed the central reason for combining evidence: Liftoff and miniprot often made different errors, and LiftOn usually matched or improved on each input by reference-protein identity.
+Our first benchmark lifted [NCBI RefSeq release 220 (O'Leary et al., 2016)](https://doi.org/10.1093/nar/gkv1189) from GRCh38 onto the complete telomere-to-telomere genome [T2T-CHM13 (Nurk et al., 2022)](https://doi.org/10.1126/science.abj6987). LiftOn mapped 37,828 of 37,986 genes (99.6%), and scatter plots comparing per-transcript protein identity confirmed that Liftoff and miniprot fail on different loci while LiftOn matches or improves on both inputs for most transcripts.
 
-<ZoomFigure src={figVsBoth} alt="Three scatter plots of per-transcript protein sequence identity for transcripts lifted from GRCh38 to T2T-CHM13: miniprot vs Liftoff, LiftOn vs Liftoff, and LiftOn vs miniprot." variant="wide">
-  <strong>Figure 1.</strong> LiftOn compared with its two evidence sources. Each dot is a protein-coding transcript lifted from GRCh38 to T2T-CHM13, plotted by gap-compressed protein sequence identity. <strong>(A)</strong> miniprot vs Liftoff — neither method dominates the other. <strong>(B, C)</strong> LiftOn vs Liftoff, and LiftOn vs miniprot — most points sit on or above the diagonal, meaning the protein-maximization algorithm usually matches or improves on each input.
+<ZoomFigure src={figVsBoth} alt="Three scatter plots comparing per-transcript protein identity on GRCh38 to T2T-CHM13 lift-over: miniprot vs Liftoff, LiftOn vs Liftoff, and LiftOn vs miniprot." variant="wide">
+  <strong>Figure 1.</strong> LiftOn versus Liftoff and miniprot on GRCh38 to T2T-CHM13 transfer. Each dot plots gap-compressed protein identity for one protein-coding transcript. <strong>(A)</strong> Liftoff and miniprot make distinct errors. <strong>(B, C)</strong> LiftOn sits on or above the diagonal against both inputs, improving or matching protein identity under its protein-maximization objective.
 </ZoomFigure>
 
-Panel A shows that Liftoff and miniprot disagree for many transcripts: one preserves the reference protein better where the other does not. Panels B and C quantify what LiftOn gains from that disagreement. It improved 866 protein-coding transcripts over Liftoff, with 113 reaching 100% protein identity, and improved 30,266 over miniprot, with 22,746 reaching 100% identity. LiftOn is not averaging the annotations; it selects better-supported CDS segments under a reference-protein objective.
+Quantifying Panels B and C, LiftOn improved 866 protein-coding transcripts over Liftoff (113 reaching 100% identity) and 30,266 over miniprot (22,746 reaching 100% identity). Chaining selects locally better-supported CDS segments directly against the reference protein.
 
-**It finds gene copies that a one-to-one map would miss.** Because T2T-CHM13 is *complete* — it fills in the repetitive, duplicated regions that earlier assemblies left as gaps — it actually contains extra copies of some genes. A strict one-to-one lift-over can't represent those; LiftOn looks for them explicitly, and found extra copies of 86 protein-coding genes, adding 320 new gene loci.
+Because T2T-CHM13 resolves repetitive regions left incomplete in GRCh38, explicit copy search also mattered even within human: LiftOn identified additional copies of 86 protein-coding genes across 320 extra loci.
 
-<ZoomFigure src={figExtraCopies} alt="A Circos plot in which ribbons connect each gene's original copy to an additional copy LiftOn placed on the complete T2T-CHM13 assembly, colored by chromosome." variant="landscape">
-  <strong>Figure 2.</strong> Extra gene copies LiftOn recovered in T2T-CHM13. Each ribbon connects an original gene copy to an additional copy LiftOn placed on the complete T2T-CHM13 assembly, colored by the chromosome of the original. In the paper, LiftOn identified 86 protein-coding genes with at least one extra copy, for 320 additional protein-coding gene loci.
+<ZoomFigure src={figExtraCopies} alt="Circos diagram linking 86 source genes to 320 extra gene loci recovered by LiftOn on T2T-CHM13, colored by chromosome of origin." variant="landscape">
+  <strong>Figure 2.</strong> Additional gene copies recovered on T2T-CHM13. Ribbons link original loci to extra copies placed by LiftOn (86 protein-coding genes across 320 new loci), colored by source chromosome.
 </ZoomFigure>
 
-**It improves the evaluated T2T-CHM13 annotation in specific cases.** The paper also compared LiftOn with the RefSeq-derived T2T-CHM13 annotation used in the study. On chromosomes 1-22 and X, LiftOn produced 665 protein-coding transcripts with higher identity to the corresponding GRCh38 reference proteins.
+Comparing directly against the RefSeq-derived T2T-CHM13 annotation evaluated in our study on chromosomes 1 to 22 and X, LiftOn produced higher reference-protein sequence identity on 665 protein-coding transcripts.
 
-<ZoomFigure src={figFixes} alt="Four genes — SIRPB1, OAZ3, EPHA2, and CYP4B1 — where LiftOn (blue) produces higher DNA or protein identity than the T2T-CHM13 annotation evaluated in the paper (red)." variant="landscape">
-  <strong>Figure 3.</strong> Four genes where LiftOn produces a model with higher reference-sequence identity than the T2T-CHM13 annotation evaluated in the paper (red = evaluated annotation, blue = LiftOn). <strong>(A)</strong> <em>SIRPB1</em>: LiftOn recovers three coding exons, raising DNA identity from 81% to 98%. <strong>(B)</strong> <em>OAZ3</em>: the protein model rises from 5.42% to 100% identity. <strong>(C)</strong> <em>EPHA2</em>: selecting a different start raises protein identity from 2.4% to 98.7%. <strong>(D)</strong> <em>CYP4B1</em>: an 11-nucleotide donor-site shift resolves the predicted frameshift and raises protein identity from 53% to 99%.
+<ZoomFigure src={figFixes} alt="Four genes (SIRPB1, OAZ3, EPHA2, and CYP4B1) showing improved exon recovery, start-site placement, and frameshift repair by LiftOn compared with the evaluated T2T-CHM13 annotation." variant="landscape">
+  <strong>Figure 3.</strong> Four cases where LiftOn (blue) improved reference identity relative to the T2T-CHM13 annotation evaluated in the study (red). <strong>(A)</strong> <em>SIRPB1</em>: recovers three coding exons, lifting DNA identity from 81% to 98%. <strong>(B)</strong> <em>OAZ3</em>: protein identity increases from 5.42% to 100%. <strong>(C)</strong> <em>EPHA2</em>: alternative start selection lifts protein identity from 2.4% to 98.7%. <strong>(D)</strong> <em>CYP4B1</em>: an 11-nucleotide donor shift resolves a frameshift, raising protein identity from 53% to 99%.
 </ZoomFigure>
 
-In each example, the existing annotation had a concrete protein-coding problem — missing exons, a truncated protein, the wrong start codon, or a frameshift — and LiftOn's protein-maximizing search produced a model with much higher fidelity to the GRCh38 reference protein. The broader comparison matters here: these four examples illustrate a larger set of 665 CHM13 protein-coding transcripts where LiftOn had higher protein identity than the published annotation under the paper's evaluation.
+In these four loci (and across the broader set of 665 improved CHM13 transcripts), missing exons, wrong start codons, or donor-shift frameshifts lowered reference fidelity under DNA transfer alone, while protein chaining and ORF search repaired the coding frame.
 
-**And it holds up across species.** The real motivation, though, was distance — annotating genomes that aren't just another assembly of the same species. So we pushed LiftOn outward: human to chimpanzee, fruit fly to a different fruit fly (*Drosophila melanogaster* to *D. erecta*), and mouse to rat. The mouse-to-rat jump is the hardest of these, with tens of millions of years between the two.
+The largest differences appeared when transferring annotations across species boundaries: human to chimpanzee, *Drosophila melanogaster* to *D. erecta*, and mouse to rat (separated by tens of millions of years).
 
-<ZoomFigure src={figCrossSpecies} alt="LiftOn across three species pairs — human to chimpanzee, fly to fly, and mouse to rat — with gene-order dot plots, 3-D protein-identity comparisons, and identity histograms for Liftoff, miniprot, and LiftOn." variant="wide">
-  <strong>Figure 4.</strong> LiftOn across widening evolutionary distance: human→chimpanzee <strong>(A)</strong>, fly→fly <strong>(B)</strong>, and mouse→rat <strong>(C)</strong>. For each pair, the dot plot <strong>(a)</strong> shows the lifted genes preserve gene order and identity; the 3-D plot <strong>(b)</strong> compares per-transcript protein identity for Liftoff, miniprot, and LiftOn (points above the plane = LiftOn wins); and the histograms <strong>(c)</strong> show LiftOn's identity distribution shifted toward "identical" relative to either tool alone.
+<ZoomFigure src={figCrossSpecies} alt="Cross-species comparison across human to chimpanzee, fly to fly, and mouse to rat showing synteny dot plots, 3-D protein identity comparisons, and identity histograms." variant="wide">
+  <strong>Figure 4.</strong> Cross-species lift-over across growing divergence: human to chimpanzee <strong>(A)</strong>, fruit fly to fruit fly <strong>(B)</strong>, and mouse to rat <strong>(C)</strong>. For each pair, <strong>(a)</strong> shows gene-order synteny, <strong>(b)</strong> compares per-transcript protein identity for Liftoff, miniprot, and LiftOn, and <strong>(c)</strong> compares protein identity histograms.
 </ZoomFigure>
 
-The pattern held, with the largest gains appearing in the more divergent examples tested in the paper. For mouse to rat, LiftOn improved 15,420 protein-coding transcripts over Liftoff and 30,574 over miniprot, mapped 94.3% of genes, and left far fewer protein-coding transcripts below the 40% identity threshold than either tool alone. In the closer human-to-chimpanzee experiment, LiftOn mapped 98.7% of genes; in the same-species lift-overs, honeybee reached 99.6%, rice reached 99.9%, and *Arabidopsis* reached 99.2% at the gene level.
+In the divergent mouse-to-rat transfer, LiftOn mapped 94.3% of genes, improved 15,420 protein-coding transcripts over Liftoff and 30,574 over miniprot, and substantially reduced transcripts falling below 40% identity. In closer transfers, gene-level mapping reached 98.7% for human to chimpanzee, 99.6% in honeybee, 99.9% in rice, and 99.2% in *Arabidopsis thaliana*.
 
-## The bigger picture
+## What the design teaches and where it stops
 
-The bigger idea behind LiftOn is algorithmic: do not force one alignment signal to solve a problem it is not built to solve. DNA alignment is strongest for locus structure and UTRs; protein alignment is strongest for preserving the coding sequence across evolutionary distance. LiftOn turns their disagreement into a constrained optimization problem over coding segments, then checks the result with an ORF search and overlap logic. Annotation is the layer everything else stands on. If the gene models are wrong, every downstream analysis inherits the error, quietly. As complete genomes and pangenomes multiply, the ability to carry accurate annotations from the genomes we understand onto the ones we have just sequenced becomes as important as the assembly itself.
+Matching each evidence source to what it does best (DNA alignment for syntenic locus structure and noncoding RNA, protein alignment for conserved coding frames across divergence) avoids forcing a single aligner past its reliable range. Still, LiftOn remains a homology-based transfer method: genes with no sequence homolog in a reference species still need de novo or transcript-evidence annotation, and protein-only extra copies depend on downstream validation and lack predicted UTRs.
 
-The lesson I took from building it is about combining evidence without blurring the evidence together. DNA tells you a lot about *where* a gene is and how its transcript is structured; protein tells you *what the coding sequence should preserve*. LiftOn keeps those roles separate and then reconciles them with an explicit objective. The same instinct runs through my other work, like [OpenSpliceAI](/posts/openspliceai/), where the goal was a splice-site model you could retrain across the tree of life instead of one locked to a single species. Different problem, same conviction: build methods that travel.
-
-LiftOn is free and open source, and it builds directly on Liftoff — one lab tool standing on the shoulders of another. Point it at a new genome and an annotation you trust, and see how much of the map carries over.
+The code and documentation are open source, extending Liftoff for genomes across close references and related species (an idea parallel to making splice models retrainable across species in [OpenSpliceAI](/posts/openspliceai/)).
 
 ---
 
-*Read the [paper in Genome Research](https://doi.org/10.1101/gr.279620.124), browse the [code](https://github.com/Kuanhao-Chao/LiftOn), or work through the [documentation](https://khchao.com/LiftOn/). LiftOn was built with Jakob M. Heinz, Celine Hoh, Alan Mao, Alaina Shumate, Mihaela Pertea, and Steven Salzberg at Johns Hopkins.*
+*Read the [paper in Genome Research](https://doi.org/10.1101/gr.279620.124), inspect the [code](https://github.com/Kuanhao-Chao/LiftOn), or check the [documentation](https://khchao.com/LiftOn/). LiftOn was built with Jakob M. Heinz, Celine Hoh, Alan Mao, Mihaela Pertea, and Steven Salzberg at Johns Hopkins.*

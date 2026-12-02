@@ -1,17 +1,17 @@
 ---
 title: 'OpenSpliceAI: retrainable splice-site prediction in PyTorch'
-description: 'OpenSpliceAI rebuilds SpliceAI as a faithful PyTorch implementation that researchers can retrain across species and use to study variant effects on splicing.'
+description: 'OpenSpliceAI reimplements SpliceAI in PyTorch, matching donor and acceptor accuracy while adding modular training, transfer learning, and variant scoring.'
 authors: ['Kuan-Hao Chao']
 abstract: >-
-  OpenSpliceAI makes SpliceAI easier to retrain, inspect, and deploy by rebuilding the model as an efficient modular PyTorch toolkit. It covers the motivation for a faithful reimplementation, the workflow choices that make species-specific training practical, and how the software supports splice prediction and variant-effect analysis.
+  OpenSpliceAI reimplements SpliceAI in PyTorch so researchers can inspect, retrain, calibrate, and adapt sequence-based splice predictors across nonhuman genomes as well as human variants. This post explains why we moved away from the original TensorFlow/Keras workflow, how the six subcommands organize data preparation through variant scoring, and what experiments across four nonhuman species and clinical splice examples showed.
 date: 2025-06-01
-updated: 2026-07-01
+updated: 2026-12-01
 category: summary
 tags: ['RNA splicing', 'Deep learning', 'Open source']
 linkLabel: 'OpenSpliceAI'
 image: ../../assets/posts/openspliceai/openspliceai-framework.png
 logo: ../../assets/logos/software/openspliceai.png
-imageAlt: 'The OpenSpliceAI framework: six subcommands — create-data, train, calibrate, transfer, predict, and variant — with their inputs and outputs.'
+imageAlt: 'The OpenSpliceAI framework showing six subcommands (create-data, train, calibrate, transfer, predict, and variant) with their inputs and outputs.'
 references:
   - text: 'Jaganathan, K. et al. Predicting splicing from primary sequence with deep learning. Cell (2019).'
     doi: 'https://doi.org/10.1016/j.cell.2018.12.015'
@@ -32,77 +32,75 @@ import OpenSpliceAIVariant from '../../components/OpenSpliceAIVariant.astro';
 import OpenSpliceAIISM from '../../components/OpenSpliceAIISM.astro';
 import figBenchmark from '../../assets/posts/openspliceai/openspliceai-benchmark.png';
 
-Your genes are written in pieces. Before a gene becomes a protein, the cell has to cut out the introns and stitch the exons back together — a process called RNA splicing — and it has to find the boundaries exactly, down to the single base. When splicing goes wrong, the consequences are severe: the [SpliceAI paper (Jaganathan et al., 2019)](https://doi.org/10.1016/j.cell.2018.12.015) summarizes estimates that a substantial fraction of disease-causing mutations in humans act by disrupting splice sites. So a model that can read a stretch of DNA and tell you where splicing will happen — and how a mutation might change it — is enormously useful, both for basic biology and for making sense of the variants we find in patients.
+Human genes are split into exons and introns. Before translating mRNA into protein, a cell splices out the introns and joins the exons down to single-nucleotide boundaries. Because mutations that alter splice sites account for a meaningful share of hereditary disease variants ([Jaganathan et al., 2019](https://doi.org/10.1016/j.cell.2018.12.015)), predicting splice sites and variant-driven shifts directly from DNA sequence helps both genome annotation and variant interpretation.
 
-In 2019, SpliceAI demonstrated that a deep residual network could predict splice sites directly from primary sequence, without hand-engineered features. It became an influential model and a demanding benchmark for subsequent splice-site predictors. So why rebuild it?
+In 2019, SpliceAI showed that a deep residual convolutional network could predict splice donor and acceptor sites directly from raw DNA sequence without hand-engineered features. It quickly became a standard benchmark, which raises an obvious question: why rebuild a model that already predicts accurately?
 
-## Why rebuild a tool that already works?
+## Why reimplement SpliceAI in PyTorch
 
-Two reasons — and both are about *using* SpliceAI rather than out-predicting it.
+Our goal was practical usability and retraining across species, building on SpliceAI's architecture instead of claiming a brand-new network design.
 
-First, the official implementation depends on an older [TensorFlow and Keras stack (Abadi et al., 2016)](https://www.usenix.org/conference/osdi16/technical-sessions/presentation/abadi). The OpenSpliceAI paper documents practical costs for large inputs, including higher runtime and memory use, and the released code was not organized as a general retraining workflow. Reimplementing the model in [PyTorch (Paszke et al., 2019)](https://papers.nips.cc/paper/9015-pytorch-an-imperative-style-high-performance-deep-learning-library) gave us a framework we could optimize, inspect, and extend.
+First, the released SpliceAI software depends on an older [TensorFlow and Keras stack (Abadi et al., 2016)](https://www.usenix.org/conference/osdi16/technical-sessions/presentation/abadi). In our benchmarks, predicting over large genomic regions required substantial runtime and memory, and the codebase was not packaged as a general retraining tool. Rebuilding the architecture in [PyTorch (Paszke et al., 2019)](https://papers.nips.cc/paper/9015-pytorch-an-imperative-style-high-performance-deep-learning-library) made the implementation faster to run, easier to profile, and modular to extend.
 
-Second, the published SpliceAI models were trained on human annotation. Core splice signals are conserved, but their sequence context varies among species, and the OpenSpliceAI experiments show that species-specific training can outperform direct application of the human model. In Steven Salzberg's and Mihaela Pertea's groups at Johns Hopkins, where I did my Ph.D., we worked across mouse, plants, insects, and fish, but could not easily retrain the released SpliceAI workflow for each organism.
+Second, the published weights were trained on human gene models. Core GT-AG splice motifs are conserved across eukaryotes, while flanking sequence composition, branch-point spacing, and intron length distributions differ widely. During my Ph.D. work in Steven Salzberg's and Mihaela Pertea's groups at Johns Hopkins, we annotated genomes across mice, plants, insects, and fish, where no simple retraining workflow existed for SpliceAI.
 
-I'd already built a splice-junction recognizer, [Splam (Chao et al., 2024)](https://doi.org/10.1186/s13059-024-03379-4), so [OpenSpliceAI (Chao et al., 2025)](https://doi.org/10.7554/eLife.107454.3) became the next step: reproduce SpliceAI faithfully, expose the complete training and inference lifecycle, and make species-specific retraining a supported use case.
+After building our junction-scoring model [Splam (Chao et al., 2024)](https://doi.org/10.1186/s13059-024-03379-4), we developed [OpenSpliceAI (Chao et al., 2025)](https://doi.org/10.7554/eLife.107454.3) to reproduce SpliceAI faithfully in PyTorch and expose every stage from data extraction to variant scoring.
 
-## How OpenSpliceAI works
+## How the OpenSpliceAI workflow operates
 
-OpenSpliceAI is a faithful, open-source reimplementation of SpliceAI in PyTorch, wrapped in a modular toolkit. The model still asks the same dense prediction question: for every nucleotide in a sequence, is this position a splice **acceptor**, a splice **donor**, or **neither**? The difference is that the full path from a new genome to a trained model and variant scores is exposed and reusable.
+OpenSpliceAI preserves SpliceAI's dense sequence-to-sequence prediction formulation: for each nucleotide along a genomic window, the network outputs three probabilities (acceptor, donor, or neither). Around that core model, a modular command-line toolkit handles data building, training, transfer learning, calibration, whole-genome prediction, and variant scoring.
 
 ### 1. Build labeled examples from a genome
 
-Training starts with a genome FASTA and a GFF or GTF annotation (the standard sequence and gene-annotation file formats). OpenSpliceAI extracts each gene in transcript orientation, reverse-complementing minus-strand genes, and labels every nucleotide as neither, acceptor, or donor. The sequence becomes four one-hot channels for A, C, G, and T (each base marked by a single 1 across four on/off channels); unknown bases and padding carry zeros. These examples are windowed and written as HDF5 tensors for training, validation, and held-out testing.
+Starting from any reference FASTA and GFF or GTF gene annotation, `create-data` extracts gene intervals in transcript orientation (reverse-complementing minus-strand genes), labels every nucleotide as neither, acceptor, or donor, and encodes bases into four one-hot channels for A, C, G, and T (with zeros for unknown bases and flanking padding). Windows are written into HDF5 files split cleanly into training, validation, and held-out test sets.
 
 <OpenSpliceAIData />
 
 ### 2. Read local motifs and long-range context
 
-The network receives the central 5,000 positions together with a selectable amount of flanking sequence (the surrounding DNA on each side that gives the model context): 80, 400, 2,000, or 10,000 nucleotides. A convolutional stem feeds pre-activation residual units whose dilations grow with context size. The 1 × 1 convolutional skip connections collect features after the stem and every four residual units. After those signals are summed, the network crops away the flanking context and applies a three-channel softmax head (turning the three raw outputs into probabilities that sum to one) to the central positions.
+The network predicts probabilities across a central 5,000-nucleotide window using selectable flanking sequence context on each side: 80, 400, 2,000, or 10,000 nucleotides. A convolutional stem feeds residual blocks with increasing dilation rates tied to context length, while 1 × 1 convolutional skip connections aggregate features after the stem and every four residual blocks before cropping flanking edges and applying a three-channel softmax output.
 
-The schedules are constructed so that the receptive-field context is exactly `CL = 2 × Σ AR_i(W_i - 1)`, where `W` is convolution width and `AR` is dilation rate. The selector below shows how larger context adds residual tiers and expands the region that can inform one splice-site decision.
+Across tiers, the receptive-field context follows `CL = 2 × Σ AR_i(W_i - 1)`, where `W` is convolution kernel width and `AR` is dilation rate. Stepping through context options below shows how wider flanking tiers expand the genomic neighborhood feeding each splice prediction.
 
 <OpenSpliceAIArchitecture />
 
-### 3. Keep the complete model lifecycle open
+### 3. Expose training, transfer, calibration, and inference
 
-The six commands form a branching workflow, not a mandatory linear pipeline. `create-data` prepares a new species. From there, `train` learns from scratch, while `transfer` adapts a pretrained checkpoint and can freeze earlier residual units. A checkpoint can be temperature-calibrated (rescaling its outputs so the predicted probabilities match observed frequencies), and a directory of independently trained checkpoints becomes an ensemble by averaging their predictions. The resulting model can then follow either the genome-scale `predict` path or the VCF-oriented `variant` path (a VCF is the standard file listing genetic variants).
+Six subcommands support branching workflows across projects. `create-data` converts a FASTA and annotation into HDF5 splits. From there, `train` initializes weights randomly for a target genome, while `transfer` initializes from an existing checkpoint (such as a human-trained model) with optional freezing of early residual layers. `calibrate` rescales predicted logits with temperature scaling so probabilities match observed frequencies better, and multiple checkpoints in one directory can be averaged as an ensemble during `predict` (genome-scale scoring) or `variant` (VCF variant scoring).
 
 <OpenSpliceAIWorkflow />
 
-### 4. Measure how a variant changes the splice landscape
+### 4. Score variant effects on predicted splice sites
 
-For each variant and overlapping gene, OpenSpliceAI builds matched reference and alternate sequence windows, predicts acceptor and donor probabilities for both alleles, and compares the tracks position by position. Acceptor and donor gains use the maximum of alternate minus reference; losses reverse the subtraction. Each delta score (how much the variant shifts the predicted splice probability) is reported with the position where its maximum occurs, and an optional mask removes changes that contradict the existing annotation.
+For each variant overlapping an annotated gene in a VCF file, `variant` builds matched reference and alternate windows, evaluates acceptor and donor probabilities across both sequences, and computes difference tracks. Acceptor and donor gains take the largest positive shift (alternate minus reference); losses take the largest negative shift (reference minus alternate). Delta scores report both magnitude and nucleotide offset from the variant, with optional masking of shifts that contradict existing exon-intron boundaries.
 
-The final step includes the published *MYBPC3* and *OPA1* examples so the general calculation can be connected directly to observed cryptic splice predictions.
+The interactive sequence view below walks through two published clinical examples from the original SpliceAI study (*MYBPC3* and *OPA1*) alongside full-window scoring.
 
 <OpenSpliceAIVariant />
 
-Together, these stages are what make OpenSpliceAI retrainable: the data representation, context size, model definition, checkpoint, and inference path remain explicit and mutually consistent.
+Keeping data parsing, context schedule, training, calibration, and VCF delta scoring in one documented package makes the full model pipeline inspectable and reproducible across species.
 
-## What it showed
+## Benchmark results and cross-species retraining
 
-**It matches SpliceAI's accuracy with lower measured resource use.** Across the tested flanking-context sizes, OpenSpliceAI's donor and acceptor Top-1 accuracy (how often the single highest-scored position is the true splice site) closely tracks the original model. In the paper's prediction and variant benchmarks, the PyTorch implementation also used less runtime and memory, including chromosome-scale prediction on one GPU.
+On human benchmarks across all four flanking-context lengths, OpenSpliceAI matched SpliceAI's donor and acceptor Top-1 accuracy (how often the highest-scoring nucleotide matches an annotated splice site) while reducing measured runtime and GPU memory during chromosome-scale prediction and variant scoring.
 
-<ZoomFigure src={figBenchmark} alt="OpenSpliceAI matches SpliceAI's donor and acceptor Top-1 accuracy across flanking sizes, while running much faster and using far less memory." variant="wide">
-  <strong>Figure 1.</strong> Accuracy and efficiency of the reimplementation. <strong>(C, D)</strong> Donor and acceptor Top-1 accuracy for OpenSpliceAI and the original SpliceAI implementation are closely matched across the tested flanking-context sizes. <strong>(E)</strong> In the paper's prediction benchmark, the PyTorch implementation requires less time and memory as input size grows.
+<ZoomFigure src={figBenchmark} alt="Accuracy and resource benchmark comparing OpenSpliceAI and SpliceAI across flanking context sizes, showing matched Top-1 donor/acceptor accuracy with lower runtime and memory." variant="wide">
+  <strong>Figure 1.</strong> Accuracy and efficiency comparison against SpliceAI. <strong>(C, D)</strong> Donor and acceptor Top-1 accuracy closely track original SpliceAI across context sizes. <strong>(E)</strong> Runtime and memory use are substantially lower in PyTorch as input sequence length increases.
 </ZoomFigure>
 
-**It learns similar sequence features.** Accuracy alone does not show whether two models reach their predictions in the same way. In [OpenSpliceAI (Chao et al., 2025)](https://doi.org/10.7554/eLife.107454.3), we therefore repeated an *in silico* mutagenesis experiment around the acceptor sites of *U2SURP* exon 9 and *DST* exon 2. At each position, we replaced the reference nucleotide with each of the other three bases and measured the average decrease in the predicted acceptor probability. The height of the reference letter in the resulting DNA sequence logo is that position's importance score. The paired profiles below reproduce Figure 6A and make the similar patterns from SpliceAI and OpenSpliceAI easier to inspect step by step.
+Because matching Top-1 accuracy does not confirm whether two models rely on identical DNA motifs, we repeated an *in silico* mutagenesis experiment from SpliceAI around the acceptor sites of *U2SURP* exon 9 and *DST* exon 2 ([Chao et al., 2025](https://doi.org/10.7554/eLife.107454.3)). Substituting every nucleotide with the other three bases and measuring the average drop in predicted acceptor probability produced matching motif sensitivity profiles for SpliceAI and OpenSpliceAI (reproducing Figure 6A of the paper below).
 
 <OpenSpliceAIISM />
 
-**It supports retraining across species.** OpenSpliceAI can train from scratch on a new genome or initialize from a human checkpoint through transfer learning. In the paper's mouse, zebrafish, honeybee, and *Arabidopsis* experiments, species-specific models outperformed direct use of the human SpliceAI model. Transfer learning converged faster and was more stable than training from random initialization in the tested settings.
+Across four nonhuman species (mouse, zebrafish, honeybee, and *Arabidopsis thaliana*), models retrained directly on target-species annotations outperformed zero-shot application of the human SpliceAI weights. In the settings tested in the paper, transfer learning initialized from a human checkpoint converged faster and more stably than training from random weights.
 
-**It catches cryptic, disease-causing splicing.** Because the `variant` module scores how a mutation shifts the splice landscape, OpenSpliceAI can flag the kind of cryptic splicing that underlies genetic disease — a single base change that silences a normal splice site or wakes up a dormant one. The [interactive clinical walkthrough above](#variant-effect-animation) connects those probability changes to the reported 11-bp exon extension in *MYBPC3* and 54-bp cryptic exon in *OPA1*, while showing how closely the OpenSpliceAI and SpliceAI scores track one another.
+On VCF variant scoring, OpenSpliceAI's predicted delta probabilities track original SpliceAI closely on canonical benchmark cases, including the previously reported 11-bp exon extension in *MYBPC3* and 54-bp cryptic exon in *OPA1* shown in the [interactive variant walkthrough above](#variant-effect-animation). These examples confirm numerical consistency on known cryptic splice variants; interpreting novel variants still benefits from RNA-seq and experimental validation.
 
-## The bigger picture
+## Open questions and maintenance
 
-OpenSpliceAI is an argument for treating reproducibility and adaptability as part of the method. SpliceAI established a strong sequence-based architecture; OpenSpliceAI makes that architecture available as a documented PyTorch workflow for data preparation, training, calibration, transfer learning, prediction, and variant scoring. Researchers can retrain the model for another annotated genome or apply it to variants without reconstructing the training pipeline from scattered code.
+OpenSpliceAI packages SpliceAI as an open, inspectable PyTorch toolkit so researchers can adapt splice prediction to new genomes, retrain on updated annotations, and benchmark downstream pipelines cleanly. It focuses on canonical splice-site sequence prediction (acceptor, donor, or neither) from primary sequence alone, leaving tissue-specific quantitative isoform usage and transcript reconstruction to dedicated downstream models.
 
-That, to me, is much of what computational biology needs more of — not just better models, but open, maintained, adaptable ones. There's plenty left to do: tissue-specific splicing, longer-range context, richer variant interpretation. But the foundation is open now, and that's the point.
-
-OpenSpliceAI is free and open source — the code, the trained models, and the documentation are all online.
+The codebase, pretrained models, and tutorials are open source and maintained online.
 
 ---
 

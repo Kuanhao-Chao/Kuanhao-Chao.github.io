@@ -1,16 +1,16 @@
 ---
 title: 'sangeranalyseR: making Sanger workflows reproducible in R'
-description: 'sangeranalyseR turns ABIF or FASTA inputs into a reproducible R workflow for trimming reads, assembling consensus contigs, inspecting results, and exporting reports.'
+description: 'sangeranalyseR turns ABIF or FASTA Sanger reads into consensus contigs, alignments, Shiny inspection views, and HTML reports in R.'
 authors: ['Kuan-Hao Chao']
 abstract: >-
-  sangeranalyseR packages Sanger sequencing into a reproducible R workflow: grouping reads, trimming and inspecting chromatograms, assembling contigs, aligning results, generating quality-control views, and exporting FASTA files and interactive reports. The post traces the project from Robert Lanfear's ANU mentorship and the Bioconductor ecosystem to the object model that lets users automate analysis while still inspecting chromatogram-level evidence.
+  sangeranalyseR packages Sanger sequencing analysis into a reproducible R workflow covering read grouping, chromatogram trimming, consensus contig assembly, contig alignment, interactive quality inspection in Shiny, and export to FASTA and self-contained HTML reports. This post traces how the project grew out of Robert Lanfear's group at the Australian National University on top of Bioconductor and sangerseqR, and explains its three-tier S4 object model and practical limits.
 date: 2021-03-01
-updated: 2026-07-01
+updated: 2026-12-01
 category: summary
 tags: ['Sanger sequencing', 'R / Bioconductor', 'Open source']
 linkLabel: 'sangeranalyseR'
 image: ../../assets/posts/sangeranalyser/sanger-workflow.png
-imageAlt: 'The five-step sangeranalyseR workflow: prepare input files, load and analyse data, optionally explore in a Shiny app, output aligned contigs, and generate an interactive report.'
+imageAlt: 'The five-step sangeranalyseR workflow: prepare input files, load and analyze reads in R, inspect results in Shiny, write aligned contigs, and build an HTML report.'
 references:
   - text: 'Sanger, F., Nicklen, S., and Coulson, A. R. DNA sequencing with chain-terminating inhibitors. PNAS (1977).'
     doi: 'https://doi.org/10.1073/pnas.74.12.5463'
@@ -33,31 +33,31 @@ import figWorkflow from '../../assets/posts/sangeranalyser/sanger-workflow.png';
 import figExample from '../../assets/posts/sangeranalyser/sanger-example.png';
 import figShiny from '../../assets/posts/sangeranalyser/sanger-shiny.png';
 
-Chain-termination sequencing ([Sanger et al., 1977](https://doi.org/10.1073/pnas.74.12.5463)) established a practical way to read DNA, and Sanger sequencing remains widely used for individual DNA fragments and for validating results from newer sequencing platforms. A Sanger run produces a *chromatogram* — the familiar four-colour trace of peaks — together with a called nucleotide sequence and per-base quality information.
+Chain-termination sequencing ([Sanger et al., 1977](https://doi.org/10.1073/pnas.74.12.5463)) established a reliable way to read DNA, and laboratories still use it routinely for single amplicons, cloned constructs, and validation of high-throughput sequencing calls. Each Sanger run produces a chromatogram, the four-color trace of fluorescence peaks across base positions, along with base calls and per-base quality scores.
 
-The analysis ecosystem was less convenient. Many capable Sanger tools were commercial, restrictively licensed, or difficult to place inside a reproducible pipeline, while newer sequencing platforms increasingly had scriptable and interoperable tooling.
+High-throughput sequencing platforms quickly gained scriptable open-source pipelines, while Sanger analysis lagged behind. Many widely used trace editors were commercial, restrictively licensed, or awkward to embed inside reproducible scripts.
 
-**sangeranalyseR** ([Chao et al., 2021](https://doi.org/10.1093/gbe/evab028)) was our answer: a free, open-source R package that makes Sanger processing a reproducible workflow rather than a sequence of manual steps.
+With Kirsten Barton, Sarah Palmer, and Robert Lanfear, I helped build sangeranalyseR ([Chao et al., 2021](https://doi.org/10.1093/gbe/evab028)), a free, open-source R package that keeps Sanger data processing scriptable inside R while still letting users inspect individual traces interactively.
 
-## Why the old way was painful
+## Why Sanger workflows were hard to reproduce
 
-When I was at the Australian National University, near the start of my research career, getting from a folder of `.ab1` chromatogram files to a clean set of consensus contigs meant leaving the environment where the rest of the analysis often happened. Desktop sequence editors and trace-finishing tools were widely used, but the paper's point was practical: they were often expensive, restrictively licensed, cumbersome, or hard to integrate with other packages.
+When I started working in Robert Lanfear's group at the Australian National University early in my research career, turning a folder of `.ab1` chromatogram files into aligned consensus sequences usually meant stepping outside R into a separate desktop trace editor. Those tools worked well for manual curation, yet they were often expensive, closed source, or disconnected from downstream statistical and phylogenetic scripts.
 
-The project itself began with Robert Lanfear, my mentor at ANU. I was fortunate that he introduced me to it early in my research career, and that we could work through the engineering details of the new version together: how the Sanger workflow should be represented in R, how much should be automatic, where users needed control, and how the [Shiny](https://shiny.posit.co/) interface should preserve reproducibility rather than become a separate manual path.
+Lanfear introduced me to the project, and we worked through the design questions together: how to represent reads, contigs, and multi-sample alignments cleanly in R, which steps should run automatically with sensible defaults, and how to wire a [Shiny](https://shiny.posit.co/) interface so parameter changes saved back to the same reproducible R object instead of creating an untracked manual branch.
 
-There was already useful [Bioconductor infrastructure (Huber et al., 2015)](https://doi.org/10.1038/nmeth.3252). In particular, [`sangerseqR` (Hill and Demarest)](https://doi.org/10.18129/B9.bioc.sangerseqR) handled individual Sanger reads and provided the foundation we built on. But the missing layer was the full multi-read workflow: group reads into samples, trim them, assemble forward and reverse reads into contigs, align those contigs, inspect the results, and export the outputs for downstream analysis.
+Existing [Bioconductor (Huber et al., 2015)](https://doi.org/10.1038/nmeth.3252) tools gave us a solid starting point. In particular, [`sangerseqR` (Hill and Demarest)](https://doi.org/10.18129/B9.bioc.sangerseqR) already parsed individual Sanger traces. What was missing was an end-to-end layer to group forward and reverse reads into samples, trim noisy ends, build consensus contigs, align those contigs across samples, inspect trace evidence, and export standard outputs.
 
-## The workflow algorithm
+## The object model and workflow
 
-sangeranalyseR's contribution is the workflow algorithm around Sanger data. It takes reads in ABIF or FASTA format, determines how they should be grouped into contigs, processes each read and contig with adjustable defaults, and keeps the full result inside R objects that can be inspected, revised, reported, and exported.
+sangeranalyseR accepts either raw ABIF trace files or FASTA sequences, groups reads into contigs by filename pattern or an external CSV table, processes each level with configurable defaults, and stores both data and parameter settings inside nested S4 objects.
 
-<ZoomFigure src={figWorkflow} alt="The five-step sangeranalyseR workflow shown as three columns — workflow step, the R function or object, and the inputs/outputs — from preparing .ab1 files to generating an interactive HTML report." variant="wide">
-  <strong>Figure 1.</strong> The sangeranalyseR workflow. Five steps take you from input files to a finished report: prepare `.ab1`/FASTA inputs; load and analyse them through three nested objects (<code>SangerRead</code> → <code>SangerContig</code> → <code>SangerAlignment</code>); optionally explore the data in an interactive Shiny app; write out aligned consensus contigs as FASTA; and generate a self-contained interactive HTML report.
+<ZoomFigure src={figWorkflow} alt="The five-step sangeranalyseR workflow arranged in three columns showing step, R object or function, and outputs from ABIF or FASTA preparation to an HTML report." variant="wide">
+  <strong>Figure 1.</strong> The five-step sangeranalyseR workflow: prepare `.ab1` or FASTA inputs, process them through nested S4 objects (<code>SangerRead</code>, <code>SangerContig</code>, and <code>SangerAlignment</code>), inspect traces in Shiny if needed, export aligned consensus contigs as FASTA, and compile a self-contained HTML report.
 </ZoomFigure>
 
-The object model is the key design. `SangerRead` stores one read, its chromatogram, and trimming information. `SangerContig` stores the reads that form one contig, the consensus sequence created with [DECIPHER (Wright, 2016)](https://doi.org/10.32614/RJ-2016-025), a dendrogram (a tree grouping the reads by similarity), and optional indel (insertion/deletion) or stop-codon information. `SangerAlignment` stores the collection of contigs, the contig alignment, and a quality-control tree. For downstream phylogenetics, the alignment and tree should be treated as QC summaries rather than final analyses.
+A three-level S4 hierarchy mirrors the structure of a Sanger project. `SangerRead` holds a single read, its chromatogram trace, and its trimming coordinates. `SangerContig` groups the reads belonging to one target locus, computes a consensus sequence with [DECIPHER (Wright, 2016)](https://doi.org/10.32614/RJ-2016-025), builds a read similarity dendrogram, and optionally checks for insertions, deletions, or stop codons when given a reference amino-acid sequence. `SangerAlignment` collects all contigs across samples, aligns their consensus sequences, and constructs a quality-control tree. The package notes that this alignment and tree are meant for quick quality checks, while publication phylogenies should use dedicated alignment and tree-inference software.
 
-The paper's small example is intentionally simple. A complete analysis of the example data can be driven in a few lines of R:
+A complete analysis of the built-in example takes four function calls:
 
 ```r
 library(sangeranalyseR)
@@ -70,38 +70,32 @@ writeFasta(aln)       # write the aligned consensus contigs to FASTA
 generateReport(aln)   # write a full, interactive HTML report
 ```
 
-## What it does
+## Trimming, inspection, and export
 
-**A few lines, but explicit underneath.** That single `SangerAlignment` call does a sequence of concrete operations. It reads ABIF or FASTA inputs, groups reads into contigs by filename patterns or a CSV file, trims reads with either the modified Mott algorithm implemented in Phred (per-base sequencing quality scores) or the sliding-window approach implemented in Trimmomatic, both under one adjustable trimming cutoff, assembles forward and reverse reads into consensus contigs, and aligns the contigs together. The paper demonstrates this on eight annelid (*Allolobophora chlorotica*) samples, with one forward and one reverse ABIF read per sample.
+That `SangerAlignment` call groups `.ab1` or FASTA reads into contigs using folder structure or regular-expression filename rules (or a CSV mapping), trims low-quality ends, merges paired forward and reverse reads into consensus sequences, and aligns contigs across all samples. In the paper, we demonstrate the pipeline on eight earthworm (*Allolobophora chlorotica*) samples, each represented by one forward and one reverse ABIF read.
 
-<ZoomFigure src={figExample} alt="A worked example: four lines of R code, the input file structure, the Shiny overview screen, a multiple sequence alignment of eight consensus contigs, and a quality-control tree." variant="wide">
-  <strong>Figure 2.</strong> A complete analysis of eight samples. <strong>(A)</strong> The few lines of R that drive it. <strong>(B)</strong> The ABIF input files, organized in folders and named so the package can infer contig groups and read direction. <strong>(C)</strong> The optional Shiny overview page. <strong>(D)</strong> The resulting multiple sequence alignment of the eight consensus contigs, and <strong>(E)</strong> a tree used as a quality-control view.
+<ZoomFigure src={figExample} alt="A worked example showing four lines of R code, nested input folders, the Shiny summary screen, an alignment of eight consensus contigs, and a quality-control dendrogram." variant="wide">
+  <strong>Figure 2.</strong> Complete analysis of eight earthworm samples. <strong>(A)</strong> The R script that runs the pipeline. <strong>(B)</strong> Input folders organized so sangeranalyseR infers sample contigs and read orientation. <strong>(C)</strong> The Shiny overview screen. <strong>(D)</strong> Multiple sequence alignment of the eight consensus contigs, paired with <strong>(E)</strong> a quality-control dendrogram.
 </ZoomFigure>
 
-Trimming is the one step where the two algorithms can hand you different reads from the same trace, so it is worth watching them disagree.
+Trimming supports two quality-based methods under one user-defined cutoff: Phred's modified Mott algorithm (using per-base quality scores from [Ewing and Green, 1998](https://doi.org/10.1101/gr.8.3.186)) and Trimmomatic's sliding-window rule. Because the two algorithms weigh local quality dips differently, comparing them on the same chromatogram trace clarifies why trimmed endpoints can shift.
 
 <SangerTrimming />
 
-**Interactive when you need inspection.** The workflow is automated, but the paper is clear that users sometimes need to inspect reads and tune parameters. The Shiny applications expose that inspection layer inside R: users can view read alignments, Hamming-distance heatmaps (counting the positions at which two reads differ) between reads in a contig, trimmed primary and secondary sequences, per-base Phred quality scores ([Ewing and Green, 1998](https://doi.org/10.1101/gr.8.3.186)), secondary peaks, trimming positions, and chromatograms with the 5' and 3' trimmed regions highlighted. If an amino-acid reference is supplied, the app also reports indels and stop codons in individual reads.
+When automatic defaults need closer inspection, built-in Shiny applications open any `SangerRead`, `SangerContig`, or `SangerAlignment` object in a browser view. Inside Shiny, users can examine contig read alignments, pairwise Hamming-distance heatmaps (counting mismatched positions between reads), trimmed primary and secondary base calls, per-base Phred scores, secondary fluorescence peaks, trimming boundaries, and chromatograms with highlighted 5' and 3' trimmed ends. Supplying a reference protein also flags candidate frameshifts, indels, and premature stop codons in individual reads.
 
-<ZoomFigure src={figShiny} alt="The interactive Shiny interface: a read alignment, a Hamming-distance heatmap, indel and stop-codon tables, per-base quality scores, a quality-trimming plot, and a chromatogram with trimmed regions highlighted." variant="wide">
-  <strong>Figure 3.</strong> Inspecting the details in the Shiny GUI. The left column works at the contig level — the read alignment <strong>(A)</strong>, a Hamming-distance heatmap <strong>(B)</strong>, and reference-dependent indel <strong>(C)</strong> and stop-codon <strong>(D)</strong> tables. The right column drills into a single read — the trimmed primary and secondary sequences with quality scores <strong>(E)</strong>, an interactive trimming plot <strong>(F)</strong>, and the raw chromatogram with trimmed ends highlighted <strong>(G)</strong>.
+<ZoomFigure src={figShiny} alt="The interactive Shiny interface displaying a contig read alignment, Hamming-distance heatmap, indel and stop-codon tables, per-base quality scores, a trimming plot, and a highlighted chromatogram." variant="wide">
+  <strong>Figure 3.</strong> Contig and read inspection in Shiny. Contig views cover the read alignment <strong>(A)</strong>, pairwise Hamming-distance heatmap <strong>(B)</strong>, and reference-based indel <strong>(C)</strong> and stop-codon <strong>(D)</strong> tables. Single-read panels display trimmed primary and secondary base calls with Phred scores <strong>(E)</strong>, an interactive trimming curve <strong>(F)</strong>, and the chromatogram with trimmed 5' and 3' ends highlighted <strong>(G)</strong>.
 </ZoomFigure>
 
-The important implementation detail is reproducibility. When users adjust parameters in Shiny and save the updated S4 object, those parameter values are stored back in the object rather than being left as undocumented manual edits. Results can then be written as FASTA files — trimmed reads, consensus contigs, aligned consensus contigs, or all of them — and as interactive HTML reports arranged around reads, contigs, and alignments.
+Any trimming or read-inclusion adjustments made in Shiny are written directly back into the R object when saved, keeping an explicit record of every parameter choice. Users can then write FASTA files for trimmed reads, individual consensus contigs, or the full contig alignment alongside self-contained HTML summary reports.
 
-There is also a real input-format boundary. ABIF files contain the raw trace information needed for base calling, chromatogram plotting, and trace-based trimming. FASTA input is useful for interoperability, including edited reads from other programs, but FASTA does not contain the raw chromatogram information, so those ABIF-dependent features are unavailable.
+## Scope and limitations
 
-**And it lives in R.** The final outputs are standard files for other tools and structured R objects for further analysis. The package is open source, distributed through Bioconductor and GitHub, documented through ReadTheDocs, and tested as an R package, matching the paper's emphasis on a reproducible tool rather than a one-off script.
+Input format determines which features run. ABIF `.ab1` files include raw trace amplitudes, supporting chromatogram visualization, secondary-peak calls, and quality-based trimming. FASTA files make it easy to bring in reads edited elsewhere, though without trace curves or Phred scores those trace-dependent panels and trimming steps are unavailable.
 
-## The bigger picture
-
-The algorithmic idea in sangeranalyseR is a carefully defined processing workflow with a data model that matches the experiment: reads become contigs, contigs become alignments, and each level can be inspected, adjusted, exported, and reported. That is what made the package useful: it turned a common Sanger-processing task into something scriptable, interactive, and reproducible inside the R/Bioconductor ecosystem.
-
-The limitation is important too. sangeranalyseR does not support manual editing of individual bases directly inside the Shiny chromatogram view. The paper is explicit about that boundary. If users need base-by-base editing while viewing chromatograms, they can use other tools for that step and then bring edited reads back into sangeranalyseR as FASTA input.
-
-Working on sangeranalyseR helped set a pattern I have followed since: make the workflow explicit, keep the claims testable, document the tool, and return results in forms that other scientists can reuse.
+sangeranalyseR is open source and distributed via Bioconductor and GitHub with documentation on ReadTheDocs. One intentional boundary noted in the paper is that the Shiny viewer does not allow manual base-by-base editing on the chromatogram itself; users who need manual base editing can perform it in an external trace editor and re-import the edited reads as FASTA.
 
 ---
 
-*Read the [paper in Genome Biology and Evolution](https://doi.org/10.1093/gbe/evab028), install it from [Bioconductor](https://bioconductor.org/packages/sangeranalyseR), browse the [code](https://github.com/roblanf/sangeranalyseR), or work through the [documentation](https://sangeranalyser.readthedocs.io/). sangeranalyseR was built with Kirston Barton, Sarah Palmer, and Robert Lanfear.*
+*Read the [paper in Genome Biology and Evolution](https://doi.org/10.1093/gbe/evab028), install the package from [Bioconductor](https://bioconductor.org/packages/sangeranalyseR), browse the [code](https://github.com/roblanf/sangeranalyseR), or consult the [documentation](https://sangeranalyser.readthedocs.io/). sangeranalyseR was built with Kirston Barton, Sarah Palmer, and Robert Lanfear.*

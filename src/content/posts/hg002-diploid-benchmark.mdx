@@ -1,18 +1,11 @@
 ---
 title: 'A complete diploid human genome: the T2T-HG002 benchmark and its gene annotation'
-description: 'The T2T Consortium finished both haplotypes of HG002 and released them as a benchmark. What the paper shows, how the two haplotypes were annotated, and the step of that annotation I contributed.'
+description: 'The T2T Consortium benchmarked both finished haplotypes of HG002, built on our two-pass rDNA annotation backbone and a 51-gene extra-copy search.'
 authors: ['Kuan-Hao Chao']
 abstract: >-
-  The Telomere-to-Telomere Consortium's Q100 project finished both parental copies of the HG002 genome and released
-  them as a benchmark free of detectable errors across 99.4% of 6.0 Gb, adding 701.4 Mb of autosomal sequence and both
-  sex chromosomes that no earlier benchmark covered. Alongside the sequence came a diploid gene annotation covering
-  39,144 protein-coding genes across the two haplotypes. It is built on the two-pass lift-over backbone I developed
-  for Han1 — mask the ribosomal DNA arrays, lift the gene backbone onto the masked assembly, then lift the rDNA units
-  separately and merge — which I also ran on the v1.0.1 HG002 assembly. My contribution to the released annotation was
-  the extra-copy search that recovered 51 gene copies the DNA lift had missed, 30 on the maternal haplotype and 21 on
-  the paternal.
+  The Telomere-to-Telomere Consortium Q100 project assembled and annotated both parental haplotypes of HG002, yielding a diploid benchmark free of detectable errors across 99.4% of 6.0 Gb and adding 701.4 Mb of autosomal sequence plus 216.8 Mb across both sex chromosomes. Its diploid gene annotation covers 39,144 protein-coding genes across both haplotypes, extending the two-pass rDNA masking backbone from Han1 together with a LiftOn and miniprot extra-copy search that recovered 51 additional gene copies (30 maternal and 21 paternal).
 date: 2026-08-06
-updated: 2026-08-08
+updated: 2026-12-01
 category: summary
 tags: ['Human genome', 'Genome assembly', 'Genome annotation', 'Comparative genomics']
 linkLabel: 'HG002 benchmark'
@@ -33,7 +26,7 @@ references:
     doi: 'https://doi.org/10.1093/bioinformatics/btaa1016'
   - text: 'Li, H. Protein-to-genome alignment with miniprot. Bioinformatics (2023).'
     doi: 'https://doi.org/10.1093/bioinformatics/btad014'
-  - text: 'Chao, K.-H., Mao, A., Salzberg, S. L., and Pertea, M. Combining DNA and protein alignments to improve genome annotation with LiftOn. Genome Research (2025).'
+  - text: 'Chao, K.-H., Heinz, J. M., Hoh, C., Mao, A., Pertea, M., and Salzberg, S. L. Combining DNA and protein alignments to improve genome annotation with LiftOn. Genome Research (2025).'
     doi: 'https://doi.org/10.1101/gr.279620.124'
   - text: 'Morales, J. et al. A joint NCBI and EMBL-EBI transcript set for clinical genomics and research. Nature (2022).'
     doi: 'https://doi.org/10.1038/s41586-022-04558-8'
@@ -46,74 +39,66 @@ import ZoomFigure from '../../components/ZoomFigure.astro';
 import HG002CopySearch from '../../components/HG002CopySearch.astro';
 import figPipeline from '../../assets/posts/hg002-diploid-benchmark/hg002-annotation-pipeline.png';
 
-You have two genomes, not one — one from your mother, one from your father, differing at almost every position. Yet nearly every tool we use flattens them back into one: we map reads to a single reference, call the places where they disagree, and hand the result to a clinician as a list of variants.
+Every human genome comes in two parental copies (one maternal, one paternal). Although those two haplotypes match across roughly 99.9% of bases, they still differ at millions of small variants and thousands of structural regions, including multi-copy gene clusters where maternal and paternal chromosomes carry different gene counts. Routine clinical and population pipelines usually align reads back to a single haploid reference and flatten the differences into a variant list.
 
-That works until it doesn't. Reads from a duplicated or structurally polymorphic region often cannot be placed on the reference at all, so those regions produce no calls — not "no variants," but no information. The benchmarks we grade callers against were built the same way, and are blind in the same places.
+When reads come from duplicated or structurally polymorphic loci, short and even standard long reads often cannot map uniquely to a single reference. Those regions drop out of standard variant benchmarks as uncalled gaps, leaving no variant calls to evaluate.
 
-**The complete diploid HG002 benchmark** ([Hansen et al., 2026](https://doi.org/10.1016/j.cell.2026.06.016)) is the way out: the Telomere-to-Telomere Consortium's Q100 project, 65 authors, delivering both haplotypes of one person, finished and annotated. My own work is on the annotation — the two-pass lift-over backbone it is built on, and the extra-copy search that recovered 51 gene copies the DNA lift had missed.
+The complete diploid HG002 benchmark ([Hansen et al., 2026](https://doi.org/10.1016/j.cell.2026.06.016)) addresses that gap directly. Built by 65 authors in the Telomere-to-Telomere Consortium's Q100 project, it finishes and annotates both parental haplotypes of HG002. My own contribution focused on the diploid gene annotation: developing the two-pass lift-over backbone first built for Han1, running an early pass on `v1.0.1`, and contributing the LiftOn protein-based extra-copy search on `v1.1` that recovered 51 haplotype gene copies missed by DNA lift-over.
 
-## Why a genome benchmark and not another variant list
+## Why benchmark against a complete genome
 
-The Genome in a Bottle consortium made HG002 the most characterized sample in human genomics, and its variant benchmarks ([Zook et al., 2019](https://doi.org/10.1038/s41587-019-0074-6)) have been the yardstick for a decade. But they come with a confidence mask: GIAB v4.2.1 excluded both sex chromosomes and about 12% of the autosomes — disproportionately the complex, medically interesting part, where you then cannot measure at all.
+Through the Genome in a Bottle consortium, HG002 became one of the most thoroughly sequenced human cell lines, and its small-variant benchmarks ([Zook et al., 2019](https://doi.org/10.1038/s41587-019-0074-6)) have anchored clinical variant callers for years. Yet those benchmarks depend on a confidence mask: GIAB v4.2.1 excluded both sex chromosomes and roughly 12% of the autosomes, concentrating blind spots in segmental duplications and clinically relevant polymorphic loci.
 
-T2T-HG002 removes the mask. It is free of detectable errors across 99.4% of the diploid genome and adds 701.4 Mb of autosomal sequence plus both sex chromosomes at 216.8 Mb — 15.3% no previous benchmark assessed. On one published HG002 assembly, comparing against the complete genome found 66,544 errors — only 30,505 of which fell inside the regions the variant benchmark could assess.
+T2T-HG002 replaces the masked variant table with a finished diploid sequence benchmark free of detectable errors across 99.4% of 6.0 Gb, adding 701.4 Mb of autosomal sequence plus 216.8 Mb across both sex chromosomes (15.3% of the genome excluded from prior benchmarks). Evaluating another published HG002 assembly directly against the complete sequence uncovered 66,544 assembly errors, only 30,505 of which sat inside regions covered by the earlier variant benchmark.
 
-## How the genome was finished
+## How the T2T Consortium finished HG002
 
-HG002 is a good choice partly for reasons unrelated to sequencing: the cell line is openly available, the data fully open, and both parents were sequenced. The assembly draws on about 170× PacBio HiFi and 209× Oxford Nanopore ultra-long reads, built with [Verkko (Rautiainen et al., 2023)](https://doi.org/10.1038/s41587-023-01662-6), which resolves the haplotypes using parental k-mers.
+HG002 is openly consented with cell lines, public read data, and sequenced parental genomes available to anyone. The consortium combined about 170x PacBio HiFi reads with 209x Oxford Nanopore ultra-long reads and assembled both haplotypes using [Verkko (Rautiainen et al., 2023)](https://doi.org/10.1038/s41587-023-01662-6) guided by parental k-mers.
 
-**The remaining uncertainty is concentrated, not diffuse.** [Merqury (Rhie et al., 2020)](https://doi.org/10.1186/s13059-020-02134-9) quality rose across releases from Q63.1 to Q68.9, roughly one error per 8 million bases. What is left is 3,172 low-confidence regions covering 38.8 Mb, 86.3% of it ribosomal DNA — tandem arrays of near-identical 45 kb units, hard to reconstruct and harder to prove.
+According to [Merqury (Rhie et al., 2020)](https://doi.org/10.1186/s13059-020-02134-9), consensus base quality rose from Q63.1 to Q68.9 across releases (roughly one error per 8 million bases). Remaining uncertainty is tightly localized: 3,172 low-confidence intervals spanning 38.8 Mb in total, 86.3% of which lie inside ribosomal DNA tandem arrays built from near-identical 45 kb repeats.
 
 ## Annotating both haplotypes
 
-A finished sequence is not yet a usable reference: somebody has to say where the genes are, and for a diploid genome, twice. The places where the haplotypes agree are the easy 99%; the value lives where they differ — in the segmental duplications and tandem arrays hardest to annotate.
+A complete diploid sequence still needs accurate gene coordinates on each chromosome copy. While maternal and paternal haplotypes match across roughly 99% of genic intervals, the biologically informative differences sit in duplicated gene families and tandem arrays that are hardest to annotate without introducing false copies.
 
 ### The pipeline
 
-The reference is the T2T-CHM13v2.0 annotation ([Nurk et al., 2022](https://doi.org/10.1126/science.abj6987)), derived from [RefSeq (O'Leary et al., 2016)](https://doi.org/10.1093/nar/gkv1189). The obstacle is that a complete genome actually contains the repeats a draft leaves as gaps, and an alignment-based transfer will scatter spurious copies across them.
+Both haplotypes were annotated from the [RefSeq-derived (O'Leary et al., 2016)](https://doi.org/10.1093/nar/gkv1189) T2T-CHM13v2.0 annotation ([Nurk et al., 2022](https://doi.org/10.1126/science.abj6987)). Because complete assemblies resolve large repeat arrays omitted from drafts, naive alignment-based lift-over scatters spurious partial copies across ribosomal DNA arrays.
 
-**The backbone that solves this is the one I built for Han1.** Annotating that genome ([Chao et al., 2023](https://doi.org/10.1093/g3journal/jkac321)) I hit the same wall, and the answer was a two-pass lift: locate the rDNA arrays by aligning a reference 45S unit against the assembly and mask them, lift the gene backbone onto the masked sequence, then lift the rDNA units separately under a copy-aware condition and merge the two. Masking first is what stops the arrays from absorbing spurious copies; lifting them separately is what gets the real ones back. The HG002 annotation is built on that structure.
+To prevent those false placements, the pipeline builds on the two-pass workflow I built for [Han1 (Chao et al., 2023)](https://doi.org/10.1093/g3journal/jkac321): align a reference 45S unit to mask rDNA arrays first, lift non-rDNA genes with DNA alignment onto the masked sequence, then lift rDNA units separately under stricter copy-aware settings and merge the two maps. In 2024, I applied this workflow directly to the intermediate HG002 `v1.0.1` assembly, masking 20 rDNA intervals on the maternal haplotype and 46 on the paternal to annotate 54,763 and 53,106 genes before `v1.1` superseded it.
 
-I also ran it on HG002 directly: in 2024, on the v1.0.1 assembly, masking 20 rDNA intervals on the maternal haplotype and 46 on the paternal and lifting the backbone across both, mapping 54,763 and 53,106 genes. That run was superseded when the assembly moved to v1.1.
+Hyun Joo Ji led the released `v1.1` pipeline extending that backbone. Masking expanded to cover immune V(D)J receptor loci (TRA, TRB, TRG, IGL, IGH, and IGK) alongside 45S arrays (51 maternal and 81 paternal 45S copies). Pass 1 ran [Liftoff (Shumate and Salzberg, 2021)](https://doi.org/10.1093/bioinformatics/btaa1016) with extra-copy search at 95% identity; pass 2 lifted 219 synthetic parent-wrapped rDNA units so all four rRNA genes stayed grouped, placing 21 arrays on the maternal haplotype and 28 on the paternal. Merged together, Liftoff yielded 59,525 genes on the maternal haplotype and 57,882 on the paternal. She also added coding-sequence repair (trimming 586 maternal and 534 paternal CDS features back to valid codon multiples and extending several hundred to the next in-frame stop) plus assembly-specific gene IDs.
 
-Hyun Joo Ji led the released pipeline, which extends that backbone. Masking covers the V(D)J segments — TRA, TRB, TRG, IGL, IGH and IGK — as well as the 45S arrays, of which 51 copies were found on the maternal haplotype and 81 on the paternal. The first pass runs [Liftoff (Shumate and Salzberg, 2021)](https://doi.org/10.1093/bioinformatics/btaa1016) with copy search at 95% identity; the second lifts 219 rDNA units, wrapped in synthetic parent features so that all four rRNA genes travel together, recovering 21 arrays on the maternal haplotype and 28 on the paternal. Merged, that gives 59,525 genes on the maternal haplotype and 57,882 on the paternal. She added two stages with no equivalent in Han1: a repair pass that trims 586 and 534 CDS features back to codon structure and extends a few hundred more to their next in-frame stop, and an assembly-specific identifier scheme.
-
-<ZoomFigure src={figPipeline} alt="A six-step pipeline for annotating each HG002 haplotype: mask the rDNA and V(D)J regions, lift the genes with Liftoff, lift the rDNA units back in and merge, repair the coding sequences, search for extra gene copies with miniprot, and assign assembly-specific identifiers." variant="wide">
-  <strong>Figure 1.</strong> How each HG002 haplotype was annotated. Steps <strong>1–3</strong> are the two-pass backbone I developed for Han1 — mask the repeats, lift the genes, lift the rDNA units back in. Step <strong>5</strong>, in teal, is the extra-copy search I contributed to the released annotation.
+<ZoomFigure src={figPipeline} alt="Six-step diploid annotation pipeline covering repeat masking, two-pass Liftoff transfer, CDS repair, MANE v1.4 miniprot copy search, and identifier assignment." variant="wide">
+  <strong>Figure 1.</strong> The six-step HG002v1.1 annotation workflow per haplotype. Steps 1 to 3 follow the two-pass repeat-masking backbone developed for Han1. Step 5 (highlighted) is the miniprot extra-copy search contributed to recover copies missed by DNA lift-over.
 </ZoomFigure>
 
-### The copies a DNA lift misses
+### Recovering extra gene copies
 
-**That step was mine.** DNA-based lift-over undercounts gene copies, and a complete diploid genome is exactly where the missing ones are. Liftoff does search for extra copies, but one that has diverged, or sits inside a segmental duplication where the alignment is ambiguous, can still be dropped — and this hits hardest the genes that vary in copy number between people. Protein alignment fails differently — an orthologous protein stays recognizable across far more divergence than its DNA. That is the premise behind [LiftOn](/posts/lifton/) ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)), and I used the part of it aimed at this problem, its extra-copy search submodule.
+Step 5 was my direct contribution to `HG002v1.1`. Even with copy search enabled, DNA-based lift-over can miss additional gene copies when sequence diverges slightly or sits inside segmental duplications with ambiguous nucleotide mapping. Protein alignment captures homologous coding loci across greater divergence, which is the premise behind [LiftOn](/posts/lifton/) ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)); here I applied LiftOn's extra-copy search submodule.
 
-**The search is deliberately blunt; the filter is where the work is.** The protein set was MANE v1.4 ([Morales et al., 2022](https://doi.org/10.1038/s41586-022-04558-8)), one representative transcript per protein-coding gene. Those 19,354 proteins were aligned to the whole diploid assembly in a single [miniprot (Li, 2023)](https://doi.org/10.1093/bioinformatics/btad014) run, producing 41,386 alignments from 19,351 of them. Almost all land on genes we already have. An alignment was discarded if it overlapped 10% or more of an existing gene, or spanned more than two adjacent gene loci — the first finds unannotated space, the second removes read-through alignments across gene families. Survivors were rebuilt into full gene–transcript–exon records.
-
-The whole search is five stages wide at the top and two gene models wide at the bottom, and the interesting part is which alignments each filter throws away.
+Starting from all 19,354 representative human transcripts in MANE v1.4 ([Morales et al., 2022](https://doi.org/10.1038/s41586-022-04558-8)), a single genome-wide [miniprot (Li, 2023)](https://doi.org/10.1093/bioinformatics/btad014) pass against the diploid assembly returned 41,386 alignments from 19,351 proteins. Filtering did the real work: alignments overlapping an existing annotated gene by 10% or more were dropped, as were read-through mappings spanning more than two adjacent gene loci. Survivors were promoted into full gene-transcript-exon GFF records.
 
 <HG002CopySearch />
 
-**That procedure added 30 genes to the maternal haplotype and 21 to the paternal**, and they are good models rather than marginal alignments: all but a single 48 bp fragment exceeded 92% identity to their MANE reference protein, the median was above 99%, and 18 matched exactly. They remain identifiable in the released annotation by their `miniprot` source column.
+Those filters retained 30 gene copies on the maternal haplotype and 21 on the paternal (51 total), marked in the released annotation under the `miniprot` source column. With the exception of one 48 bp fragment, every recovered copy exceeded 92% amino-acid identity to its MANE reference protein, with median identity above 99% and 18 exact matches. You can also verify the count in Table 1 of the paper: out of 19,117 protein-coding genes reported on maternal autosomes, Liftoff accounts for 19,088 and the miniprot pass supplies the remaining 29 autosomal copies.
 
-They also show up in the paper's headline count — the cleanest check I know that a contribution landed. Table 1 reports 19,117 protein-coding genes on the maternal autosomes; counting the released annotation, Liftoff accounts for 19,088, and the remaining 29 are the autosomal copies from this pass.
+The recovered loci align closely with known copy-number-variable human gene families: *CFHR3*, *CFHR1*, *GSTT1*, *PRSS1*, *PRSS2*, *KIR2DL5A*, *LILRA3*, and olfactory receptors on the maternal haplotype, plus *GSTM1*, *DMBT1*, and *SULT1A1* on the paternal haplotype. On the resulting diploid annotation, *GSTT1* appears solely on the maternal haplotype and *GSTM1* solely on the paternal haplotype (an observation drawn downstream from the completed annotation itself, separate from independent experimental validation, while matching the motivation for protein-based copy recovery).
 
-**The list of genes is what convinced me the filter was doing real biology.** *CFHR3* and *CFHR1*, *GSTT1*, *PRSS1* and *PRSS2*, *KIR2DL5A*, *LILRA3* and several olfactory receptors on the maternal side; *GSTM1*, *DMBT1*, *SULT1A1* on the paternal. That is close to a list of the canonical human copy-number-variable loci — and HG002 turns out to carry *GSTT1* only on the maternal haplotype and *GSTM1* only on the paternal. Those calls were made downstream on the merged annotation, so they are not independent confirmation, but they are why the copies were worth recovering.
+## What the diploid annotation reveals
 
-## What the annotation shows
+Combining maternal autosomes (19,117), paternal autosomes (19,084), maternal ChrX (838), and paternal ChrY (105) yields 39,144 protein-coding gene models across both haplotypes and 60,074 distinct genes overall, 2,755 more than T2T-CHM13.
 
-**Both haplotypes carry a nearly complete gene complement, and the interesting numbers are the differences.** Adding the paternal autosomes (19,084) and the two sex chromosomes (ChrX at 838 on the maternal haplotype, ChrY at 105 on the paternal) to that maternal figure gives 39,144 protein-coding genes across the diploid genome, and 60,074 distinct genes in total — 2,755 more than T2T-CHM13.
+Haplotype asymmetry appears even outside known immune and metabolizing clusters: 14 autosomal genes map only on the maternal haplotype and 12 only on the paternal, including a *DUSP22* copy in the maternal chromosome 16 pericentromere missing from both the paternal haplotype and GRCh38.
 
-Fourteen autosomal genes appear only on the maternal haplotype and twelve only on the paternal — including a *DUSP22* copy in the maternal Chr16 pericentromere, present on neither the paternal haplotype nor GRCh38.
+Broken gene models concentrate inside duplicated sequence. Defining a MANE gene as disrupted when its model has an invalid start or stop codon, a premature internal stop, or under 80% protein identity leaves 129 disrupted genes on the maternal haplotype and 121 on the paternal, with 28% of those 250 cases overlapping segmental duplications compared with 8% for cleanly mapped genes.
 
-**Where the annotation breaks, it breaks in duplications.** Counting a gene broken if its MANE transcript has an invalid start or stop codon, a premature in-frame stop, or a protein under 80% identical to the reference, 129 are broken on the maternal haplotype and 121 on the paternal — and 28% of those 250 intersect a segmental duplication, against 8% of genes that map cleanly.
+## Limits and practical takeaways
 
-## The bigger picture
+Annotating both parental copies keeps gene-copy differences visible on loci where haploid references and masked short-read variant benchmarks remain blind. Yet limits persist on both sequencing and annotation sides: the paper reports that de novo diploid assembly achieves 99.94% coverage at QV 51 versus roughly 93 to 98% at QV 35 to 40 from variant-call reconstruction, while dense tandem arrays such as rDNA still resist unambiguous validation with current long reads.
 
-Annotation is where a benchmark stops being a sequence and becomes a person. A genome matters because it can be read as a statement about someone's biology — which means knowing which stretches are genes, and which copy came from which parent. A diploid annotation keeps that distinction; a haploid one averages it away, hardest on the copy-number-variable loci that reference-based pipelines already handle worst.
-
-The paper's practical verdict points the same way: assembling HG002 de novo reaches 99.94% coverage at QV 51, where reconstructing it from variant calls manages roughly 93–98% at QV 35–40. The limits are real: a region no technology reads well is one you cannot easily prove you got right.
-
-What the project changes is the target. For twenty years the goal of human resequencing has been a good list of differences from a reference; this says the goal should be the genome itself. That is the thread running through [Han1](/posts/han1/) and [LiftOn](/posts/lifton/) and into this: carrying a trusted gene map onto a more complete genome, and keeping the differences rather than smoothing them away.
+Viewed alongside [Han1](/posts/han1/) and [LiftOn](/posts/lifton/), the HG002 benchmark illustrates both what diploid finishing unlocks and what it requires: keeping parental haplotypes separate, combining DNA synteny with protein-level copy checks, and reporting low-confidence repeat intervals openly so downstream callers know where ground truth is still uncertain.
 
 ---
 
-*Read the [paper in Cell](https://doi.org/10.1016/j.cell.2026.06.016), or get the assembly and annotation from [GitHub](https://github.com/marbl/HG002). Hyun Joo Ji's [annotation pipeline is public](https://github.com/haydenji0731/hg002-q100-annotation); my part was the backbone and the extra-copy search described above, with Steven Salzberg at Johns Hopkins.*
+*Read the [paper in Cell](https://doi.org/10.1016/j.cell.2026.06.016), or explore the assembly and annotation on [GitHub](https://github.com/marbl/HG002). Hyun Joo Ji's [annotation pipeline repository](https://github.com/haydenji0731/hg002-q100-annotation) is public; my contributions were the two-pass rDNA masking backbone and the extra-copy search developed with Steven Salzberg at Johns Hopkins.*

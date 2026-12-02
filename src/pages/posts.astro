@@ -10,12 +10,12 @@ const posts = (await getCollection('posts'))
 <PageLayout
   title="Posts"
   eyebrow="Writing"
-  lead="Research summaries and opinions — notes on the work I do and the ideas behind it."
-  description="Essays and research summaries by Kuan-Hao Chao on computational genomics, DNA language models, and machine learning."
+  lead="Research summaries and technical notes on the genomics papers, tools, and algorithms I have built."
+  description="Research summaries and technical essays by Kuan-Hao Chao on computational genomics, DNA language models, and machine learning."
 >
   {
     posts.length === 0 ? (
-      <p class="muted">No posts yet — check back soon.</p>
+      <p class="muted">No posts yet. Check back soon.</p>
     ) : (
       <PostsList posts={posts} />
     )
