@@ -15,7 +15,7 @@ models: 'https://huggingface.co/illumina-ai/SpliceAI2'
 data: 'https://huggingface.co/datasets/illumina-ai/SpliceAI2-data'
 news: 'https://www.illumina.com/science/genomics-research/articles/introducing-spliceai2--the-next-generation-of-splicing-and-trans.html'
 featured: false
-abstract: >
+summary: >
   SpliceAI2 models RNA splicing at three connected levels: quantitative splice-site
   usage, donor-acceptor junction usage, and transcript isoforms. By combining
   large-scale short- and long-read RNA-seq supervision with long genomic sequence

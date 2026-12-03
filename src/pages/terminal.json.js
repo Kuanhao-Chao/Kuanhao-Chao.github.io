@@ -179,9 +179,9 @@ export async function GET() {
         d.data && `Data:     ${d.data}`,
         d.news && `Press:    ${d.news}`,
         d.externalUrl && !d.doi && `Link:     ${d.externalUrl}`,
-        d.abstract && `\nAbstract:\n${squash(d.abstract)}`,
         d.summary && `\nSummary:\n${squash(d.summary)}`,
-        !d.abstract && bodyExcerpt && `\n${bodyExcerpt}`,
+        d.abstractUrl && `Abstract: ${d.abstractUrl}`,
+        bodyExcerpt && `\n${bodyExcerpt}`,
       ]
         .filter(Boolean)
         .join('\n'),

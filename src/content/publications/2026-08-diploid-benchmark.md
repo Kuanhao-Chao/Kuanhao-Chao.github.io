@@ -41,7 +41,7 @@ bibtex: |
     pages   = {4857--4875.e31},
     doi     = {10.1016/j.cell.2026.06.016}
   }
-updated: 2026-12-02
+updated: 2026-12-03T05:35:38Z
 authorList:
   - Nancy F. Hansen
   - Nathan Dwarshuis
@@ -108,18 +108,6 @@ authorList:
   - Sergey Koren
   - Justin M. Zook
   - Adam M. Phillippy
-abstract: >-
-  Human genome sequencing typically relies on mapping reads to a reference genome to call variants, but this
-  approach introduces technical biases, excluding duplicated and structurally polymorphic regions of the genome.
-  To overcome this, we present a telomere-to-telomere genome benchmark with near-perfect accuracy across 99.4%
-  of the diploid HG002 genome. This benchmark adds 701.4 Mb of autosomal sequence and both sex chromosomes
-  (216.8 Mb), which were absent from prior benchmarks. We annotated genes and repeats on both haplotypes,
-  including 19,956 protein-coding genes on the maternal haplotype and 19,190 on the paternal haplotype, and
-  developed new methods to measure the accuracy of reads, phased variant call sets, and assemblies against a
-  diploid reference. Genome-wide analyses show that de novo assembly resolves 2%-7% more sequence and
-  outperforms variant calling accuracy by an order of magnitude, expanding the reach of genomic medicine to the
-  entire genome and enabling a new era of personalized genomics.
-scholar:
-  abstractSource: https://pubmed.ncbi.nlm.nih.gov/42561913/#abstract
-  license: https://creativecommons.org/licenses/by/4.0/
+summary: The T2T-Q100 consortium assembled and annotated both parental genomes of HG002 to provide a diploid genomics benchmark.
+abstractUrl: https://pubmed.ncbi.nlm.nih.gov/42561913/#abstract
 ---

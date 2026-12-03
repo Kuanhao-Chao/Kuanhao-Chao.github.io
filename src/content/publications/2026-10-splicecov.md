@@ -14,7 +14,7 @@ doi: 'https://doi.org/10.3390/genes17101307'
 pdf: 'https://www.mdpi.com/2073-4425/17/10/1307/pdf'
 code: 'https://github.com/celinehohzm/SpliceCOV'
 featured: false
-abstract: >
+summary: >
   SpliceCOV uses supervised learning to distinguish RNA-seq-supported splice sites
   and transcript boundaries from noisy candidate features using coverage and
   splice-junction evidence. In the reported evaluations, supplying the filtered

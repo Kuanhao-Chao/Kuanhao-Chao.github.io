@@ -53,8 +53,8 @@ describe('SpliceCOV publication and announcement', () => {
     expect(String(data.date)).toBe('2026-10-20');
     expect(data).not.toHaveProperty('selectedOrder');
     expect(data).not.toHaveProperty('preprint');
-    expect(data.abstract).toContain('StringTie');
-    expect(data.abstract).toContain('reported evaluations');
+    expect(data.summary).toContain('StringTie');
+    expect(data.summary).toContain('reported evaluations');
   });
 
   it('links directly to Genes and keeps DOI, PDF, and official code access', () => {

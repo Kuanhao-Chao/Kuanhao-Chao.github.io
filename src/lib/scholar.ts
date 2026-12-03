@@ -8,13 +8,6 @@ export interface ScholarMeta {
   title: string;
   authors: string[];
   publicationDate: string;
-  journalTitle?: string;
-  conferenceTitle?: string;
-  dissertationInstitution?: string;
-  volume?: string;
-  issue?: string;
-  firstPage?: string;
-  lastPage?: string;
   pdfUrl?: string;
   technicalReportInstitution?: string;
   technicalReportNumber?: string;

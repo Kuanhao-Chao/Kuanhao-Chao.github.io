@@ -69,7 +69,7 @@ describe('SpliceAI2 publication content contract', () => {
     });
     expect(String(data.date)).toBe('2026-10-11');
     expect(data).not.toHaveProperty('selectedOrder');
-    expect(data.abstract).toContain('SpliceAI2');
+    expect(data.summary).toContain('SpliceAI2');
     expect(data.externalUrl).toBe(biorxiv);
     expect(publicationHref({ id, data })).toBe(biorxiv);
     expect(hasPublicationDetail(data)).toBe(false);

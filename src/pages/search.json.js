@@ -87,7 +87,7 @@ export async function GET() {
     ...publications.map((entry) => ({
       type: 'Publication',
       title: entry.data.title,
-      description: compact(entry.data.summary ?? entry.data.abstract ?? `${entry.data.venue} ${entry.data.authors}`),
+      description: compact(entry.data.summary ?? `${entry.data.venue} ${entry.data.authors}`),
       href: publicationHref(entry),
       date: iso(entry.data.date),
       tags: [entry.data.type, entry.data.venue],

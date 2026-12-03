@@ -1,5 +1,7 @@
 # Search and Google Scholar indexing audit
 
+**Publication policy update, December 2, 2026.** The local publication pages now show bibliographic details and brief summaries, with links to the original publications and abstracts. The live pages retain their web sitemap entries. The site removed the complete abstracts, Scholar citation tags, and article structured data described in the historical audit below. Scholar evaluates source pages again when it recrawls them. [Google Scholar inclusion guidelines](https://scholar.google.com/intl/en/scholar/inclusion.html)
+
 Verified on December 2, 2026, Pacific time. The audit covers the 17 records in the site's publications collection. Citation dates refer to the cited version. When a journal lists separate online and issue dates, both are recorded below. Use the publisher or repository's complete abstract only when the applicable rights are documented, with author, source, and license attribution. A DOI or publisher link remains useful when a record is awaiting abstract clearance. [Google Scholar inclusion guidelines](https://scholar.google.com/intl/en/scholar/inclusion.html) · [Crossref publisher-deposited metadata](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
 
 ## What search engines can verify

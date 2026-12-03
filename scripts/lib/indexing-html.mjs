@@ -4,7 +4,7 @@ export function inspectHtml(html) {
   const meta = new Map();
   const canonicals = [];
   const hrefs = [];
-  const abstracts = [];
+  let hasAbstract = false;
   let headings = 0;
   let title = '';
   let refresh;
@@ -27,15 +27,9 @@ export function inspectHtml(html) {
     }
     if (tag === 'a' && attrs.href) hrefs.push(attrs.href);
     if (tag === 'h1' && !nextHidden) headings++;
-    if (tag === 'section' && attrs['aria-labelledby'] === 'abstract' && !nextHidden) {
-      const prose = node.childNodes.find((child) =>
-        child.attrs?.some(({ name, value }) => name === 'class' && value.split(' ').includes('prose'))
-      );
-      if (prose) {
-        abstracts.push(prose.childNodes.filter((child) => child.tagName === 'p')
-          .map((paragraph) => paragraph.childNodes.map((text) => text.value ?? '').join(''))
-          .join('\n\n'));
-      }
+    if (attrs.id === 'abstract' || attrs['aria-labelledby'] === 'abstract' ||
+        (/^h[1-6]$/.test(tag) && node.childNodes.some((child) => /^abstract$/i.test(child.value?.trim())))) {
+      hasAbstract = true;
     }
     for (const child of node.childNodes ?? []) visit(child, inHead || tag === 'head', nextHidden);
   }
@@ -46,7 +40,7 @@ export function inspectHtml(html) {
     meta,
     canonicals,
     hrefs,
-    abstracts,
+    hasAbstract,
     headings,
     title,
     refresh,

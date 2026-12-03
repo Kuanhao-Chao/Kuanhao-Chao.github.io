@@ -23,7 +23,7 @@ bibtex: |
     pages   = {104079},
     doi     = {10.1016/j.gimo.2026.104079}
   }
-updated: 2026-12-02
+updated: 2026-12-03T05:35:38Z
 datePrecision: year
 authorList:
   - Kwontae You
@@ -59,6 +59,5 @@ volume: "4"
 pages: "104079"
 summary: This ACMG poster describes a 100-million-cell Perturb-seq dataset and its use in building AI models for drug
   discovery.
+abstractUrl: https://acmg.planion.com/Web.User/AbstractDet?ACCOUNT=ACMG&ABSID=893161&CONF=AM26&USERPID=PUBLIC
 ---
-
-[Read the poster abstract in the ACMG meeting program](https://acmg.planion.com/Web.User/AbstractDet?ACCOUNT=ACMG&ABSID=893161&CONF=AM26&USERPID=PUBLIC).

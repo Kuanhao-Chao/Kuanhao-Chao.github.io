@@ -209,11 +209,29 @@ function auditCitationIdentity(page, { title, authors, date }, url) {
   exactMeta(page, 'publication_date', [date.replaceAll('-', '/')], url);
 }
 
-async function auditPublication(entry, urls, pages) {
+async function auditPublicationPages(pages) {
+  for (const [url, page] of pages) {
+    if (!url.startsWith(`${SITE}/publications/`)) continue;
+    auditScholarAbsence(page, url);
+    if (page.hasAbstract) errors.push(`Local publication reproduces an abstract: ${url}`);
+    const path = htmlPathForUrl(url);
+    if (path && await pathExists(path)) {
+      const nodes = structuredDataNodes(await readFile(path, 'utf8'), url);
+      if (nodes.some((node) => [node['@type']].flat().some((type) => /(?:^|\/)(ScholarlyArticle|Thesis)$/.test(type)))) {
+        errors.push(`Local publication emits scholarly article structured data: ${url}`);
+      }
+    }
+  }
+}
+
+function auditPublication(entry, urls, pages) {
   const source = entry.data;
   const url = `${SITE}/publications/${pubSlug(entry.slug)}/`;
   const page = pages.get(url);
   const listing = pages.get(`${SITE}/publications/`);
+  if ('scholar' in source || 'abstract' in source) {
+    errors.push(`Publication frontmatter must use a summary and an external abstract link: ${entry.slug}`);
+  }
   if (source.externalUrl) {
     if (urls.has(url) || (page && page.refresh === undefined)) {
       errors.push(`External publication has a local detail page: ${url}`);
@@ -227,38 +245,9 @@ async function auditPublication(entry, urls, pages) {
     errors.push(`Publication is missing its listed canonical landing page: ${url}`);
     return;
   }
-  if (!source.scholar) {
-    auditScholarAbsence(page, url);
-    return;
+  for (const link of [source.doi, source.preprint, source.pdf, source.abstractUrl].filter(Boolean)) {
+    if (!page.hrefs.includes(link)) errors.push(`Publication is missing a reader link: ${url} -> ${link}`);
   }
-
-  const authors = source.authorList ?? source.authors.replace(/[*†]/g, '').split(',').map((name) => name.trim());
-  if (authors.some((name) => !name || /…|\.{3}|\bet al\./i.test(name))) {
-    errors.push(`Incomplete publication author list: ${url}`);
-  }
-  const date = source.datePrecision === 'year' ? source.date.slice(0, 4) : source.date;
-  auditCitationIdentity(page, { title: source.title, authors, date }, url);
-  if (!source.abstract || page.abstracts.length !== 1 ||
-      normalizeText(page.abstracts[0]) !== normalizeText(source.abstract)) {
-    errors.push(`Scholar publication lacks a visible complete abstract: ${url}`);
-  }
-  if (!page.hrefs.includes(source.scholar.abstractSource) ||
-      (source.scholar.license && !page.hrefs.includes(source.scholar.license))) {
-    errors.push(`Missing abstract attribution: ${url}`);
-  }
-  if (source.type === 'thesis') {
-    exactMeta(page, 'dissertation_institution', [source.institution], url);
-  } else if (source.type === 'conference' && !source.volume) {
-    exactMeta(page, 'conference_title', [source.venue], url);
-  } else {
-    exactMeta(page, 'journal_title', [source.venue], url);
-  }
-  for (const key of ['volume', 'issue']) {
-    exactMeta(page, key, source[key] ? [source[key]] : [], url);
-  }
-  const joinedPages = source.pages?.split(/\s*[–—-]\s*/, 2) ?? [];
-  exactMeta(page, 'firstpage', joinedPages.slice(0, 1), url);
-  exactMeta(page, 'lastpage', joinedPages.slice(1), url);
 }
 
 async function auditDraftPost(entry, urls) {
@@ -721,7 +710,8 @@ async function main() {
     await auditReport(report, urls);
   }
 
-  for (const entry of publications) await auditPublication(entry, urls, pages);
+  await auditPublicationPages(pages);
+  for (const entry of publications) auditPublication(entry, urls, pages);
 
   if (warnings.length) {
     console.warn('Indexing audit warnings:');

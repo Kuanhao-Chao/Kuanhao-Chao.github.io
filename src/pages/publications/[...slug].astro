@@ -6,7 +6,6 @@ import CitationTools from '../../components/CitationTools.astro';
 import { pubSlug } from '../../lib/slug';
 import { resolveRelatedPosts } from '../../lib/relatedPosts';
 import {
-  publicationAuthors,
   publicationCitation,
   publicationCitationDate,
   publicationRis,
@@ -15,8 +14,6 @@ import {
   hasPublicationDetail,
   publicationDateLabel,
   publicationLinks,
-  publicationRecordMetadata,
-  publicationScholarMeta,
 } from '../../lib/publicationMetadata';
 import { site } from '../../data/site';
 
@@ -55,45 +52,10 @@ const meta = [
 const links = publicationLinks(d);
 
 const description =
-  (d.summary ?? d.abstract)?.replace(/\s+/g, ' ').trim().slice(0, 155) ??
+  d.summary?.replace(/\s+/g, ' ').trim().slice(0, 155) ??
   `${d.title}. ${d.venue} (${year}), with Kuan-Hao Chao.`;
 const citation = publicationCitation(d);
-const scholarMeta = publicationScholarMeta(d);
-
-// Structured data: ScholarlyArticle + breadcrumb (emitted in-body; valid for Google).
 const canonical = new URL(`/publications/${pubSlug(entry.id)}/`, site.url).href;
-const authorLd = publicationAuthors(d).map((name) =>
-  name === OWNER ? { '@type': 'Person', '@id': `${site.url}/#person`, name } : { '@type': 'Person', name }
-);
-
-// schema.org nests a journal article as Issue → Volume → Periodical. Entries with no
-// volume of record (preprints, the thesis) keep the bare Periodical.
-const periodicalLd = { '@type': 'Periodical', name: d.venue };
-const volumeLd = d.volume
-  ? { '@type': 'PublicationVolume', volumeNumber: d.volume, isPartOf: periodicalLd }
-  : periodicalLd;
-const isPartOfLd = d.issue
-  ? { '@type': 'PublicationIssue', issueNumber: d.issue, isPartOf: volumeLd }
-  : volumeLd;
-
-const articleLd = {
-  '@context': 'https://schema.org',
-  '@type': d.type === 'thesis' ? 'Thesis' : 'ScholarlyArticle',
-  headline: d.title,
-  name: d.title,
-  author: authorLd,
-  ...publicationRecordMetadata(d),
-  description,
-  ...(d.type === 'thesis' && d.institution
-    ? { publisher: { '@type': 'CollegeOrUniversity', name: d.institution } }
-    : { isPartOf: isPartOfLd }),
-  ...(d.pages ? { pagination: d.pages } : {}),
-  inLanguage: 'en',
-  url: canonical,
-  mainEntityOfPage: canonical,
-  ...(d.abstract ? { abstract: d.abstract } : {}),
-  ...(d.scholar?.license ? { license: d.scholar.license } : {}),
-};
 
 const breadcrumbLd = {
   '@context': 'https://schema.org',
@@ -114,7 +76,6 @@ const breadcrumbLd = {
   backHref="/publications/"
   backLabel="All publications"
   description={description}
-  scholarMeta={scholarMeta}
 >
   <p class="authors">
     {
@@ -132,29 +93,13 @@ const breadcrumbLd = {
   </div>
 
   {
-    d.abstract && (
-      <section class="abstract" aria-labelledby="abstract">
-        <h2 id="abstract">Abstract</h2>
-        <Prose>
-          {d.abstract.split(/\n\s*\n/).map((paragraph) => <p>{paragraph}</p>)}
-        </Prose>
-        {d.scholar && (
-          <p class="abstract-source">
-            <a href={d.scholar.abstractSource}>Source of abstract</a>
-            {d.scholar.license && (
-              <> · <a href={d.scholar.license}>Reuse terms</a></>
-            )}
-          </p>
-        )}
-      </section>
-    )
-  }
-
-  {
-    !d.abstract && d.summary && (
-      <section class="abstract" aria-labelledby="summary">
+    d.summary && (
+      <section class="publication-summary" aria-labelledby="summary">
         <h2 id="summary">Summary</h2>
         <Prose><p>{d.summary}</p></Prose>
+        {d.abstractUrl && (
+          <p class="abstract-source"><a href={d.abstractUrl}>Read the original abstract</a></p>
+        )}
       </section>
     )
   }
@@ -172,8 +117,7 @@ const breadcrumbLd = {
     )
   }
 
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(articleLd).replaceAll('<', '\\u003c')} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd).replaceAll('<', '\\u003c')} />
 </EntryLayout>
 
 <style>
@@ -190,7 +134,7 @@ const breadcrumbLd = {
     color: var(--color-accent);
     font-weight: var(--fw-semibold);
   }
-  .abstract {
+  .publication-summary {
     margin-bottom: 2.5rem;
   }
   .abstract-source {
@@ -198,7 +142,7 @@ const breadcrumbLd = {
     font-size: var(--fs-small);
     color: var(--color-muted);
   }
-  .abstract h2 {
+  .publication-summary h2 {
     font-size: var(--fs-h3);
     margin-bottom: 0.75rem;
   }

@@ -22,7 +22,7 @@ bibtex: |
     pages   = {eadn7527},
     doi     = {10.1126/scitranslmed.adn7527}
   }
-updated: 2026-12-02
+updated: 2026-12-03T05:35:38Z
 authorList:
   - Leon L. Hsieh
   - Elizabeth A. Thompson
@@ -47,6 +47,5 @@ issue: "799"
 pages: eadn7527
 summary: The authors profiled neutrophils in patients with COVID-19 and examined how disease severity was associated
   with degranulation and changes in immune-cell function.
+abstractUrl: https://pubmed.ncbi.nlm.nih.gov/40397714/#abstract
 ---
-
-[Read the published abstract on PubMed](https://pubmed.ncbi.nlm.nih.gov/40397714/#abstract).

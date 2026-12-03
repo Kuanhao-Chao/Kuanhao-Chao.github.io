@@ -29,7 +29,7 @@ Collections live in `src/content/` (`publications`, `presentations`, `research`,
 
 ## Search indexing
 
-- **Publication edits:** Update the correct version in `src/content/publications/`. Use the complete ordered byline in `authorList` when the display byline is abbreviated. Add `scholar` only with the complete, authorized author abstract and a visible source. Use `datePrecision: year` when the citation date is verified to the year. Keep publisher and repository PDFs as reader links.
+- **Publication edits:** Use the correct publisher version in `src/content/publications/`. Local pages are bibliographic records with a brief original `summary`, an optional `abstractUrl`, and links to the official publication. Keep full abstracts, full text, and Scholar metadata on the publisher or repository record. Use the complete ordered byline in `authorList` when the display byline is abbreviated, and `datePrecision: year` for dates verified to the year.
 - **Report visibility:** Set `unlisted: false` and add the slug to `src/data/indexingPolicy.mjs` to publish a report. The shared list drives robots, sitemap, and PDF generation. Set `scholar: true` only for a public report intended for Scholar. The build audit checks that the list and report frontmatter agree.
 - **Discovery and updates:** Give each sitemap page an HTML link path from the homepage. Set collection `updated` or `pageLastModified` for substantive changes. Run `npm run build` and `npm run audit:indexing` with Poppler available. See [the search indexing audit](docs/research/search-indexing-audit-2026-12-02.md) for the publication sources and live verification.
 

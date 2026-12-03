@@ -24,24 +24,10 @@ bibtex: |
     pages   = {evab028},
     doi     = {10.1093/gbe/evab028}
   }
-updated: 2026-12-02
+updated: 2026-12-03T05:35:38Z
 volume: "13"
 issue: "3"
 pages: evab028
-abstract: >-
-  sangeranalyseR is feature-rich, free, and open-source R package for processing Sanger sequencing data. It
-  allows users to go from loading reads to saving aligned contigs in a few lines of R code by using sensible
-  defaults for most actions. It also provides complete flexibility for determining how individual reads and
-  contigs are processed, both at the command-line in R and via interactive Shiny applications. sangeranalyseR
-  provides a wide range of options for all steps in Sanger processing pipelines including trimming reads,
-  detecting secondary peaks, viewing chromatograms, detecting indels and stop codons, aligning contigs,
-  estimating phylogenetic trees, and more. Input data can be in either ABIF or FASTA format. sangeranalyseR
-  comes with extensive online documentation and outputs aligned and unaligned reads and contigs in FASTA format,
-  along with detailed interactive HTML reports. sangeranalyseR supports the use of colorblind-friendly palettes
-  for viewing alignments and chromatograms. It is released under an MIT licence and available for all platforms
-  on Bioconductor (https://bioconductor.org/packages/sangeranalyseR, last accessed February 22, 2021) and on
-  Github (https://github.com/roblanf/sangeranalyseR, last accessed February 22, 2021).
-scholar:
-  abstractSource: https://academic.oup.com/gbe/article/13/3/evab028/6137837
-  license: https://creativecommons.org/licenses/by/4.0/
+summary: sangeranalyseR processes Sanger sequencing reads and provides tools for inspecting chromatograms, assembling contigs, and reviewing alignments.
+abstractUrl: https://academic.oup.com/gbe/article/13/3/evab028/6137837
 ---

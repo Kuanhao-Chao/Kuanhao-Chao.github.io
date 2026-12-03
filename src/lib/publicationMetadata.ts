@@ -3,10 +3,8 @@ import {
   preprintLabel,
   publicationAuthors,
   publicationCitationDate,
-  publicationSourceUrl,
 } from './citationText';
 import { fullDate } from './format';
-import { makeScholarMeta } from './scholar';
 import { pubSlug } from './slug';
 
 type PublicationData = CollectionEntry<'publications'>['data'];
@@ -48,7 +46,7 @@ export function publicationLinks(data: PublicationData) {
 
 /** A model's common name need not appear in its formal manuscript title. */
 export function publicationSearchText(data: PublicationData) {
-  return [data.title, publicationAuthors(data).join(', '), data.venue, data.abstract, data.summary]
+  return [data.title, publicationAuthors(data).join(', '), data.venue, data.summary]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -57,35 +55,4 @@ export function publicationSearchText(data: PublicationData) {
 export function publicationDateLabel(data: Pick<PublicationData, 'date' | 'dateBasis' | 'datePrecision'>) {
   const date = data.datePrecision === 'year' ? publicationCitationDate(data) : fullDate(data.date);
   return data.dateBasis === 'announcement' ? `Announced ${date}` : date;
-}
-
-/** Do not turn an announcement date or a PDF URL into a fabricated DOI/publication date. */
-export function publicationRecordMetadata(data: PublicationData) {
-  const source = publicationSourceUrl(data);
-  return {
-    ...(data.dateBasis !== 'announcement'
-      ? { datePublished: publicationCitationDate(data) }
-      : {}),
-    ...(data.updated ? { dateModified: data.updated.toISOString().slice(0, 10) } : {}),
-    ...(source ? { sameAs: data.doi && data.preprint ? [data.doi, data.preprint] : source } : {}),
-    ...(data.doi ? { identifier: data.doi } : {}),
-  };
-}
-
-export function publicationScholarMeta(data: PublicationData) {
-  if (!data.scholar) return undefined;
-  const [firstPage, lastPage] = data.pages?.split(/\s*[–—-]\s*/, 2) ?? [];
-  const inJournal = data.type === 'journal' || data.type === 'preprint' || !!data.volume;
-  return makeScholarMeta({
-    title: data.title,
-    authors: publicationAuthors(data),
-    date: publicationCitationDate(data),
-    journalTitle: inJournal ? data.venue : undefined,
-    conferenceTitle: data.type === 'conference' && !inJournal ? data.venue : undefined,
-    dissertationInstitution: data.type === 'thesis' ? data.institution : undefined,
-    volume: data.volume,
-    issue: data.issue,
-    firstPage,
-    lastPage,
-  });
 }

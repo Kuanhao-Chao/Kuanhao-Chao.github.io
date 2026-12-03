@@ -27,8 +27,7 @@ const publications = defineCollection({
       date: z.coerce.date(),
       datePrecision: z.enum(['day', 'year']).optional(),
       updated: z.coerce.date().optional(),
-      // Some manuscripts have a dated launch announcement but no verified posting
-      // date. Keep that date for ordering without claiming it is datePublished.
+      // Some manuscripts have a dated launch announcement and a later publication date.
       dateBasis: z.enum(['publication', 'announcement']).default('publication'),
       type: z.enum(['journal', 'conference', 'preprint', 'thesis']),
       status: z.enum(['published', 'preprint', 'accepted']).default('published'),
@@ -36,8 +35,7 @@ const publications = defineCollection({
       externalUrl: z.url().optional(),
       doi: z.url().optional(),
       // The earlier posting of the same work, when `doi` names a later record of it -- an
-      // eLife reviewed preprint is a version of a bioRxiv preprint, and readers (and citation
-      // trackers) need both. Rendered as a "bioRxiv" chip and as a second `sameAs` in JSON-LD.
+      // eLife reviewed preprint is a version of a bioRxiv preprint, and readers need both.
       preprint: z.url().optional(),
       pdf: z.url().optional(),
       code: z.url().optional(),
@@ -52,42 +50,12 @@ const publications = defineCollection({
       data: z.url().optional(),
       bibtex: z.string().optional(),
       summary: z.string().optional(),
-      abstract: z.string().optional(),
-      institution: z.string().optional(),
-      scholar: z
-        .object({
-          abstractSource: z.url(),
-          license: z.url().optional(),
-        })
-        .optional(),
+      abstractUrl: z.url().optional(),
       image: image().optional(),
       advisors: z.array(z.string()).default([]),
       featured: z.boolean().default(false),
       selectedOrder: z.number().optional(),
       relatedPosts: z.array(reference('posts')).default([]),
-    }).superRefine((data, ctx) => {
-      if (!data.scholar) return;
-      if (!data.abstract?.trim() || data.externalUrl || data.dateBasis === 'announcement') {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['scholar'],
-          message: 'Scholar requires a local publication record with a complete authorized abstract.',
-        });
-      }
-      if (data.type === 'thesis' && !data.institution) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['institution'],
-          message: 'Scholar thesis records require the granting institution.',
-        });
-      }
-      if (!data.authorList && /…|\.{3}|\bet al\./i.test(data.authors)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['authorList'],
-          message: 'Provide every author in publication order for Scholar.',
-        });
-      }
     }),
 });
 

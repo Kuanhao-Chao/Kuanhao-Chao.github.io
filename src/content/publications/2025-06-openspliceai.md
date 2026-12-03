@@ -26,23 +26,9 @@ bibtex: |
     pages   = {RP107454},
     doi     = {10.7554/eLife.107454.3}
   }
-updated: 2026-12-02
+updated: 2026-12-03T05:35:38Z
 volume: "14"
 pages: RP107454
-abstract: >-
-  The SpliceAI deep learning system is currently one of the most accurate methods for identifying splicing
-  signals directly from DNA sequences. However, its utility is limited by its reliance on older software
-  frameworks and human-centric training data. Here, we introduce OpenSpliceAI, a trainable, open-source version
-  of SpliceAI implemented in PyTorch to address these challenges. OpenSpliceAI supports both training from
-  scratch and transfer learning, enabling seamless retraining on species-specific datasets and mitigating
-  human-centric biases. Our experiments show that it achieves faster processing speeds and lower memory usage
-  than the original SpliceAI code, allowing large-scale analyses of extensive genomic regions on a single GPU.
-  Additionally, OpenSpliceAI’s flexible architecture makes for easier integration with established machine
-  learning ecosystems, simplifying the development of custom splicing models for different species and
-  applications. We demonstrate that OpenSpliceAI’s output is highly concordant with SpliceAI. In silico
-  mutagenesis analyses confirm that both models rely on similar sequence features, and calibration experiments
-  demonstrate similar score probability estimates.
-scholar:
-  abstractSource: https://elifesciences.org/articles/107454#abstract
-  license: https://creativecommons.org/licenses/by/4.0/
+summary: OpenSpliceAI reimplements SpliceAI in PyTorch and supports retraining splice-site models across species.
+abstractUrl: https://elifesciences.org/articles/107454#abstract
 ---

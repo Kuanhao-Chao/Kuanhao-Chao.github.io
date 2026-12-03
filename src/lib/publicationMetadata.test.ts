@@ -5,8 +5,6 @@ import {
   publicationDateLabel,
   publicationHref,
   publicationLinks,
-  publicationRecordMetadata,
-  publicationScholarMeta,
   publicationSearchText,
 } from './publicationMetadata';
 
@@ -18,7 +16,7 @@ const paper = {
   venue: 'Illumina preprint',
   date: new Date('2026-10-08'),
   dateBasis: 'announcement',
-  abstract: 'SpliceAI2 predicts quantitative splice-site, junction, and transcript usage.',
+  summary: 'SpliceAI2 predicts quantitative splice-site, junction, and transcript usage.',
   pdf: 'https://assets.illumina.com/SpliceAI2.pdf',
   code: 'https://github.com/Illumina/SpliceAI2',
   docs: 'https://github.com/Illumina/SpliceAI2#installation',
@@ -101,89 +99,23 @@ describe('publication resources and search', () => {
     expect(publicationSearchText(paper)).toContain('illumina preprint');
   });
 
-  it('works for an existing entry without an abstract', () => {
-    expect(publicationSearchText({ ...paper, abstract: undefined })).not.toContain('undefined');
+  it('works for an existing entry without a summary', () => {
+    expect(publicationSearchText({ ...paper, summary: undefined })).not.toContain('undefined');
   });
 });
 
-describe('publication date and record metadata', () => {
-  it('labels a launch date as an announcement, not a publication date', () => {
+describe('publication date label', () => {
+  it('labels a launch date as an announcement', () => {
     expect(publicationDateLabel(paper)).toBe('Announced Oct 8, 2026');
-    expect(publicationRecordMetadata(paper)).toEqual({ sameAs: paper.pdf });
   });
 
-  it('retains an exact published date for existing entries', () => {
+  it('displays an exact date for the published version', () => {
     const published = { ...paper, dateBasis: 'publication' as const };
     expect(publicationDateLabel(published)).toBe('Oct 8, 2026');
-    expect(publicationRecordMetadata(published).datePublished).toBe('2026-10-08');
   });
 
-  it('keeps the DOI identifier and both records for reviewed preprints', () => {
-    const reviewed = {
-      ...paper,
-      dateBasis: 'publication' as const,
-      doi: 'https://doi.org/10.7554/eLife.112217.1',
-      preprint: 'https://doi.org/10.1101/2025.09.19.677475',
-    };
-    expect(publicationRecordMetadata(reviewed)).toEqual({
-      datePublished: '2026-10-08',
-      identifier: reviewed.doi,
-      sameAs: [reviewed.doi, reviewed.preprint],
-    });
-  });
-
-  it('has no fabricated identifier or record when no external URL is known', () => {
-    const record = publicationRecordMetadata({ ...paper, pdf: undefined });
-    expect(record).not.toHaveProperty('sameAs');
-    expect(record).not.toHaveProperty('identifier');
-    expect(record).not.toHaveProperty('datePublished');
-  });
-});
-
-describe('Scholar metadata for local publications', () => {
-  it('uses the complete ordered byline and journal issue metadata', () => {
-    const authors = ['First Author', 'A. Researcher, Jr.', 'Kuan-Hao Chao'];
-    const metadata = publicationScholarMeta({
-      ...paper,
-      authors: 'First Author, …, Kuan-Hao Chao',
-      authorList: authors,
-      type: 'journal',
-      dateBasis: 'publication',
-      volume: '11',
-      issue: '2',
-      pages: '481–496.e2',
-      scholar: { abstractSource: 'https://example.org/abstract' },
-    });
-    expect(metadata).toMatchObject({
-      authors,
-      journalTitle: paper.venue,
-      publicationDate: '2026/10/08',
-      volume: '11',
-      issue: '2',
-      firstPage: '481',
-      lastPage: '496.e2',
-    });
-    expect(metadata?.pdfUrl).toBeUndefined();
-  });
-
-  it('uses the verified thesis year and degree-granting institution', () => {
-    const thesis = {
-      ...paper,
-      type: 'thesis' as const,
-      dateBasis: 'publication' as const,
-      datePrecision: 'year' as const,
-      institution: 'Johns Hopkins University',
-      scholar: { abstractSource: 'https://example.org/thesis.pdf' },
-    };
-    expect(publicationScholarMeta(thesis)).toMatchObject({
-      publicationDate: '2026',
-      dissertationInstitution: 'Johns Hopkins University',
-    });
-    expect(publicationDateLabel(thesis)).toBe('2026');
-    expect(publicationRecordMetadata(thesis).datePublished).toBe('2026');
-  });
-
-  it('leaves scholarly tags off records awaiting abstract rights', () => {
-    expect(publicationScholarMeta(paper)).toBeUndefined();
+  it('displays the year when that is the verified precision', () => {
+    const published = { ...paper, dateBasis: 'publication' as const, datePrecision: 'year' as const };
+    expect(publicationDateLabel(published)).toBe('2026');
   });
 });
