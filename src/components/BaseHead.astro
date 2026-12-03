@@ -1,26 +1,41 @@
 ---
 import { site, identity } from '../data/site';
 import { profileModifiedAt } from '../data/indexingDates.mjs';
+import { buildBreadcrumbLd, inferBreadcrumbs, type BreadcrumbItem } from '../lib/breadcrumbs';
 import type { ScholarMeta } from '../lib/scholar';
 
 interface Props {
   title?: string;
   description?: string;
   image?: string;
+  imageAlt?: string;
   type?: 'website' | 'article' | 'profile';
   // When true, emit `noindex, nofollow` so the page is hidden from all search
   // engines (used by the unlisted `reports` section). Defaults to indexable.
   noindex?: boolean;
   scholarMeta?: ScholarMeta;
+  publishedTime?: string;
+  modifiedTime?: string;
+  articleAuthors?: string[];
+  articleTags?: string[];
+  breadcrumbs?: BreadcrumbItem[] | false;
+  extraLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const {
   title,
   description = site.description,
   image = '/og.jpg',
+  imageAlt,
   type = 'website',
   noindex = false,
   scholarMeta,
+  publishedTime,
+  modifiedTime,
+  articleAuthors,
+  articleTags,
+  breadcrumbs,
+  extraLd,
 } = Astro.props;
 
 const citationFields = scholarMeta
@@ -28,7 +43,11 @@ const citationFields = scholarMeta
       ['title', scholarMeta.title],
       ...scholarMeta.authors.map((author) => ['author', author]),
       ['publication_date', scholarMeta.publicationDate],
+      ['online_date', scholarMeta.onlineDate],
+      ['language', scholarMeta.language],
+      ['abstract_html_url', scholarMeta.abstractHtmlUrl],
       ['pdf_url', scholarMeta.pdfUrl],
+      ['keywords', scholarMeta.keywords],
       ['technical_report_institution', scholarMeta.technicalReportInstitution],
       ['technical_report_number', scholarMeta.technicalReportNumber],
       ...(scholarMeta.references ?? []).map((ref) => ['reference', ref]),
@@ -40,6 +59,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(image, Astro.site).href;
 // The default share card is a known 1200×630; only assert dimensions for it.
 const isDefaultImage = image === '/og.jpg';
+const resolvedImageAlt =
+  imageAlt?.trim() || (isDefaultImage ? `${site.name} — ${site.role}` : pageTitle);
 
 const personLd = {
   '@type': 'Person',
@@ -75,7 +96,8 @@ const websiteLd = {
   '@type': 'WebSite',
   '@id': `${site.url}/#website`,
   name: site.name,
-  url: site.url,
+  alternateName: ['Kuanhao Chao', 'Kuan Hao Chao', '趙冠豪', 'khchao.com'],
+  url: `${site.url}/`,
   inLanguage: 'en',
   publisher: { '@id': `${site.url}/#person` },
 };
@@ -87,16 +109,39 @@ const profilePageLd =
         '@id': `${canonical}#profilepage`,
         url: canonical,
         name: pageTitle,
-        dateModified: profileModifiedAt,
+        dateModified: modifiedTime ?? profileModifiedAt,
         isPartOf: { '@id': `${site.url}/#website` },
         mainEntity: { '@id': `${site.url}/#person` },
         description,
       }
     : null;
 
+const breadcrumbItems =
+  !noindex && Astro.url.pathname !== '/' && breadcrumbs !== false
+    ? (breadcrumbs ?? inferBreadcrumbs(Astro.url.pathname, title ?? site.name))
+    : null;
+const breadcrumbNode =
+  breadcrumbItems && breadcrumbItems.length > 0
+    ? (() => {
+        const { '@context': _ctx, ...rest } = buildBreadcrumbLd(breadcrumbItems);
+        return rest;
+      })()
+    : null;
+
+const extraNodes = (Array.isArray(extraLd) ? extraLd : extraLd ? [extraLd] : []).map((node) => {
+  const { '@context': _ctx, ...rest } = node;
+  return rest;
+});
+
 const structuredData = {
   '@context': 'https://schema.org',
-  '@graph': [personLd, websiteLd, ...(profilePageLd ? [profilePageLd] : [])],
+  '@graph': [
+    personLd,
+    websiteLd,
+    ...(profilePageLd ? [profilePageLd] : []),
+    ...(breadcrumbNode ? [breadcrumbNode] : []),
+    ...extraNodes,
+  ],
 };
 ---
 
@@ -172,9 +217,13 @@ const structuredData = {
 <meta property="og:image" content={ogImage} />
 {isDefaultImage && <meta property="og:image:width" content="1200" />}
 {isDefaultImage && <meta property="og:image:height" content="630" />}
-<meta property="og:image:alt" content={`${site.name} — ${site.role}`} />
+<meta property="og:image:alt" content={resolvedImageAlt} />
 <meta property="og:site_name" content={site.name} />
 <meta property="og:locale" content="en_US" />
+{type === 'article' && publishedTime && <meta property="article:published_time" content={publishedTime} />}
+{type === 'article' && modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+{type === 'article' && articleAuthors?.map((author) => <meta property="article:author" content={author} />)}
+{type === 'article' && articleTags?.map((tag) => <meta property="article:tag" content={tag} />)}
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />
@@ -183,8 +232,9 @@ const structuredData = {
 <meta name="twitter:title" content={pageTitle} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={ogImage} />
+<meta name="twitter:image:alt" content={resolvedImageAlt} />
 
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#fafaf8" data-theme-color />
 
-<script type="application/ld+json" is:inline set:html={JSON.stringify(structuredData)} />
+<script type="application/ld+json" is:inline set:html={JSON.stringify(structuredData).replaceAll('<', '\\u003c')} />

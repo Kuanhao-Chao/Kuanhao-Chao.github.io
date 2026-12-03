@@ -2,16 +2,39 @@
 import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import PostsList from '../components/PostsList.astro';
+import { site } from '../data/site';
 
 const posts = (await getCollection('posts'))
   .filter((p) => !p.data.draft)
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/posts/#collection`,
+  url: `${site.url}/posts/`,
+  name: 'Posts · Kuan-Hao Chao',
+  description:
+    'Research summaries and technical essays by Kuan-Hao Chao on computational genomics, DNA language models, and machine learning.',
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: posts.map((post, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: post.data.title,
+      url: `${site.url}/posts/${post.id}/`,
+    })),
+  },
+};
 ---
 <PageLayout
   title="Posts"
   eyebrow="Writing"
   lead="Research summaries and technical notes on the genomics papers, tools, and algorithms I have built."
   description="Research summaries and technical essays by Kuan-Hao Chao on computational genomics, DNA language models, and machine learning."
+  extraLd={collectionLd}
 >
   {
     posts.length === 0 ? (

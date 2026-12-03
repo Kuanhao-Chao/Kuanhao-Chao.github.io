@@ -9,15 +9,23 @@ import ReadingProgress from '../components/ReadingProgress.astro';
 import PageScan from '../components/PageScan.astro';
 import CommandPalette from '../components/CommandPalette.astro';
 import { ClientRouter } from 'astro:transitions';
+import type { BreadcrumbItem } from '../lib/breadcrumbs';
 import type { ScholarMeta } from '../lib/scholar';
 
 interface Props {
   title?: string;
   description?: string;
   image?: string;
+  imageAlt?: string;
   type?: 'website' | 'article' | 'profile';
   noindex?: boolean;
   scholarMeta?: ScholarMeta;
+  publishedTime?: string;
+  modifiedTime?: string;
+  articleAuthors?: string[];
+  articleTags?: string[];
+  breadcrumbs?: BreadcrumbItem[] | false;
+  extraLd?: Record<string, unknown> | Record<string, unknown>[];
   /**
    * Drop every piece of site chrome — header, footer, fixed overlays, skip link —
    * and let `<main>` fill the viewport. For pages that *are* the interface rather
@@ -28,7 +36,23 @@ interface Props {
    */
   bare?: boolean;
 }
-const { title, description, image, type, noindex, scholarMeta, bare = false } = Astro.props;
+const {
+  title,
+  description,
+  image,
+  imageAlt,
+  type,
+  noindex,
+  scholarMeta,
+  publishedTime,
+  modifiedTime,
+  articleAuthors,
+  articleTags,
+  breadcrumbs,
+  extraLd,
+  bare = false,
+} = Astro.props;
+const resolvedBreadcrumbs = breadcrumbs !== undefined ? breadcrumbs : bare ? false : undefined;
 ---
 <!doctype html>
 <html lang="en">
@@ -53,9 +77,16 @@ const { title, description, image, type, noindex, scholarMeta, bare = false } = 
       title={title}
       description={description}
       image={image}
+      imageAlt={imageAlt}
       type={type}
       noindex={noindex}
       scholarMeta={scholarMeta}
+      publishedTime={publishedTime}
+      modifiedTime={modifiedTime}
+      articleAuthors={articleAuthors}
+      articleTags={articleTags}
+      breadcrumbs={resolvedBreadcrumbs}
+      extraLd={extraLd}
     />
     <ClientRouter />
   </head>

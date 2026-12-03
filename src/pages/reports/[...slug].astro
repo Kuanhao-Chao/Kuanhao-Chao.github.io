@@ -3,7 +3,7 @@ import { getCollection, render } from 'astro:content';
 import EntryLayout from '../../layouts/EntryLayout.astro';
 import Prose from '../../components/Prose.astro';
 import { fullDate, readingTime } from '../../lib/format';
-import { makeScholarMeta, referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
+import { referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
 import { site } from '../../data/site';
 // KaTeX styling for the `$…$` / `$$…$$` math rendered by rehype-katex. Imported
 // here so it is bundled only onto report pages (posts use no math), and so the
@@ -32,32 +32,24 @@ const meta = [
 const canonical = new URL(`/reports/${entry.id}/`, site.url).href;
 const ogImage = d.image?.src;
 const pdfHref = `/reports/${entry.id}/${entry.id}.pdf`;
-const pdfUrl = new URL(pdfHref, site.url).href;
+const publishedIso = d.date.toISOString().slice(0, 10);
+const modifiedIso = d.updated?.toISOString().slice(0, 10);
 const authorLd = d.authors.map((name) =>
   name === site.name
-    ? { '@type': 'Person', name, url: site.url }
+    ? { '@id': `${site.url}/#person`, '@type': 'Person', name, url: site.url }
     : { '@type': 'Person', name }
 );
 const referenceLdList = d.references.map(referenceLd);
 const isPublicReport = !d.unlisted;
-const isScholarVisible = d.scholar && isPublicReport;
-const scholarMeta = isScholarVisible
-  ? makeScholarMeta({
-      title: d.title,
-      authors: d.authors,
-      date: d.date,
-      pdfUrl,
-      references: d.references,
-      technicalReportInstitution: d.institution,
-    })
-  : undefined;
-const links = isPublicReport ? [{ label: 'PDF', icon: 'file', href: pdfHref }] : [];
+// Only /posts/* pages are eligible for Google Scholar; reports stay web-search only
+// and keep their print PDF out of Scholar crawlers via robots.txt + rel="nofollow".
+const links = isPublicReport
+  ? [{ label: 'PDF', icon: 'file', href: pdfHref, nofollow: true }]
+  : [];
 
-// Structured data: a ScholarlyArticle (Google-Scholar-friendly) + breadcrumb.
-const scholarlyArticleLd = isScholarVisible
+const techArticleLd = isPublicReport
   ? {
-      '@context': 'https://schema.org',
-      '@type': 'ScholarlyArticle',
+      '@type': 'TechArticle',
       headline: d.title,
       name: d.title,
       description: d.description,
@@ -69,31 +61,21 @@ const scholarlyArticleLd = isScholarVisible
             sourceOrganization: { '@type': 'Organization', name: d.institution },
           }
         : {}),
-      datePublished: d.date.toISOString().slice(0, 10),
-      ...(d.updated ? { dateModified: d.updated.toISOString().slice(0, 10) } : {}),
+      datePublished: publishedIso,
+      ...(modifiedIso ? { dateModified: modifiedIso } : {}),
       ...(d.tags.length ? { keywords: d.tags.join(', ') } : {}),
       ...(ogImage ? { image: new URL(ogImage, site.url).href } : {}),
       ...(referenceLdList.length ? { citation: referenceLdList } : {}),
-      encoding: {
-        '@type': 'MediaObject',
-        contentUrl: pdfUrl,
-        encodingFormat: 'application/pdf',
-      },
       inLanguage: 'en',
       url: canonical,
       mainEntityOfPage: canonical,
     }
-  : null;
+  : undefined;
 
-const breadcrumbLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Home', item: `${site.url}/` },
-    { '@type': 'ListItem', position: 2, name: 'Reports', item: `${site.url}/reports/` },
-    { '@type': 'ListItem', position: 3, name: d.title, item: canonical },
-  ],
-};
+const breadcrumbs = [
+  { name: 'Reports', path: '/reports/' },
+  { name: d.title, path: `/reports/${entry.id}/` },
+];
 ---
 <EntryLayout
   title={d.title}
@@ -104,10 +86,17 @@ const breadcrumbLd = {
   backLabel="All reports"
   description={d.description}
   image={ogImage}
+  imageAlt={d.imageAlt}
   logo={d.logo}
+  type="article"
+  publishedTime={publishedIso}
+  modifiedTime={modifiedIso}
+  articleAuthors={d.authors}
+  articleTags={d.tags}
+  breadcrumbs={breadcrumbs}
+  extraLd={techArticleLd}
   links={links}
   noindex={d.unlisted}
-  scholarMeta={scholarMeta}
 >
   <section class="post-abstract">
     <h2>Abstract</h2>
@@ -150,13 +139,6 @@ const breadcrumbLd = {
       </ul>
     )
   }
-
-  {
-    scholarlyArticleLd && (
-      <script type="application/ld+json" is:inline set:html={JSON.stringify(scholarlyArticleLd)} />
-    )
-  }
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
 </EntryLayout>
 
 <style>

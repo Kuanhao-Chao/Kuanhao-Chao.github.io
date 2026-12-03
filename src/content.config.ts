@@ -185,6 +185,7 @@ const posts = defineCollection({
       image: image().optional(),
       imageAlt: z.string().optional(),
       logo: image().optional(),
+      scholar: z.boolean().default(true),
       draft: z.boolean().default(false),
       featured: z.boolean().default(false),
       linkLabel: z.string().optional(),

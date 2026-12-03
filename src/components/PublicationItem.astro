@@ -85,6 +85,8 @@ const citation = publicationCitation(d);
       <span class:list={['tag', tagClass]}>{tagLabel}</span>
     </p>
 
+    {!compact && d.summary && <p class="pub-summary">{d.summary}</p>}
+
     <div class="pub-links">
       {
         links.map((l) => (
@@ -183,6 +185,13 @@ const citation = publicationCitation(d);
   }
   .pub-venue {
     font-style: italic;
+  }
+  .pub-summary {
+    margin-top: 0.5rem;
+    max-width: 65ch;
+    font-size: var(--fs-small);
+    line-height: var(--lh-body);
+    color: var(--color-ink);
   }
   .tag {
     font-size: var(--fs-meta);

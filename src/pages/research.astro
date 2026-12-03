@@ -2,21 +2,47 @@
 import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import ResearchCard from '../components/ResearchCard.astro';
+import { site } from '../data/site';
 
 const entries = (await getCollection('research')).sort(
   (a, b) => a.data.order - b.data.order
 );
+
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/research/#collection`,
+  url: `${site.url}/research/`,
+  name: 'Research · Kuan-Hao Chao',
+  description:
+    'Research by Kuan-Hao Chao on gene regulation, RNA splicing, genome annotation, complete genome assembly, and pangenome graph indexing.',
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: entries.map((entry, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: entry.data.title,
+      url: `${site.url}/research/${entry.id}/`,
+    })),
+  },
+};
 ---
 <PageLayout
   title="Research"
   eyebrow="What I work on"
   lead="I develop deep-learning models for gene regulation and RNA splicing, and algorithms for genome annotation, reference assembly, and pangenome indexing. Across these projects, I focus on methods that generalize to unseen data and produce outputs users can verify."
   description="Research by Kuan-Hao Chao on gene regulation, RNA splicing, genome annotation, complete genome assembly, and pangenome graph indexing."
+  extraLd={collectionLd}
 >
   <h2 class="research-list-title">Research areas</h2>
   <div class="research-index">
     {entries.map((entry) => <ResearchCard entry={entry} variant="index" showPosts />)}
   </div>
+  <p class="research-map-note muted">
+    Looking for everything connected by project? See the <a href="/projects/">project map</a>.
+  </p>
 </PageLayout>
 
 <style>
@@ -33,5 +59,9 @@ const entries = (await getCollection('research')).sort(
   }
   .research-index :global(.rcard--index:first-child) {
     border-top: 0;
+  }
+  .research-map-note {
+    margin-top: var(--space-8);
+    font-size: var(--fs-small);
   }
 </style>

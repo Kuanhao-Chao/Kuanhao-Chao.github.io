@@ -2,17 +2,30 @@
 import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import TalksList from '../components/TalksList.astro';
+import { site } from '../data/site';
 
 const talks = (await getCollection('presentations')).sort(
   (a, b) => b.data.startDate.getTime() - a.data.startDate.getTime()
 );
 
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/talks/#collection`,
+  url: `${site.url}/talks/`,
+  name: 'Talks & posters · Kuan-Hao Chao',
+  description:
+    'Conference talks, invited lectures, and posters by Kuan-Hao Chao at ISMB, RECOMB-Seq, ProbGen, and CSHL.',
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+};
 ---
 <PageLayout
   title="Talks & posters"
   eyebrow="Speaking"
   lead="Conference talks, invited lectures, and posters on machine learning for genomics."
-  description="Talks and posters by Kuan-Hao Chao at conferences including ISMB, RECOMB-Seq, and ProbGen."
+  description="Conference talks, invited lectures, and posters by Kuan-Hao Chao at ISMB, RECOMB-Seq, ProbGen, and CSHL."
+  extraLd={collectionLd}
 >
   <TalksList talks={talks} />
 </PageLayout>

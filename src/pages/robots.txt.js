@@ -5,11 +5,17 @@ export function GET({ site }) {
   return new Response(
     [
       'User-agent: *',
+      'Allow: /posts/',
       'Allow: /reports/$',
-      ...publicReportPaths.map((path) => `Allow: ${path}`),
+      ...publicReportPaths.map((path) => `Allow: ${path}$`),
       'Disallow: /reports/',
+      'Disallow: /downloads/*.pdf',
+      'Disallow: /downloads/*.zip',
       'Disallow: /photos/',
       'Disallow: /logo-options/',
+      'Disallow: /housewarming/',
+      'Disallow: /thesis-defense/',
+      'Disallow: /wedding/',
       '',
       `Sitemap: ${new URL('/sitemap-index.xml', site)}`,
       '',

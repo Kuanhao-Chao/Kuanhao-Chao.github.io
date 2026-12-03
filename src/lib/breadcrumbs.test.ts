@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBreadcrumbLd } from './breadcrumbs';
+import { buildBreadcrumbLd, inferBreadcrumbs } from './breadcrumbs';
 import { site } from '../data/site';
 
 describe('buildBreadcrumbLd', () => {
@@ -42,5 +42,31 @@ describe('buildBreadcrumbLd', () => {
       name: 'LiftOn',
       item: 'https://khchao.com/publications/lifton/',
     });
+  });
+});
+
+describe('inferBreadcrumbs', () => {
+  it('returns a single leaf for top-level pages', () => {
+    expect(inferBreadcrumbs('/cv/', 'CV')).toEqual([{ name: 'CV', path: '/cv/' }]);
+  });
+
+  it('adds hub ancestors for nested lab and game routes', () => {
+    expect(inferBreadcrumbs('/shorkie-lab/genome/', 'Yeast genome browser')).toEqual([
+      { name: 'Shorkie Lab', path: '/shorkie-lab/' },
+      { name: 'Yeast genome browser', path: '/shorkie-lab/genome/' },
+    ]);
+    expect(inferBreadcrumbs('/nn-lab/transformer/', 'Transformer Studio')).toEqual([
+      { name: 'NN Lab', path: '/nn-lab/' },
+      { name: 'Transformer Studio', path: '/nn-lab/transformer/' },
+    ]);
+    expect(inferBreadcrumbs('/games/tetris/', 'Tetris')).toEqual([
+      { name: 'Software', path: '/software/' },
+      { name: 'Tetris', path: '/games/tetris/' },
+    ]);
+    expect(inferBreadcrumbs('/games/little-light-below/privacy/', 'Little Light Below — Privacy')).toEqual([
+      { name: 'Software', path: '/software/' },
+      { name: 'Little Light Below', path: '/games/little-light-below/' },
+      { name: 'Little Light Below — Privacy', path: '/games/little-light-below/privacy/' },
+    ]);
   });
 });

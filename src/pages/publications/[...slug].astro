@@ -49,22 +49,32 @@ const meta = [
   d.advisors.length ? `Advised by ${d.advisors.join(' & ')}` : null,
 ].filter(Boolean) as string[];
 
-const links = publicationLinks(d);
+const links = publicationLinks(d).map((link) => ({
+  ...link,
+  nofollow: link.key === 'pdf' || /\.pdf(?:$|[?#])/i.test(link.href),
+}));
 
 const description =
   d.summary?.replace(/\s+/g, ' ').trim().slice(0, 155) ??
   `${d.title}. ${d.venue} (${year}), with Kuan-Hao Chao.`;
 const citation = publicationCitation(d);
-const canonical = new URL(`/publications/${pubSlug(entry.id)}/`, site.url).href;
+const slugPath = `/publications/${pubSlug(entry.id)}/`;
+const canonical = new URL(slugPath, site.url).href;
 
-const breadcrumbLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Home', item: `${site.url}/` },
-    { '@type': 'ListItem', position: 2, name: 'Publications', item: `${site.url}/publications/` },
-    { '@type': 'ListItem', position: 3, name: d.title, item: canonical },
-  ],
+const breadcrumbs = [
+  { name: 'Publications', path: '/publications/' },
+  { name: d.title, path: slugPath },
+];
+
+const webPageLd = {
+  '@type': 'WebPage',
+  '@id': `${canonical}#webpage`,
+  url: canonical,
+  name: d.title,
+  description,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
 };
 ---
 <EntryLayout
@@ -76,6 +86,9 @@ const breadcrumbLd = {
   backHref="/publications/"
   backLabel="All publications"
   description={description}
+  type="website"
+  breadcrumbs={breadcrumbs}
+  extraLd={webPageLd}
 >
   <p class="authors">
     {
@@ -98,7 +111,17 @@ const breadcrumbLd = {
         <h2 id="summary">Summary</h2>
         <Prose><p>{d.summary}</p></Prose>
         {d.abstractUrl && (
-          <p class="abstract-source"><a href={d.abstractUrl}>Read the original abstract</a></p>
+          <p class="abstract-source">
+            {/\.pdf(?:$|[?#])/i.test(d.abstractUrl) ? (
+              <a href={d.abstractUrl} target="_blank" rel="nofollow noopener noreferrer">
+                Read the original abstract
+              </a>
+            ) : (
+              <a href={d.abstractUrl} target="_blank" rel="noopener noreferrer">
+                Read the original abstract
+              </a>
+            )}
+          </p>
         )}
       </section>
     )
@@ -116,8 +139,6 @@ const breadcrumbLd = {
       </details>
     )
   }
-
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd).replaceAll('<', '\\u003c')} />
 </EntryLayout>
 
 <style>

@@ -120,7 +120,7 @@ function pdfText(pdfPath) {
   return { text: result.stdout };
 }
 
-async function auditPost(entry, urls) {
+async function auditPost(entry, urls, rules) {
   const expectedUrl = `${SITE}/posts/${entry.slug}/`;
   const htmlPath = join(DIST, 'posts', entry.slug, 'index.html');
   const pdfPath = join(DIST, 'posts', entry.slug, `${entry.slug}.pdf`);
@@ -132,15 +132,36 @@ async function auditPost(entry, urls) {
 
   const html = await readFile(htmlPath, 'utf8');
   const title = entry.data.title;
+  const authors = entry.data.authors ?? ['Kuan-Hao Chao'];
+  const dateStr = String(entry.data.date).slice(0, 10);
 
   if (!urls.has(expectedUrl)) errors.push(`Live post is missing from sitemap: ${expectedUrl}`);
   if (title && !html.includes(title)) errors.push(`Post HTML does not include its title text: ${entry.slug}`);
 
   const page = inspectHtml(html);
-  auditScholarAbsence(page, expectedUrl);
   const articleTypes = structuredDataNodes(html, expectedUrl).map((node) => node['@type']);
-  if (!articleTypes.includes('BlogPosting') || articleTypes.includes('ScholarlyArticle')) {
-    errors.push(`Post must describe a single blog article: ${entry.slug}`);
+  const isScholar = entry.data.scholar !== false;
+  if (isScholar) {
+    auditCitationIdentity(page, { title, authors, date: dateStr }, expectedUrl);
+    exactMeta(page, 'online_date', [dateStr.replaceAll('-', '/')], expectedUrl);
+    exactMeta(page, 'language', ['en'], expectedUrl);
+    exactMeta(page, 'abstract_html_url', [expectedUrl], expectedUrl);
+    exactMeta(page, 'pdf_url', [`${expectedUrl}${entry.slug}.pdf`], expectedUrl);
+    if (!allowsCrawl(`/posts/${entry.slug}/${entry.slug}.pdf`, rules)) {
+      errors.push(`Scholar post PDF is blocked by robots.txt: ${entry.slug}`);
+    }
+    if (!articleTypes.includes('BlogPosting') || !articleTypes.includes('ScholarlyArticle')) {
+      errors.push(`Scholar post must emit both BlogPosting and ScholarlyArticle JSON-LD: ${entry.slug}`);
+    }
+  } else {
+    auditScholarAbsence(page, expectedUrl);
+    if (!articleTypes.includes('BlogPosting') || articleTypes.includes('ScholarlyArticle')) {
+      errors.push(`Non-Scholar post must describe a single blog article: ${entry.slug}`);
+    }
+  }
+
+  if (entry.data.imageAlt && !(page.properties.get('og:image:alt') ?? []).includes(entry.data.imageAlt)) {
+    errors.push(`Post og:image:alt does not match frontmatter imageAlt: ${entry.slug}`);
   }
   if (!html.includes('post-abstract') || !html.includes('>Abstract<')) {
     errors.push(`Post is missing visible abstract section: ${entry.slug}`);
@@ -153,7 +174,7 @@ async function auditPost(entry, urls) {
     errors.push(`References do not expose DOI/URL text visibly: ${entry.slug}`);
   }
 
-  await auditPdf(pdfPath, title, entry.data.authors ?? ['Kuan-Hao Chao'], entry.slug);
+  await auditPdf(pdfPath, title, authors, entry.slug, isScholar);
 }
 
 async function auditPdf(path, title, authors, label, scholar = false) {
@@ -209,11 +230,36 @@ function auditCitationIdentity(page, { title, authors, date }, url) {
   exactMeta(page, 'publication_date', [date.replaceAll('-', '/')], url);
 }
 
+async function auditScholarExclusivity(pages) {
+  for (const [url, page] of pages) {
+    if (url.startsWith(`${SITE}/posts/`)) continue;
+    auditScholarAbsence(page, url);
+    const path = htmlPathForUrl(url);
+    if (path && (await pathExists(path))) {
+      const nodes = structuredDataNodes(await readFile(path, 'utf8'), url);
+      if (
+        nodes.some((node) =>
+          [node['@type']].flat().some((type) => /(?:^|\/)(ScholarlyArticle|Thesis)$/.test(type))
+        )
+      ) {
+        errors.push(`Non-post page emits ScholarlyArticle or Thesis JSON-LD: ${url}`);
+      }
+    }
+  }
+}
+
 async function auditPublicationPages(pages) {
   for (const [url, page] of pages) {
     if (!url.startsWith(`${SITE}/publications/`)) continue;
     auditScholarAbsence(page, url);
     if (page.hasAbstract) errors.push(`Local publication reproduces an abstract: ${url}`);
+    if (url !== `${SITE}/publications/`) {
+      for (const anchor of page.anchors) {
+        if (/\.pdf(?:$|[?#])/i.test(anchor.href) && !/\bnofollow\b/i.test(anchor.rel)) {
+          errors.push(`Local publication PDF link is missing rel="nofollow": ${url} -> ${anchor.href}`);
+        }
+      }
+    }
     const path = htmlPathForUrl(url);
     if (path && await pathExists(path)) {
       const nodes = structuredDataNodes(await readFile(path, 'utf8'), url);
@@ -270,11 +316,30 @@ async function auditRobots() {
     errors.push('robots.txt must declare the shared crawler rules and canonical sitemap index.');
   }
   const rules = robotsRules(robots);
-  for (const path of ['/reports/', '/papers/', '/algorithms/', '/deep_dives/', '/search/']) {
-    if (!allowsCrawl(path, rules)) errors.push(`Crawler cannot read noindex at ${path}`);
+  for (const path of [
+    '/posts/',
+    '/posts/lifton/lifton.pdf',
+    '/reports/',
+    '/papers/',
+    '/algorithms/',
+    '/deep_dives/',
+    '/search/',
+    '/downloads/full-snv-concordance-20260909.html',
+  ]) {
+    if (!allowsCrawl(path, rules)) errors.push(`Crawler cannot read expected path at ${path}`);
   }
-  for (const path of ['/reports/unlisted-report/', '/photos/', '/logo-options/']) {
-    if (allowsCrawl(path, rules)) errors.push(`Restricted page is crawlable at ${path}`);
+  for (const path of [
+    '/reports/unlisted-report/',
+    '/reports/full-snv-scoring-technical-report/full-snv-scoring-technical-report.pdf',
+    '/downloads/full-snv-concordance-20260910-r2/figures/main01_progress.pdf',
+    '/downloads/full-snv-concordance-20260909.zip',
+    '/photos/',
+    '/logo-options/',
+    '/housewarming/',
+    '/thesis-defense/',
+    '/wedding/',
+  ]) {
+    if (allowsCrawl(path, rules)) errors.push(`Restricted or non-Scholar PDF path is crawlable at ${path}`);
   }
   for (const path of publicReportPaths) {
     if (!allowsCrawl(path, rules)) errors.push(`Public report is blocked by robots.txt: ${path}`);
@@ -418,6 +483,11 @@ async function auditCareerMetadata(urls) {
     errors.push('Homepage ProfilePage JSON-LD has an incorrect main entity or dateModified.');
   }
 
+  const website = homeNodes.find((node) => node?.['@type'] === 'WebSite');
+  if (website?.url !== `${SITE}/` || !Array.isArray(website?.alternateName) || website.alternateName.length === 0) {
+    errors.push('Homepage WebSite JSON-LD must declare the canonical trailing-slash URL and alternateName.');
+  }
+
   for (const url of urls) {
     if (!url.startsWith(SITE)) continue;
     if (url.endsWith('.xml')) continue;
@@ -429,10 +499,14 @@ async function auditCareerMetadata(urls) {
     }
 
     const html = url === homeUrl ? homeHtml : await readFile(htmlPath, 'utf8');
+    const nodes = url === homeUrl ? homeNodes : structuredDataNodes(html, url);
     if (hasCareer && url !== homeUrl) {
-      const career = careerFields(structuredDataNodes(html, url));
+      const career = careerFields(nodes);
       if (expectedCareer.some((field, index) => field !== career[index])) {
         errors.push(`Sitemap page Person JSON-LD does not match the homepage: ${url}`);
+      }
+      if (!nodes.some((node) => node?.['@type'] === 'BreadcrumbList')) {
+        errors.push(`Sitemap page is missing BreadcrumbList JSON-LD: ${url}`);
       }
     }
 
@@ -446,17 +520,24 @@ async function auditCareerMetadata(urls) {
       if (!metaContents(html, 'description').some((description) => description.includes(affiliation))) {
         errors.push('CV meta description is missing the current affiliation.');
       }
+      if (!nodes.some((node) => node?.['@type'] === 'ProfilePage' && node?.mainEntity?.['@id'] === PERSON_ID)) {
+        errors.push('CV page is missing ProfilePage JSON-LD referencing #person.');
+      }
     }
   }
 }
 
 function auditSitemapDates(sitemap, collections) {
+  for (const [url, lastmod] of sitemap) {
+    if (!lastmod) errors.push(`Sitemap URL is missing lastmod: ${url}`);
+  }
   const dates = new Map(pageLastModified);
   for (const [section, entries] of Object.entries(collections)) {
     for (const { slug, data } of entries) {
       const pathSlug = section === 'publications' ? pubSlug(slug) : slug;
       const path = `/${section}/${pathSlug}/`;
-      if (data.updated && sitemap.has(`${SITE}${path}`)) dates.set(path, data.updated);
+      const modDate = data.updated ?? data.date;
+      if (modDate && sitemap.has(`${SITE}${path}`)) dates.set(path, modDate);
     }
   }
   for (const [path, date] of dates) {
@@ -493,6 +574,9 @@ async function auditPageInventory(urls, rules, reports) {
     }
   }
 
+  const seenTitles = new Map();
+  const seenDescriptions = new Map();
+
   for (const url of urls) {
     const page = pages.get(url);
     if (!page) {
@@ -503,9 +587,20 @@ async function auditPageInventory(urls, rules, reports) {
     if (page.noindex || page.refresh !== undefined || !allowsCrawl(path, rules)) {
       errors.push(`Sitemap advertises an excluded or blocked page: ${url}`);
     }
+    const description = page.meta.get('description')?.[0]?.trim() ?? '';
     if (page.canonicals.length !== 1 || page.canonicals[0] !== url ||
-        !page.title || page.headings !== 1 || page.meta.get('description')?.length !== 1) {
+        !page.title || page.headings !== 1 || page.meta.get('description')?.length !== 1 || !description) {
       errors.push(`Missing or conflicting search metadata: ${url}`);
+    }
+    if (page.title) {
+      const prev = seenTitles.get(page.title);
+      if (prev) errors.push(`Duplicate title across sitemap URLs: ${prev} and ${url} (${page.title})`);
+      else seenTitles.set(page.title, url);
+    }
+    if (description) {
+      const prev = seenDescriptions.get(description);
+      if (prev) errors.push(`Duplicate meta description across sitemap URLs: ${prev} and ${url}`);
+      else seenDescriptions.set(description, url);
     }
     for (const href of page.hrefs) {
       const target = new URL(href, url);
@@ -593,7 +688,7 @@ async function auditGeneratedPdfs(posts, reports) {
   }
 }
 
-async function auditReport(entry, urls) {
+async function auditReport(entry, urls, rules) {
   const url = `${SITE}/reports/${entry.slug}/`;
   const htmlPath = join(DIST, 'reports', entry.slug, 'index.html');
   const pdfPath = join(DIST, 'reports', entry.slug, `${entry.slug}.pdf`);
@@ -628,25 +723,26 @@ async function auditReport(entry, urls) {
     errors.push(`Public report is not indexable: ${entry.slug}`);
   }
 
-  if (entry.data.scholar === true) {
-    auditCitationIdentity(page, {
-      title: entry.data.title,
-      authors: entry.data.authors ?? ['Kuan-Hao Chao'],
-      date: entry.data.date,
-    }, url);
-    exactMeta(page, 'pdf_url', [`${url}${entry.slug}.pdf`], url);
-    exactMeta(page, 'technical_report_institution', [entry.data.institution ?? 'Johns Hopkins University'], url);
-    if (!html.includes('"@type":"ScholarlyArticle"') || !html.includes('>Abstract<')) {
-      errors.push(`Public Scholar report is missing scholarly structure: ${entry.slug}`);
-    }
-  } else {
-    auditScholarAbsence(page, url);
-    if (html.includes('"@type":"ScholarlyArticle"')) {
-      errors.push(`Web-only report emits ScholarlyArticle JSON-LD: ${entry.slug}`);
-    }
+  // Only /posts/* pages are configured for Google Scholar; reports stay web-search only.
+  auditScholarAbsence(page, url);
+  const types = structuredDataNodes(html, url).map((node) => node['@type']);
+  if (types.includes('ScholarlyArticle')) {
+    errors.push(`Public report must not emit ScholarlyArticle JSON-LD: ${entry.slug}`);
   }
-  await auditPdf(pdfPath, entry.data.title, entry.data.authors ?? ['Kuan-Hao Chao'],
-    entry.slug, entry.data.scholar === true);
+  if (!types.includes('TechArticle')) {
+    errors.push(`Public report is missing TechArticle JSON-LD: ${entry.slug}`);
+  }
+  if (allowsCrawl(`/reports/${entry.slug}/${entry.slug}.pdf`, rules)) {
+    errors.push(`Public report PDF must be blocked from Google Scholar crawling: ${entry.slug}`);
+  }
+  const pdfAnchor = page.anchors.find((anchor) => anchor.href.endsWith(`${entry.slug}.pdf`));
+  if (!pdfAnchor || !/\bnofollow\b/i.test(pdfAnchor.rel)) {
+    errors.push(`Public report PDF button must carry rel="nofollow": ${entry.slug}`);
+  }
+  if (entry.data.imageAlt && !(page.properties.get('og:image:alt') ?? []).includes(entry.data.imageAlt)) {
+    errors.push(`Public report og:image:alt does not match frontmatter imageAlt: ${entry.slug}`);
+  }
+  await auditPdf(pdfPath, entry.data.title, entry.data.authors ?? ['Kuan-Hao Chao'], entry.slug, false);
 }
 
 async function auditReportPolicy(reports, crawlRules) {
@@ -703,13 +799,14 @@ async function main() {
 
   for (const post of posts) {
     if (post.data.draft === true) await auditDraftPost(post, urls);
-    else await auditPost(post, urls);
+    else await auditPost(post, urls, rules);
   }
 
   for (const report of reports) {
-    await auditReport(report, urls);
+    await auditReport(report, urls, rules);
   }
 
+  await auditScholarExclusivity(pages);
   await auditPublicationPages(pages);
   for (const entry of publications) auditPublication(entry, urls, pages);
 

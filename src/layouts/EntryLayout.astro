@@ -4,6 +4,7 @@ import Icon from '../components/Icon.astro';
 import ShareTools from '../components/ShareTools.astro';
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
+import type { BreadcrumbItem } from '../lib/breadcrumbs';
 import type { RelatedPostLink } from '../lib/relatedPosts';
 import type { ScholarMeta } from '../lib/scholar';
 
@@ -11,6 +12,7 @@ interface LinkItem {
   label: string;
   icon: string;
   href: string;
+  nofollow?: boolean;
 }
 interface Props {
   title: string;
@@ -23,9 +25,17 @@ interface Props {
   relatedPosts?: RelatedPostLink[];
   description?: string;
   image?: string;
+  imageAlt?: string;
   logo?: ImageMetadata;
+  type?: 'website' | 'article';
   noindex?: boolean;
   scholarMeta?: ScholarMeta;
+  publishedTime?: string;
+  modifiedTime?: string;
+  articleAuthors?: string[];
+  articleTags?: string[];
+  breadcrumbs?: BreadcrumbItem[] | false;
+  extraLd?: Record<string, unknown> | Record<string, unknown>[];
   share?: { url: string; title: string; feedHref: string };
 }
 const {
@@ -39,9 +49,17 @@ const {
   relatedPosts = [],
   description,
   image,
+  imageAlt,
   logo,
+  type = 'website',
   noindex,
   scholarMeta,
+  publishedTime,
+  modifiedTime,
+  articleAuthors,
+  articleTags,
+  breadcrumbs,
+  extraLd,
   share,
 } = Astro.props;
 ---
@@ -49,9 +67,16 @@ const {
   title={title}
   description={description}
   image={image}
-  type="article"
+  imageAlt={imageAlt}
+  type={type}
   noindex={noindex}
   scholarMeta={scholarMeta}
+  publishedTime={publishedTime}
+  modifiedTime={modifiedTime}
+  articleAuthors={articleAuthors}
+  articleTags={articleTags}
+  breadcrumbs={breadcrumbs}
+  extraLd={extraLd}
 >
   <article class="entry">
     <div class="container container--narrow">
@@ -80,12 +105,19 @@ const {
       {
         (links.length > 0 || relatedPosts.length > 0) && (
           <div class="entry-links">
-            {links.map((l) => (
-              <a class="btn" href={l.href} target="_blank" rel="noopener noreferrer">
-                <Icon name={l.icon} size={16} />
-                {l.label}
-              </a>
-            ))}
+            {links.map((l) =>
+              l.nofollow ? (
+                <a class="btn" href={l.href} target="_blank" rel="nofollow noopener noreferrer">
+                  <Icon name={l.icon} size={16} />
+                  {l.label}
+                </a>
+              ) : (
+                <a class="btn" href={l.href} target="_blank" rel="noopener noreferrer">
+                  <Icon name={l.icon} size={16} />
+                  {l.label}
+                </a>
+              )
+            )}
             {relatedPosts.map((b) => (
               <a
                 class="btn"

@@ -45,7 +45,6 @@ authorList:
 volume: "17"
 issue: "799"
 pages: eadn7527
-summary: The authors profiled neutrophils in patients with COVID-19 and examined how disease severity was associated
-  with degranulation and changes in immune-cell function.
+summary: Profiles neutrophil degranulation and differentiation into myeloid-derived suppressor cells across COVID-19 severity levels.
 abstractUrl: https://pubmed.ncbi.nlm.nih.gov/40397714/#abstract
 ---

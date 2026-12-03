@@ -2,16 +2,30 @@
 import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import PublicationsList from '../components/PublicationsList.astro';
+import { site } from '../data/site';
 
 const pubs = (await getCollection('publications')).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
+
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/publications/#collection`,
+  url: `${site.url}/publications/`,
+  name: 'Publications · Kuan-Hao Chao',
+  description:
+    'Peer-reviewed papers, preprints, and Ph.D. dissertation by Kuan-Hao Chao in computational biology, genomics, and machine learning.',
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+};
 ---
 <PageLayout
   title="Publications"
   eyebrow="Research output"
   lead="Peer-reviewed papers and preprints in computational biology and machine learning. See Google Scholar for the complete, up-to-date list."
-  description="Publications by Kuan-Hao Chao in computational biology, genomics, and machine learning."
+  description="Peer-reviewed papers, preprints, and Ph.D. dissertation by Kuan-Hao Chao in computational biology, genomics, and machine learning."
+  extraLd={collectionLd}
 >
   <PublicationsList pubs={pubs} />
 

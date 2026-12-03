@@ -22,7 +22,8 @@ for (const [section, entries] of [
 ]) {
   for (const { slug, data } of entries) {
     const pathSlug = section === 'publications' ? slug.replace(/^\d{4}-\d{2}-/, '') : slug;
-    if (data.updated) lastModified.set(`/${section}/${pathSlug}/`, data.updated);
+    const modDate = data.updated ?? data.date;
+    if (modDate) lastModified.set(`/${section}/${pathSlug}/`, modDate);
   }
 }
 

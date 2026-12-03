@@ -1,7 +1,7 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import GenomeAxis from '../components/genomic/GenomeAxis.astro';
-import { buildBreadcrumbLd } from '../lib/breadcrumbs';
+import type { BreadcrumbItem } from '../lib/breadcrumbs';
 
 interface Props {
   title: string;
@@ -9,21 +9,42 @@ interface Props {
   lead?: string;
   description?: string;
   image?: string;
+  imageAlt?: string;
+  type?: 'website' | 'profile';
+  modifiedTime?: string;
+  breadcrumbs?: BreadcrumbItem[] | false;
+  extraLd?: Record<string, unknown> | Record<string, unknown>[];
   width?: 'wide' | 'narrow';
   noindex?: boolean;
   compact?: boolean;
 }
-const { title, eyebrow, lead, description, image, width = 'wide', noindex = false, compact = false } = Astro.props;
-
-const breadcrumbLd =
-  !noindex && Astro.url.pathname !== '/'
-    ? buildBreadcrumbLd([{ name: title, path: Astro.url.pathname }])
-    : null;
+const {
+  title,
+  eyebrow,
+  lead,
+  description,
+  image,
+  imageAlt,
+  type = 'website',
+  modifiedTime,
+  breadcrumbs,
+  extraLd,
+  width = 'wide',
+  noindex = false,
+  compact = false,
+} = Astro.props;
 ---
-<BaseLayout title={title} description={description ?? lead} image={image} noindex={noindex}>
-  {breadcrumbLd && (
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
-  )}
+<BaseLayout
+  title={title}
+  description={description ?? lead}
+  image={image}
+  imageAlt={imageAlt}
+  type={type}
+  modifiedTime={modifiedTime}
+  breadcrumbs={breadcrumbs}
+  extraLd={extraLd}
+  noindex={noindex}
+>
   <header class:list={['page-head', compact && 'page-head--compact']}>
     <div class:list={['container', width === 'narrow' && 'container--narrow']}>
       {eyebrow && <p class="eyebrow">{eyebrow}</p>}

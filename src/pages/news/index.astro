@@ -2,16 +2,30 @@
 import { getCollection } from 'astro:content';
 import PageLayout from '../../layouts/PageLayout.astro';
 import NewsList from '../../components/NewsList.astro';
+import { site } from '../../data/site';
 
 const news = (await getCollection('news'))
   .filter((n) => !n.data.draft)
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/news/#collection`,
+  url: `${site.url}/news/`,
+  name: 'News · Kuan-Hao Chao',
+  description:
+    'News and updates from Kuan-Hao Chao: papers, talks, open-source software releases, awards, and research milestones.',
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+};
 ---
 <PageLayout
   title="News"
   eyebrow="Updates"
   lead="Papers, talks, releases, and milestones. Filter by type, search, or browse by year."
-  description="News and updates from Kuan-Hao Chao: papers, talks, software releases, and milestones."
+  description="News and updates from Kuan-Hao Chao: papers, talks, open-source software releases, awards, and research milestones."
+  extraLd={collectionLd}
 >
   <NewsList items={news} />
 </PageLayout>
