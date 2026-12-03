@@ -68,7 +68,7 @@
   border-radius: 0.5rem;
   padding: 0.5rem 0.7rem;
   pointer-events: none;
-  font: 0.78rem var(--font-sans, sans-serif);
+  font: 0.78rem var(--font-body);
   backdrop-filter: blur(5px);
 }
 .proof-mission-display > span {
@@ -214,7 +214,7 @@
   border-radius: 0.4rem;
   background: #102635ce;
   color: #e8ddbd;
-  font: 0.75rem var(--font-sans);
+  font: 0.75rem var(--font-body);
   padding: 0.4rem 0.6rem;
   pointer-events: none;
   text-align: center;
@@ -228,7 +228,7 @@
   right: 0.75rem;
   width: min(38%, 20rem);
   color: #f2c8b2;
-  font: 0.68rem var(--font-sans);
+  font: 0.68rem var(--font-body);
   background: #112737dd;
   padding: 0.5rem;
   border-radius: 0.4rem;
@@ -282,7 +282,7 @@
 }
 .proof-log {
   border-radius: 0.55rem;
-  font: 0.85rem var(--font-sans);
+  font: 0.85rem var(--font-body);
   line-height: 1.5;
 }
 .proof-log small {

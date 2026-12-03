@@ -2,7 +2,7 @@
 title: 'CHESS 3 human gene catalog paper is published in Genome Biology'
 date: 2023-10-01
 category: publication
-location: 'Baltimore, US'
+location: 'Baltimore, MD'
 link: 'https://ccb.jhu.edu/chess/'
 ---
 

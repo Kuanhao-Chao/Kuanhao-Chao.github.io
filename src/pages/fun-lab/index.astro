@@ -3,12 +3,12 @@ import PageLayout from '../../layouts/PageLayout.astro';
 import { site } from '../../data/site';
 
 const description =
-  'Interactive biophysical toys, acoustic genomic soundscapes, and multi-scale physical simulations in the browser — from Chromatin 3D compaction across five orders of magnitude to real-time DNA audio synthesis.';
+  'Interactive browser playgrounds for genome biology, from a 3D model of human chromosome compaction across five orders of magnitude to a real-time DNA audio synthesizer.';
 
 const itemListLd = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: 'Lab for Fun — Interactive Genomic Playgrounds',
+  name: 'Lab for Fun: Interactive Genomic Playgrounds',
   description,
   itemListElement: [
     {
@@ -24,7 +24,7 @@ const itemListLd = {
       position: 2,
       name: 'Sonic Genome DNA Audio Synthesizer',
       description:
-        'Real-time Web Audio synthesizer transforming DNA sequences, codons, GC-content sweeps, and regulatory motifs into ambient harmonic music.',
+        'Real-time Web Audio synthesizer mapping DNA sequences, codons, GC-content sweeps, and regulatory motifs to polyphonic sound.',
       url: `${site.url}/sonic-genome/`,
     },
   ],
@@ -34,14 +34,14 @@ const itemListLd = {
 <PageLayout
   title="Lab for Fun"
   eyebrow="Interactive Biophysics & Genomic Soundscapes"
-  lead="Playful, tactile explorations of genome biology in the browser — scrub continuously through 8,500-fold 3D physical folding of human chromosomes, or translate raw nucleotides into polyphonic ambient music."
+  lead="Browser playgrounds for genome biology: scrub through the 8,500-fold 3D folding of a human chromosome, or map raw nucleotide sequences to polyphonic sound."
   description={description}
 >
   <div class="fun-intro">
     <p>
-      These interactive web applications translate complex biophysical principles into tactile,
-      real-time visual and acoustic experiences. Built with pure WebGL and the Web Audio API,
-      they run entirely client-side with zero dependencies or server roundtrips.
+      These interactive web apps turn biophysical models and sequence properties into real-time
+      visual and audio controls. Built with WebGL and the Web Audio API, both run entirely in
+      the browser with no server roundtrips.
     </p>
   </div>
 
@@ -61,9 +61,9 @@ const itemListLd = {
         <h2>Chromatin 3D Compaction</h2>
         <p class="fun-card__subtitle">From the DNA Duplex to a Metaphase Chromosome</p>
         <p class="fun-card__desc">
-          A continuous, multi-scale 3D physical model visualizing how 84.6 mm of human chromosome 1
-          is systematically packaged into a compact 10 µm mitotic chromatid — an 8,500-fold linear
-          compaction spanning five distinct structural regimes across five orders of magnitude.
+          A continuous, multi-scale 3D physical model showing how 84.6 mm of human chromosome 1
+          packs into a 10 µm mitotic chromatid, an 8,500-fold linear compaction across five
+          structural regimes and five orders of magnitude.
         </p>
 
         <ul class="fun-card__features">
@@ -97,9 +97,9 @@ const itemListLd = {
         <h2>Sonic Genome</h2>
         <p class="fun-card__subtitle">Real-Time DNA Audio Synthesizer & Acoustic Soundscape</p>
         <p class="fun-card__desc">
-          An interactive biological music synthesizer that sonifies DNA sequences into rich polyphonic
-          soundscapes. Nucleotides modulate melodic pitch, codons dictate synth timbres, GC-content sweeps
-          steer dynamic low-pass resonance filters, and transcription factor motifs trigger percussion.
+          A browser synthesizer that maps DNA sequences to polyphonic sound. Nucleotides control
+          melodic pitch, codons choose oscillator timbres, sliding-window GC content steers a
+          low-pass filter, and transcription factor motifs trigger percussion.
         </p>
 
         <ul class="fun-card__features">
@@ -122,10 +122,10 @@ const itemListLd = {
 
   <!-- Deep Dive Comparison & Principles Section -->
   <section class="fun-section">
-    <h2>Biophysics Meets Playful Computation</h2>
+    <h2>How the two playgrounds compare</h2>
     <p>
-      Both playgrounds highlight different fundamental facets of genome structure and information theory.
-      Explore how their underlying computational architectures translate biological data:
+      Each playground explores a different side of genome biology, from polymer packing in space
+      to sequence composition in time:
     </p>
 
     <div class="fun-scroll">
@@ -215,7 +215,7 @@ const itemListLd = {
     flex-direction: column;
     justify-content: space-between;
     padding: 1.75rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     border-radius: var(--radius-lg, 12px);
     background: var(--color-surface);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
@@ -346,7 +346,7 @@ const itemListLd = {
   .fun-card__footer {
     margin-top: auto;
     padding-top: 1rem;
-    border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--color-rule) 60%, transparent);
   }
 
   .fun-card__btn {
@@ -442,7 +442,7 @@ const itemListLd = {
   .fun-scroll {
     overflow-x: auto;
     margin: 1.5rem 0;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     border-radius: var(--radius-md, 8px);
     background: var(--color-surface);
   }
@@ -458,7 +458,7 @@ const itemListLd = {
   .fun-table td {
     padding: 0.65rem 1rem;
     text-align: left;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-rule);
     vertical-align: top;
   }
 
@@ -488,7 +488,7 @@ const itemListLd = {
     align-items: flex-start;
     gap: 0.85rem;
     padding: 1.15rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     border-radius: var(--radius-md, 8px);
     background: var(--color-surface);
     text-decoration: none;

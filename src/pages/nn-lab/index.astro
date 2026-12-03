@@ -669,7 +669,7 @@ const breadcrumbLd = buildBreadcrumbLd([
           <article class="nn-accordion open" data-cnn-accordion>
             <button type="button" class="nn-accordion-trigger" data-cnn-accordion-trigger>
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">⚖️</span>
+                <span class="nn-acc-icon" aria-hidden="true">⚖️</span>{' '}
                 Why <code class="nn-code-inline">bias=False</code> Before <code class="nn-code-inline">nn.BatchNorm2d</code>? (Mathematical Cancellation Proof)
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -728,7 +728,7 @@ const breadcrumbLd = buildBreadcrumbLd([
           <article class="nn-accordion" data-cnn-accordion>
             <button type="button" class="nn-accordion-trigger" data-cnn-accordion-trigger>
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">⚡</span>
+                <span class="nn-acc-icon" aria-hidden="true">⚡</span>{' '}
                 Memory Layout: NCHW vs NHWC (Channels Last) Acceleration on Tensor Cores
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -778,7 +778,7 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
           <article class="nn-accordion" data-cnn-accordion>
             <button type="button" class="nn-accordion-trigger" data-cnn-accordion-trigger>
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">📱</span>
+                <span class="nn-acc-icon" aria-hidden="true">📱</span>{' '}
                 Depthwise Separable Convolutions (MobileNet Factorized Complexity)
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -839,7 +839,7 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
           <article class="nn-accordion" data-cnn-accordion>
             <button type="button" class="nn-accordion-trigger" data-cnn-accordion-trigger>
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">🔍</span>
+                <span class="nn-acc-icon" aria-hidden="true">🔍</span>{' '}
                 Dilated Convolutions & Gridding Artifacts in Dense Prediction
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>

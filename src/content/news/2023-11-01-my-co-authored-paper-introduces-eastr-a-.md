@@ -2,7 +2,7 @@
 title: 'EASTR paper is published in Nature Communications'
 date: 2023-11-01
 category: publication
-location: 'Baltimore, US'
+location: 'Baltimore, MD'
 link: 'https://github.com/ishinder/EASTR'
 ---
 

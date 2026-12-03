@@ -2,7 +2,7 @@
 title: 'Wheeler Graph Toolkit preprint is posted to bioRxiv'
 date: 2022-10-01
 category: publication
-location: 'Taipei, Taiwan'
+location: 'Baltimore, MD'
 link: 'https://github.com/Kuanhao-Chao/Wheeler_Graph_Toolkit'
 ---
 

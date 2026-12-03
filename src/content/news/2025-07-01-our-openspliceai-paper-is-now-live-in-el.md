@@ -6,4 +6,4 @@ location: 'Baltimore, MD'
 link: 'https://doi.org/10.7554/eLife.107454.1'
 ---
 
-The OpenSpliceAI paper is published in [eLife](https://doi.org/10.7554/eLife.107454.1). The [GitHub repository](https://github.com/Kuanhao-Chao/OpenSpliceAI) and [documentation](https://ccb.jhu.edu/openspliceai/) are available.
+The OpenSpliceAI paper is published in [eLife](https://doi.org/10.7554/eLife.107454.1). The [GitHub repository](https://github.com/Kuanhao-Chao/OpenSpliceAI) and [documentation](https://khchao.com/OpenSpliceAI/) are available.

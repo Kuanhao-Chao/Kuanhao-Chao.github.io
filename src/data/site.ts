@@ -10,12 +10,12 @@ const educationParagraph =
   'I earned my Ph.D. in Computer Science from Johns Hopkins University in August 2025, advised by Steven Salzberg and Mihaela Pertea at the Center for Computational Biology. I also hold a B.S. in Electrical Engineering from National Taiwan University.';
 
 const bioParagraphs = [
-  'I’m a Machine Learning Scientist at Calico Life Sciences LLC (Alphabet Inc.). I build sequence-to-function models and DNA language models to study gene regulation, RNA splicing, and the effects of genetic variants. My open-source work includes tools for genome annotation and pangenome analysis.',
+  "I'm a Machine Learning Scientist at Calico Life Sciences LLC (Alphabet Inc.). I build sequence-to-function models and DNA language models to study gene regulation, RNA splicing, and the effects of genetic variants. My open-source work includes tools for genome annotation and pangenome analysis.",
   educationParagraph,
 ] as const;
 
 const terminalBio = [
-  'I’m a Machine Learning Scientist in the Kelley Lab at Calico Life Sciences LLC, a subsidiary of Alphabet Inc. I develop machine-learning models and open-source software to understand gene regulation, RNA splicing, and the effects of genetic variation. My work spans sequence-to-function modeling and DNA language models, alongside methods for genome annotation and pangenome analysis.',
+  "I'm a Machine Learning Scientist in the Kelley Lab at Calico Life Sciences LLC, a subsidiary of Alphabet Inc. I develop machine-learning models and open-source software to understand gene regulation, RNA splicing, and the effects of genetic variation. My work spans sequence-to-function modeling and DNA language models, alongside methods for genome annotation and pangenome analysis.",
   educationParagraph,
 ].join(' ');
 

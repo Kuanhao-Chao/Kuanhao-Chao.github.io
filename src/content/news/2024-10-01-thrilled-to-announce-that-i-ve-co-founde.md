@@ -2,7 +2,7 @@
 title: 'Deep Learning in Genomics Study Group launches at Hopkins'
 date: 2024-10-01
 category: misc
-location: 'Cold Spring Harbor, NY'
+location: 'Baltimore, MD'
 link: 'https://scholar.google.com/citations?user=2B51EUIAAAAJ&hl=en'
 ---
 

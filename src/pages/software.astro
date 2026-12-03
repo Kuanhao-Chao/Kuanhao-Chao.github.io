@@ -89,7 +89,7 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
 <PageLayout
   title="Software"
   eyebrow="Open source"
-  lead="Open-source tools I build and maintain for genomics — from DNA language models to splice-site prediction, genome annotation, and pangenome indexing. Build what you need, use what you build."
+  lead="Open-source tools I build and maintain for genomics, spanning DNA language models, splice-site prediction, genome annotation, and pangenome indexing. Build what you need, use what you build."
   description="Open-source genomics software by Kuan-Hao Chao: Shorkie, OpenSpliceAI, LiftOn, gffbase, Splam, sangeranalyseR, and the Wheeler Graph Toolkit."
 >
   <section class="block">
@@ -150,9 +150,9 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
   <section class="block">
     <h2 class="block-title">Side projects</h2>
     <p class="muted side-intro">
-      Playful experiments in biology, strategy, and learning — from browser games and interactive
-      teaching labs to earlier Unity projects. The biology games are science-inspired arcade worlds,
-      not molecular simulations.
+      Browser games, interactive teaching labs, and earlier Unity projects built around biology,
+      strategy, and classic arcade mechanics. The biology games borrow cellular and genomic themes
+      for arcade play.
     </p>
     <ul class="tools games-list" aria-label="Games and learning experiments">
       {
@@ -336,7 +336,8 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
       height: 1.6rem;
       max-width: 160px;
     }
-    .tool-logo-frame--game :global(svg) {
+    .tool-logo-frame--game :global(svg),
+    .tool-logo-frame--game :global(img) {
       width: 54px;
       height: 54px;
     }

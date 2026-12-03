@@ -2,7 +2,7 @@
 title: 'Han1 gap-free assembly paper is published in G3'
 date: 2023-01-01
 category: publication
-location: 'Taipei, Taiwan'
+location: 'Baltimore, MD'
 link: 'https://www.ncbi.nlm.nih.gov/assembly/GCA_024586135.1/'
 ---
 

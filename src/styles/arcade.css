@@ -22,7 +22,7 @@
   background: var(--color-surface);
   color: var(--color-ink);
   padding: 0.55rem 0.8rem;
-  font: 600 0.85rem var(--font-sans, sans-serif);
+  font: 600 0.85rem var(--font-body);
   cursor: pointer;
   box-sizing: border-box;
 }

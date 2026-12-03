@@ -512,7 +512,7 @@ const breadcrumbLd = buildBreadcrumbLd([
           <details class="nn-accordion" open>
             <summary class="nn-accordion-trigger">
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">📐</span>
+                <span class="nn-acc-icon" aria-hidden="true">📐</span>{' '}
                 Mathematical Proof: Why Scale Dot-Product Attention by <Katex tex="1/\sqrt{d_k}" />?
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -613,7 +613,7 @@ const breadcrumbLd = buildBreadcrumbLd([
           <details class="nn-accordion">
             <summary class="nn-accordion-trigger">
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">🛣️</span>
+                <span class="nn-acc-icon" aria-hidden="true">🛣️</span>{' '}
                 Pre-LN vs Post-LN & The Gradient Highway (Enabling 70B+ Scale)
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -684,7 +684,7 @@ const breadcrumbLd = buildBreadcrumbLd([
           <details class="nn-accordion">
             <summary class="nn-accordion-trigger">
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">⚡</span>
+                <span class="nn-acc-icon" aria-hidden="true">⚡</span>{' '}
                 FlashAttention-2, Tiling & Online Softmax (IO-Aware Exact Attention)
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -750,7 +750,7 @@ const breadcrumbLd = buildBreadcrumbLd([
           <details class="nn-accordion">
             <summary class="nn-accordion-trigger">
               <span class="nn-accordion-title">
-                <span class="nn-acc-icon">🧠</span>
+                <span class="nn-acc-icon" aria-hidden="true">🧠</span>{' '}
                 MHA vs MQA vs GQA & The KV Cache Decoding Bottleneck
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
@@ -894,7 +894,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     min-height: 100vh;
     background-color: var(--color-bg, #fafaf8);
     color: var(--color-ink, #141414);
-    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    font-family: var(--font-body, system-ui, -apple-system, sans-serif);
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -940,7 +940,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     font-weight: 800;
     margin: 0;
     letter-spacing: -0.02em;
-    font-family: var(--font-display, var(--font-sans, sans-serif));
+    font-family: var(--font-display, var(--font-body, sans-serif));
     color: var(--color-ink, #141414);
   }
 

@@ -49,7 +49,7 @@ const links = publicationLinks(d);
 
 const description = d.abstract
   ? d.abstract.replace(/\s+/g, ' ').trim().slice(0, 155)
-  : `${d.authors} — ${d.venue} (${year}). A publication by Kuan-Hao Chao.`;
+  : `${d.authors}, ${d.venue} (${year}). A publication by Kuan-Hao Chao.`;
 const citation = publicationCitation(d);
 
 // Structured data: ScholarlyArticle + breadcrumb (emitted in-body; valid for Google).

@@ -1649,7 +1649,7 @@ nist2024genai:
   year: 2024
   title: 'Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile'
   venue: 'NIST AI 600-1'
-  doi: https://doi.org/10.6028/NIST.AI.600-1
+  url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf
   verified: 2026-08-22
 
 hu2008implicit:
@@ -2131,7 +2131,7 @@ nist2023airmf:
   year: 2023
   title: 'Artificial Intelligence Risk Management Framework (AI RMF 1.0)'
   venue: 'NIST AI 100-1'
-  doi: https://doi.org/10.6028/NIST.AI.100-1
+  url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf
   verified: 2026-08-22
 
 breck2017mltestscore:

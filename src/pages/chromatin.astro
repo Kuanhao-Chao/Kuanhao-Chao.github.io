@@ -245,7 +245,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     min-height: 0;
     overflow: hidden;
     background: var(--color-bg);
-    color: var(--color-text);
+    color: var(--color-ink);
     touch-action: none;
   }
 
@@ -267,7 +267,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     margin: 0 auto;
     max-width: 46rem;
     padding: 1rem 1.25rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     border-radius: 0.75rem;
     background: var(--color-surface);
     color: var(--color-muted);
@@ -314,14 +314,14 @@ const breadcrumbLd = buildBreadcrumbLd([
     padding: 0.28rem 0.5rem;
     border-radius: 0.4rem;
     background: color-mix(in srgb, var(--color-surface) 88%, transparent);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     backdrop-filter: blur(6px);
   }
   .chr-annotations :global(.chromatin-anno__title) {
     display: block;
     font-size: 0.78rem;
     letter-spacing: 0.01em;
-    color: var(--color-text);
+    color: var(--color-ink);
   }
   .chr-annotations :global(.chromatin-anno__detail) {
     display: block;
@@ -343,7 +343,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     padding: 0.6rem 0.9rem;
     background: color-mix(in srgb, var(--color-bg) 82%, transparent);
     backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-rule);
     z-index: 3;
   }
   .chr-brand {
@@ -378,7 +378,7 @@ const breadcrumbLd = buildBreadcrumbLd([
   .chr-badge {
     padding: 0.14rem 0.5rem;
     border-radius: 999px;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     font-size: 0.68rem;
     color: var(--color-muted);
     white-space: nowrap;
@@ -393,7 +393,7 @@ const breadcrumbLd = buildBreadcrumbLd([
   .chr-pill {
     padding: 0.16rem 0.5rem;
     border-radius: 0.35rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: var(--color-surface);
     font-size: 0.68rem;
     color: var(--color-muted);
@@ -401,7 +401,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     font-variant-numeric: tabular-nums;
   }
   .chr-pill strong {
-    color: var(--color-text);
+    color: var(--color-ink);
     font-weight: 600;
   }
   .chr-pill--key strong {
@@ -423,9 +423,9 @@ const breadcrumbLd = buildBreadcrumbLd([
     gap: 0.3rem;
     padding: 0.28rem 0.55rem;
     border-radius: 0.4rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: var(--color-surface);
-    color: var(--color-text);
+    color: var(--color-ink);
     font-size: 0.72rem;
     cursor: pointer;
     text-decoration: none;
@@ -442,7 +442,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     min-width: 9rem;
     padding: 0.25rem;
     border-radius: 0.5rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: var(--color-surface);
     box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
     z-index: 5;
@@ -455,7 +455,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     border: 0;
     border-radius: 0.35rem;
     background: transparent;
-    color: var(--color-text);
+    color: var(--color-ink);
     font-size: 0.75rem;
     text-align: left;
     cursor: pointer;
@@ -472,7 +472,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     width: min(22rem, calc(100% - 1.8rem));
     padding: 0.8rem 0.95rem;
     border-radius: 0.7rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: color-mix(in srgb, var(--color-surface) 90%, transparent);
     backdrop-filter: blur(10px);
     z-index: 2;
@@ -501,7 +501,7 @@ const breadcrumbLd = buildBreadcrumbLd([
   }
   .chr-legend__facts :global(dd) {
     margin: 0;
-    color: var(--color-text);
+    color: var(--color-ink);
   }
 
   /* ── console ─────────────────────────────────────────────────── */
@@ -515,7 +515,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     padding: 0.7rem 1rem 0.85rem;
     background: color-mix(in srgb, var(--color-bg) 86%, transparent);
     backdrop-filter: blur(10px);
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--color-rule);
     z-index: 3;
   }
   .chr-scrub-row {
@@ -528,9 +528,9 @@ const breadcrumbLd = buildBreadcrumbLd([
     width: 1.85rem;
     height: 1.85rem;
     border-radius: 50%;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: var(--color-surface);
-    color: var(--color-text);
+    color: var(--color-ink);
     font-size: 0.65rem;
     display: inline-flex;
     align-items: center;
@@ -547,9 +547,9 @@ const breadcrumbLd = buildBreadcrumbLd([
     width: 2.1rem;
     height: 2.1rem;
     border-radius: 50%;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: var(--color-surface);
-    color: var(--color-text);
+    color: var(--color-ink);
     font-size: 0.8rem;
     cursor: pointer;
     display: inline-flex;
@@ -574,9 +574,9 @@ const breadcrumbLd = buildBreadcrumbLd([
     gap: 0.35rem;
     padding: 0.18rem 0.45rem;
     border-radius: 0.35rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: color-mix(in srgb, var(--color-surface) 90%, transparent);
-    color: var(--color-text);
+    color: var(--color-ink);
     font-size: 0.68rem;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -606,7 +606,7 @@ const breadcrumbLd = buildBreadcrumbLd([
     gap: 0.2rem;
     pointer-events: none;
     background: color-mix(in srgb, var(--color-surface) 84%, transparent);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     backdrop-filter: blur(8px);
     padding: 0.35rem 0.6rem;
     border-radius: 0.45rem;
@@ -621,19 +621,19 @@ const breadcrumbLd = buildBreadcrumbLd([
   .chr-scalebar__cap {
     width: 2px;
     height: 6px;
-    background: var(--color-text);
+    background: var(--color-ink);
     flex: none;
   }
   .chr-scalebar__bar {
     height: 2px;
-    background: var(--color-text);
+    background: var(--color-ink);
     min-width: 20px;
     transition: width 0.12s ease-out;
   }
   .chr-scalebar__label {
     font-size: 0.65rem;
     font-weight: 600;
-    color: var(--color-text);
+    color: var(--color-ink);
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
   }
@@ -671,7 +671,7 @@ const breadcrumbLd = buildBreadcrumbLd([
   .chr-tick__mark {
     width: 1px;
     height: 5px;
-    background: var(--color-border);
+    background: var(--color-rule);
   }
   .chr-tick__label {
     font-size: 0.6rem;
@@ -701,7 +701,7 @@ const breadcrumbLd = buildBreadcrumbLd([
   .chr-seg__btn {
     padding: 0.28rem 0.6rem;
     border-radius: 0.4rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     background: var(--color-surface);
     color: var(--color-muted);
     font-size: 0.72rem;

@@ -67,7 +67,6 @@ export const projects: Project[] = [
       { label: 'Post', icon: 'pencil', href: '/posts/openspliceai/' },
       { label: 'Docs', icon: 'book', href: 'https://khchao.com/OpenSpliceAI/' },
       { label: 'Code', icon: 'code', href: 'https://github.com/Kuanhao-Chao/openspliceai' },
-      { label: 'Report', icon: 'file', href: '/reports/openspliceai-technical-report/' },
     ],
   },
   {
@@ -88,7 +87,6 @@ export const projects: Project[] = [
       { label: 'Post', icon: 'pencil', href: '/posts/lifton/' },
       { label: 'Docs', icon: 'book', href: 'https://khchao.com/LiftOn/' },
       { label: 'Code', icon: 'code', href: 'https://github.com/Kuanhao-Chao/LiftOn' },
-      { label: 'Report', icon: 'file', href: '/reports/lifton-v1-0-11-technical-report/' },
     ],
   },
   {
@@ -172,7 +170,6 @@ export const projects: Project[] = [
         icon: 'code',
         href: 'https://github.com/Kuanhao-Chao/Wheeler_Graph_Toolkit',
       },
-      { label: 'Report', icon: 'file', href: '/reports/wgt-technical-report/' },
     ],
   },
   {
@@ -210,7 +207,7 @@ export const projects: Project[] = [
       {
         label: 'Docs',
         icon: 'book',
-        href: 'https://bioconductor.org/packages/release/bioc/html/RNASeqR.html',
+        href: 'https://bioconductor.org/packages/3.16/bioc/html/RNASeqR.html',
       },
     ],
   },

@@ -17,7 +17,7 @@ news: 'https://www.illumina.com/science/genomics-research/articles/introducing-s
 featured: false
 abstract: >
   SpliceAI2 models RNA splicing at three connected levels: quantitative splice-site
-  usage, donor–acceptor junction usage, and transcript isoforms. By combining
+  usage, donor-acceptor junction usage, and transcript isoforms. By combining
   large-scale short- and long-read RNA-seq supervision with long genomic sequence
   context, it connects local splicing decisions to transcript structure. The
   preprint evaluates splice-altering variants using experimental assays,

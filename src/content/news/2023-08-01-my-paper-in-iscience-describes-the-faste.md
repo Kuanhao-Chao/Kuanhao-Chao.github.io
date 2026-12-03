@@ -2,7 +2,7 @@
 title: 'WGT paper is published in iScience'
 date: 2023-08-01
 category: publication
-location: 'Taipei, Taiwan'
+location: 'Baltimore, MD'
 link: 'https://doi.org/10.1016/j.isci.2023.107402'
 ---
 

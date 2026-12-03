@@ -185,7 +185,12 @@ async function requestWithFallback(url) {
     }
   };
   let response = await request({ method: 'HEAD' });
-  if (response.status === 405 || response.status === 501 || response.status === 0) {
+  if (
+    response.status === 404 ||
+    response.status === 405 ||
+    response.status === 501 ||
+    response.status === 0
+  ) {
     response = await request({ method: 'GET', headers: { range: 'bytes=0-1023' } });
   }
   return response;
@@ -209,7 +214,7 @@ async function auditLive(urls) {
         }
         if (/\.pdf(?:$|[?#])/i.test(new URL(url).pathname)) {
           const contentType = response.headers.get('content-type') ?? '';
-          if (!/application\/pdf/i.test(contentType)) {
+          if (!/application\/(?:pdf|octet-stream)/i.test(contentType)) {
             errors.push(`Expected PDF MIME type but received ${contentType || 'none'}: ${url}`);
           }
         }

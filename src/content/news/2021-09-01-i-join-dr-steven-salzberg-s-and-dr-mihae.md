@@ -2,7 +2,7 @@
 title: 'I start Ph.D. study at Johns Hopkins Center for Computational Biology'
 date: 2021-09-01
 category: join
-location: 'Taipei, Taiwan'
+location: 'Baltimore, MD'
 link: 'https://salzberg-lab.org/'
 ---
 

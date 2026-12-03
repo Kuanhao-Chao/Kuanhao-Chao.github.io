@@ -14,7 +14,7 @@ const genomeBp = genomeIndex.chroms.reduce((s, c) => s + c.length, 0);
 const genomeGenes = genomeIndex.chroms.reduce((s, c) => s + c.genes, 0);
 
 const description =
-  'Interactive interpretability for Shorkie and Shorkie_LM — the fungal expression model and the '
+  'Interactive interpretability for Shorkie and Shorkie_LM: the fungal expression model and the '
   + 'masked DNA language model it is built on, both running in the browser.';
 
 const itemListLd = {
@@ -25,13 +25,13 @@ const itemListLd = {
     {
       '@type': 'ListItem',
       position: 1,
-      name: 'Shorkie — expression',
+      name: 'Shorkie: expression',
       url: `${site.url}/shorkie-lab/shorkie/`,
     },
     {
       '@type': 'ListItem',
       position: 2,
-      name: 'Shorkie_LM — the language model',
+      name: 'Shorkie_LM: the language model',
       url: `${site.url}/shorkie-lab/shorkie_lm/`,
     },
     {
@@ -53,17 +53,16 @@ const itemListLd = {
 <PageLayout
   title="Shorkie Lab"
   eyebrow="Two models, in the browser"
-  lead="Shorkie predicts what a yeast sequence expresses. Shorkie_LM predicts what belongs at each base. Same encoder, different question — and the same drawing means opposite things in each."
+  lead="Shorkie predicts what a yeast sequence expresses. Shorkie_LM predicts what belongs at each base. They share an encoder and answer different questions, so the same drawing means opposite things in each."
   description={description}
 >
   <div class="sl-intro">
     <p>
-      Both pages run the <strong>real published models</strong> — the checkpoints from
-      Chao et al. 2026, converted and executed in your browser, not re-creations or
-      heuristics. Both work over the same {nLoci} <em>S. cerevisiae</em> windows with the
-      same curated annotation, so a result on one page can be read directly against the other —
-      and the language model's constraint score is precomputed for the
-      {' '}<em>whole</em> genome, so the third page can go anywhere those {nLoci} do not.
+      Both pages run the <strong>published ONNX checkpoints</strong> from Chao et al. 2026 directly
+      in your browser. Both operate on the same {nLoci} <em>S. cerevisiae</em> windows with the same
+      curated annotation, so a result on one page can be read directly against the other. The
+      language model's constraint score is also precomputed across the{' '}<em>whole</em> genome, so
+      the third page covers every region outside those {nLoci} windows.
     </p>
   </div>
 
@@ -71,7 +70,7 @@ const itemListLd = {
     <a class="sl-card" href="/shorkie-lab/shorkie/">
       <span class="sl-card__tag">expression</span>
       <h2>Shorkie</h2>
-      <p class="sl-card__q">“How much does this base change the prediction?”</p>
+      <p class="sl-card__q">"How much does this base change the prediction?"</p>
       <p>
         The fine-tuned model: 16,384 bp in, coverage over 896 bins × 5,215 tracks out.
         Five attribution methods on one axis, a region traced back through every layer,
@@ -84,7 +83,7 @@ const itemListLd = {
     <a class="sl-card" href="/shorkie-lab/shorkie_lm/">
       <span class="sl-card__tag">language model</span>
       <h2>Shorkie_LM</h2>
-      <p class="sl-card__q">“How constrained is this base?”</p>
+      <p class="sl-card__q">"How constrained is this base?"</p>
       <p>
         The masked DNA language model Shorkie is built on, pretrained on 165{' '}
         <em>Saccharomycetales</em> genomes. A four-way distribution at every one of the
@@ -97,14 +96,14 @@ const itemListLd = {
     <a class="sl-card" href="/shorkie-lab/genome/">
       <span class="sl-card__tag">genome browser</span>
       <h2>The whole genome</h2>
-      <p class="sl-card__q">“Where in yeast is the model most certain?”</p>
+      <p class="sl-card__q">"Where in yeast is the model most certain?"</p>
       <p>
-        The same constraint score as the language-model page, precomputed for all
-        {' '}{genomeBp.toLocaleString()} bases of the R64 reference and served as a tile pyramid:
+        The same constraint score as the language-model page, precomputed for all{' '}
+        {genomeBp.toLocaleString()} bases of the R64 reference and served as a tile pyramid:
         whole chromosomes down to individual letters, with {genomeGenes.toLocaleString()} gene
-        models alongside. Assembled from overlapping windows, keeping only each window's
-        uncontaminated core — and every window on one pooling-grid phase, so any two positions in
-        the genome are comparable.
+        models alongside. Assembled from overlapping windows by keeping only each window's
+        uncontaminated core, with every window aligned to one pooling-grid phase so any two
+        positions in the genome are comparable.
       </p>
       <span class="sl-card__go">Open the genome browser →</span>
     </a>
@@ -112,7 +111,7 @@ const itemListLd = {
     <a class="sl-card" href="/shorkie-lab/attention/">
       <span class="sl-card__tag">interpretability</span>
       <h2>Attention & Receptive Field Studio</h2>
-      <p class="sl-card__q">“How does an enhancer 10 kb upstream communicate with a TSS?”</p>
+      <p class="sl-card__q">"How does an enhancer 10 kb upstream communicate with a TSS?"</p>
       <p>
         Layer-by-layer receptive field expansion from Conv Stem (11 bp) to Transformer Bottleneck
         (16,384 bp). Dual-probe enhancer-to-TSS dependency tracer, authentic 128×128 attention
@@ -126,10 +125,10 @@ const itemListLd = {
   <section class="sl-section">
     <h2>The same trunk, a different decoder</h2>
     <p>
-      The two models share their entire encoder — an 11 bp convolutional stem, seven residual
+      The two models share their entire encoder: an 11 bp convolutional stem, seven residual
       blocks that pool 16,384 positions down to 128, and eight transformer layers at that
-      bottleneck. They diverge only in what they do on the way back up, and the divergence is
-      not arbitrary: each decoder resolves exactly as finely as its output is defined.
+      bottleneck. They diverge only on the way back up, where each decoder resolves to the exact
+      granularity of its output.
     </p>
     <div class="sl-scroll">
       <table class="sl-table">
@@ -137,44 +136,44 @@ const itemListLd = {
           <tr><th></th><th>Shorkie</th><th>Shorkie_LM</th></tr>
         </thead>
         <tbody>
-          <tr><td>stem · residual tower · transformer</td><td colspan="2" class="sl-same">identical — the shared trunk</td></tr>
+          <tr><td>stem · residual tower · transformer</td><td colspan="2" class="sl-same">identical (the shared trunk)</td></tr>
           <tr><td>U-Net decoder blocks</td><td>3 &nbsp;(128 → 1,024, cropped to 896)</td><td><strong>7</strong> &nbsp;(128 → 16,384, no crop)</td></tr>
           <tr><td>head</td><td>5,215 units, softplus</td><td><strong>4 units, softmax</strong></td></tr>
           <tr><td>output</td><td>896 bins × 5,215 tracks</td><td>16,384 positions × 4 bases</td></tr>
-          <tr><td>resolution</td><td>16 bp — a coverage bin</td><td>1 bp — a base</td></tr>
+          <tr><td>resolution</td><td>16 bp (one coverage bin)</td><td>1 bp (one base)</td></tr>
           <tr><td>training</td><td>fine-tuned, lr 2e-5, 8 folds</td><td>masked LM, 15% mask rate, 1 fold</td></tr>
         </tbody>
       </table>
     </div>
     <p>
       Shorkie stops at 16 bp because coverage <em>is</em> a 16 bp quantity; the LM upsamples all
-      the way back because a base is what it predicts. Everything else in the two networks is
-      the same weights-shaped object trained toward a different loss.
+      the way back because a base is what it predicts. Everything else in the two networks shares
+      the same architecture trained toward a different loss.
     </p>
   </section>
 
   <section class="sl-section">
     <h2>Which page answers which question</h2>
     <dl class="sl-dl">
-      <dt>“Which bases drive this gene's expression?”</dt>
+      <dt>"Which bases drive this gene's expression?"</dt>
       <dd>Shorkie. Attribution is a statement about a prediction, and only the expression model makes one.</dd>
 
-      <dt>“Is this stretch of sequence under constraint?”</dt>
-      <dd>Shorkie_LM, if it is one of the {nLoci} primary regions — that page has the full four-way
-      distribution at every position. Low entropy in it means the model finds the base highly
-      determined by its context: the model's own analogue of conservation, computed without an
-      alignment.</dd>
+      <dt>"Is this stretch of sequence under constraint?"</dt>
+      <dd>Shorkie_LM, if it is one of the {nLoci} primary regions, where the full four-way
+      distribution is available at every position. Low entropy means the model finds the base
+      highly determined by its context: an alignment-free analogue of evolutionary conservation.</dd>
 
-      <dt>“…and if it is somewhere else in the genome?”</dt>
-      <dd>The genome browser. It carries the same score for every base of R64, but only the score —
-      one number a position, not which base the model expected. That is the trade: the four-way
-      distribution genome-wide would be {(genomeBp * 4 / 1e6).toFixed(0)} M values, so it stays on
-      the {nLoci} regions and the browser covers everywhere else.</dd>
+      <dt>"And if it is somewhere else in the genome?"</dt>
+      <dd>The genome browser. It carries the same score for every base of R64, storing one summary
+      number per position rather than the full per-base distribution. A genome-wide four-way
+      distribution would require {(genomeBp * 4 / 1e6).toFixed(0)} M values, so the full
+      distribution stays on the {nLoci} regions while the browser covers everywhere else.</dd>
 
-      <dt>“Is that peak a real binding site?”</dt>
-      <dd>Either — both pages carry the same curated annotation layer from SGD, the Harbison/MacIsaac regulatory code, ORegAnno and JASPAR, drawn with its evidence tier.</dd>
+      <dt>"Is that peak a real binding site?"</dt>
+      <dd>Either page. Both carry the same curated annotation layer from SGD, the Harbison/MacIsaac
+      regulatory code, ORegAnno, and JASPAR, drawn with its evidence tier.</dd>
 
-      <dt>“What did pretraining buy?”</dt>
+      <dt>"What did pretraining buy?"</dt>
       <dd>Neither, yet. That needs the published <code>Shorkie_Random_Init</code> ablation, which is not on the site.</dd>
     </dl>
   </section>
@@ -182,19 +181,19 @@ const itemListLd = {
   <section class="sl-section">
     <h2>Connected resources</h2>
     <ul class="sl-resources">
-      <li><a href="/posts/shorkie/">📝 Blog post</a> — deep dive into the Shorkie architecture, evolutionary pretraining, and motif analysis</li>
-      <li><a href="/publications/shorkie/">📄 eLife reviewed preprint</a> — Chao et al. 2026 (first posted on bioRxiv in 2025)</li>
-      <li><a href="/research/gene-expression/">🔬 Research overview</a> — modeling gene regulation from DNA sequence</li>
-      <li><a href="/software/">🧰 Software tools</a> — all open-source research software</li>
-      <li><a href="https://khchao.com/shorkie/">📖 Documentation site</a></li>
-      <li><a href="https://github.com/Kuanhao-Chao/shorkie">💻 GitHub repository</a></li>
-      <li><a href="https://youtu.be/MvpYQYQvZ0U">🎬 ProbGen talk</a> — conference presentation video</li>
-      <li><a href="https://storage.googleapis.com/storage.khchao.com/slides/ProbGen2026_0325.pdf">📊 Talk slides (PDF)</a></li>
+      <li><a href="/posts/shorkie/">Blog post</a>: deep dive into the Shorkie architecture, evolutionary pretraining, and motif analysis</li>
+      <li><a href="/publications/shorkie/">eLife reviewed preprint</a>: Chao et al. 2026 (first posted on bioRxiv in 2025)</li>
+      <li><a href="/research/gene-expression/">Research overview</a>: modeling gene regulation from DNA sequence</li>
+      <li><a href="/software/">Software tools</a>: all open-source research software</li>
+      <li><a href="https://khchao.com/shorkie/">Documentation site</a></li>
+      <li><a href="https://github.com/calico/shorkie-paper">GitHub repository</a></li>
+      <li><a href="https://youtu.be/MvpYQYQvZ0U">ProbGen talk</a>: conference presentation video</li>
+      <li><a href="https://storage.googleapis.com/storage.khchao.com/slides/ProbGen2026_0325.pdf">Talk slides (PDF)</a></li>
     </ul>
   </section>
 
   <p class="sl-foot">
-    Source, weights and documentation: <a href="https://github.com/Kuanhao-Chao/shorkie">the Shorkie
+    Source, weights and documentation: <a href="https://github.com/calico/shorkie-paper">the Shorkie
     repository</a> and its <a href="https://khchao.com/shorkie/">documentation site</a>. The paper is{' '}
     <a href="https://doi.org/10.7554/eLife.112217.1">Chao et al. 2026</a>, an eLife reviewed
     preprint first posted on{' '}
@@ -222,7 +221,7 @@ const itemListLd = {
     flex-direction: column;
     gap: 0.4rem;
     padding: 1.25rem;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-rule);
     border-radius: var(--radius-lg, 0.75rem);
     background: var(--color-surface);
     text-decoration: none;
@@ -231,7 +230,7 @@ const itemListLd = {
   }
   .sl-card:hover { border-color: var(--color-accent); transform: translateY(-2px); }
   .sl-card h2 { margin: 0; font-size: 1.35rem; }
-  .sl-card p { margin: 0; color: var(--color-muted); font-size: var(--fs-sm, 0.94rem); }
+  .sl-card p { margin: 0; color: var(--color-muted); font-size: var(--fs-small); }
 
   .sl-card__tag {
     align-self: flex-start;
@@ -258,7 +257,7 @@ const itemListLd = {
   .sl-table th, .sl-table td {
     padding: 0.4rem 0.75rem;
     text-align: left;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-rule);
     vertical-align: top;
   }
   .sl-table thead th { color: var(--color-muted); }

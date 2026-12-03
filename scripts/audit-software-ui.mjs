@@ -14,6 +14,7 @@ const expectedNames = [
   'Tank Fire',
   'Genome Jumper',
   '100-Floor Descent',
+  'Little Light Below',
   'Flappy Penguin',
   'Proofreader',
   'Proofreader Classic',
@@ -33,6 +34,7 @@ const expectedURLs = [
   'https://storage.googleapis.com/storage.khchao.com/tanks_fire/index.html',
   '/games/genome-jumper/',
   '/games/100-floor-descent/',
+  '/games/little-light-below/',
   'https://storage.googleapis.com/storage.khchao.com/flappy_penguin/index.html',
   '/games/proofreader/',
   '/games/proofreader-classic/',
@@ -123,9 +125,9 @@ try {
         assert.deepEqual(
           await list.locator('h3 a').allTextContents(),
           expectedNames,
-          `${scope}: Requested seventeen-game order`
+          `${scope}: Requested eighteen-game order`
         );
-        assert.equal(await list.locator(':scope > li').count(), 17);
+        assert.equal(await list.locator(':scope > li').count(), 18);
         const links = await list
           .locator('h3 a')
           .evaluateAll((elements) => elements.map((element) => element.getAttribute('href')));
@@ -146,24 +148,28 @@ try {
             `${scope}: terminal and Software share the requested game order`
           );
         }
-        const art = await list.locator('li .game-icon').evaluateAll((elements) =>
+        const art = await list.locator('li .tool-logo-frame--game > *').evaluateAll((elements) =>
           elements.map((element) => ({
+            tag: element.tagName.toLowerCase(),
             width: element.getBoundingClientRect().width,
             height: element.getBoundingClientRect().height,
             box: element.getAttribute('viewBox'),
             label: element.getAttribute('aria-label'),
             hidden: element.parentElement.getAttribute('aria-hidden'),
-            artwork: element.querySelector('g')
-              ? new XMLSerializer().serializeToString(element.querySelector('g'))
-              : null,
+            artwork:
+              element.tagName.toLowerCase() === 'img'
+                ? element.getAttribute('src')
+                : element.querySelector('g')
+                  ? new XMLSerializer().serializeToString(element.querySelector('g'))
+                  : null,
             animated: element.getAnimations({ subtree: true }).length,
             definitions: element.querySelectorAll('[id], defs, filter').length,
           }))
         );
-        assert.equal(art.length, 17, `${scope}: Every game has an illustrated icon`);
+        assert.equal(art.length, 18, `${scope}: Every game has an illustrated icon`);
         assert.equal(
           new Set(art.map((icon) => icon.artwork)).size,
-          17,
+          18,
           `${scope}: Distinct artwork`
         );
         const size = profile.width < 620 ? 54 : 70;
@@ -171,11 +177,14 @@ try {
           // WebKit may retain subpixel rounding from the finite entry transition.
           assert.ok(Math.abs(icon.width - size) < 0.25, `${scope}: Consistent icon width`);
           assert.ok(Math.abs(icon.height - size) < 0.25, `${scope}: Consistent icon height`);
-          assert.equal(icon.box, '0 0 100 100');
-          assert.ok(icon.label && icon.artwork);
+          assert.ok(icon.artwork);
           assert.equal(icon.hidden, 'true', `${scope}: Decorative listing artwork`);
-          assert.equal(icon.animated, 0, `${scope}: No distracting icon animation`);
-          assert.equal(icon.definitions, 0, `${scope}: No document-wide SVG IDs`);
+          if (icon.tag === 'svg') {
+            assert.equal(icon.box, '0 0 100 100');
+            assert.ok(icon.label);
+            assert.equal(icon.animated, 0, `${scope}: No distracting icon animation`);
+            assert.equal(icon.definitions, 0, `${scope}: No document-wide SVG IDs`);
+          }
         }
         const actions = await list.locator('.row-links a').evaluateAll((elements) =>
           elements.map((element) => ({
@@ -186,11 +195,17 @@ try {
             height: element.getBoundingClientRect().height,
           }))
         );
-        assert.equal(actions.length, 17);
+        assert.equal(actions.length, 18);
         for (const [index, action] of actions.entries()) {
           assert.equal(action.href, expectedURLs[index]);
           const external = expectedURLs[index].startsWith('https://');
-          assert.equal(action.label, expectedNames[index] === 'BayRoute' ? 'Explore' : 'Play');
+          const expectedAction =
+            expectedNames[index] === 'BayRoute'
+              ? 'Explore'
+              : expectedNames[index] === 'Little Light Below'
+                ? 'View app'
+                : 'Play';
+          assert.equal(action.label, expectedAction);
           assert.ok(action.height >= 44, `${scope}: Touch-friendly action`);
           assert.equal(action.target, external ? '_blank' : null);
           if (external)
@@ -217,7 +232,7 @@ try {
               const cell = document.createElement('div');
               cell.style.cssText = 'display:flex;align-items:center;gap:12px;flex-wrap:wrap';
               for (const size of [100, 54]) {
-                const icon = row.querySelector('.game-icon').cloneNode(true);
+                const icon = row.querySelector('.game-icon, .tool-logo-frame--game img').cloneNode(true);
                 icon.setAttribute('width', String(size));
                 icon.setAttribute('height', String(size));
                 cell.append(icon);
@@ -246,6 +261,13 @@ try {
             const response = await page.goto(url, { waitUntil: 'networkidle' });
             assert.ok(response?.ok(), `${scope}: ${expectedNames[index]} header loads`);
             await waitForPageReady(page);
+            if (url === '/games/little-light-below/') {
+              const appIcon = page.locator('main .app-icon');
+              assert.equal(await appIcon.count(), 1);
+              assert.equal(await appIcon.getAttribute('width'), '112');
+              await appIcon.screenshot({ path: join(evidence, `${scope}-header-${index}.png`) });
+              continue;
+            }
             const icon = page.locator('main .game-icon');
             assert.equal(await icon.count(), 1);
             assert.equal(await icon.getAttribute('aria-label'), art[index].label);

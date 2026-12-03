@@ -2,7 +2,7 @@
 title: 'I present Han1 at Biological Data Science 2022'
 date: 2022-11-01
 category: talk
-location: 'Taipei, Taiwan'
+location: 'Cold Spring Harbor, NY'
 link: 'https://meetings.cshl.edu/meetings.aspx?meet=data&year=22'
 ---
 

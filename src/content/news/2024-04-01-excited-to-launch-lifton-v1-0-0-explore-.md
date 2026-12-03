@@ -2,7 +2,7 @@
 title: 'LiftOn v1.0.0 is released'
 date: 2024-04-01
 category: release
-location: 'Boston, US'
+location: 'Boston, MA'
 link: 'https://github.com/Kuanhao-Chao/LiftOn'
 ---
 

@@ -2,7 +2,7 @@
 title: 'I present Splam at Genome Informatics 2023'
 date: 2023-12-01
 category: talk
-location: 'Baltimore, US'
+location: 'Cold Spring Harbor, NY'
 link: 'https://doi.org/10.1101/2023.07.27.550754'
 ---
 

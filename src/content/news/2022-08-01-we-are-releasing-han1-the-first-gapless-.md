@@ -2,7 +2,7 @@
 title: 'Han1 gapless Chinese Han genome preprint is posted to bioRxiv'
 date: 2022-08-01
 category: publication
-location: 'Taipei, Taiwan'
+location: 'Baltimore, MD'
 link: 'https://www.ncbi.nlm.nih.gov/assembly/GCA_024586135.1/'
 ---
 

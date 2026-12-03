@@ -1,6 +1,6 @@
 ---
 title: 'sangeranalyseR: simple and interactive processing of Sanger sequencing data in R'
-authors: 'Kuan-Hao Chao*, Kirsten Barton, Sarah Palmer, Robert Lanfear*'
+authors: 'Kuan-Hao Chao*, Kirston Barton, Sarah Palmer, Robert Lanfear*'
 venue: 'Genome Biology and Evolution'
 date: 2021-02-12
 type: journal
@@ -16,7 +16,7 @@ selectedOrder: 9
 bibtex: |
   @article{chao2021sangeranalyser,
     title   = {sangeranalyseR: simple and interactive processing of Sanger sequencing data in R},
-    author  = {Chao, Kuan-Hao and Barton, Kirsten and Palmer, Sarah and Lanfear, Robert},
+    author  = {Chao, Kuan-Hao and Barton, Kirston and Palmer, Sarah and Lanfear, Robert},
     journal = {Genome Biology and Evolution},
     year    = {2021},
     doi     = {10.1093/gbe/evab028}

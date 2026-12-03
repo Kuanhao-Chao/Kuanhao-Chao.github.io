@@ -127,7 +127,7 @@ export const mentorship: Mentee[] = [
   {
     name: 'JHU Deep Learning + Genomics Study Group',
     detail:
-      'Co-founder and organizer (with Mahler Revsine) of a biweekly deep-learning + genomics seminar at Johns Hopkins (Oct 2024 – Aug 2025), hosting speakers to spark discussion among researchers working at the intersection of deep learning and genomics.',
+      'Co-founder and organizer (with Mahler Revsine) of a biweekly deep-learning and genomics seminar at Johns Hopkins (Oct 2024 to Aug 2025), hosting speakers and open discussion across both fields.',
     links: [
       {
         label: 'Slides',
@@ -204,7 +204,7 @@ export const software: SoftwareTool[] = [
     date: '2025-06-01',
     logo: 'openspliceai',
     blurb:
-      'Efficient, modular splice-site prediction framework — easy to retrain on non-human species.',
+      'Modular PyTorch splice-site prediction framework built for straightforward retraining across species.',
     license: LICENSE.gpl3,
     code: 'https://github.com/Kuanhao-Chao/openspliceai',
     docs: 'https://khchao.com/OpenSpliceAI/',
@@ -276,109 +276,109 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Biobaby',
     detail:
-      'Superhero action platformer — guide the cape-wearing molecular baby through cellular obstacle courses with finger-gun projectile blasts and tactile platforming',
+      'A superhero action platformer where a caped molecular baby clears cellular obstacle courses using projectile blasts.',
     url: 'https://storage.googleapis.com/storage.khchao.com/biobaby/index.html',
   },
   {
     name: 'Tank Fire',
     detail:
-      'Tactical real-time armor combat — maneuver chunky stylised battle tanks across cratered battlefields, lead cannon shots, and destroy enemy armored divisions',
+      'Real-time armored combat across cratered battlefields: maneuver stylized tanks, lead your cannon shots, and knock out enemy divisions.',
     url: 'https://storage.googleapis.com/storage.khchao.com/tanks_fire/index.html',
   },
   {
     name: 'Genome Jumper',
     detail:
-      'RNA-themed platform adventure — climb four chromatin chapters, collect A · C · G · U ribonucleotides, build pickup streaks, and replay a shared seed',
+      'Climb four chromatin chapters in an RNA-themed platformer, collecting A, C, G, and U ribonucleotides for streak bonuses on replayable seeds.',
     url: '/games/genome-jumper/',
   },
   {
     name: '100-Floor Descent',
     detail:
-      'Original cave-descent arcade — explore five illustrated regions with Classic, 100-floor Trial, Remix, and unranked Practice, English/繁體中文, touch controls, and shared seeded courses',
+      'Cave-descent arcade across five illustrated regions with Classic, 100-floor Trial, Remix, and Practice modes, English/繁體中文 text, touch controls, and shared seeded runs.',
     url: '/games/100-floor-descent/',
   },
   {
     name: 'Little Light Below',
     detail:
-      'A painted mobile cave adventure — four little travelers, eight worlds, expressive abilities, local practice and personal-best lantern echoes. In development for iOS and Android',
+      'Painted cave adventure in development for iOS and Android, featuring four travelers across eight worlds, distinct abilities, local practice, and personal-best lantern echoes.',
     url: '/games/little-light-below/',
   },
   {
     name: 'Flappy Penguin',
     detail:
-      'Arctic flight side-scroller — flap past floating glacial columns, crystalline icebergs, and turbulent blizzard drafts in a high-precision arcade obstacle run',
+      'Arctic side-scroller built around tight timing as you fly past glacial columns, icebergs, and shifting blizzard drafts.',
     url: 'https://storage.googleapis.com/storage.khchao.com/flappy_penguin/index.html',
   },
   {
     name: 'Proofreader',
     detail:
-      'True 3D biotech FPS — explore six multi-level laboratories, master three weapons, flank robotic threats, and face a three-phase guardian with keyboard or touch',
+      'First-person 3D biotech shooter set across six multi-level labs, with three weapons, robotic enemies, a three-phase boss, and keyboard or touch controls.',
     url: '/games/proofreader/',
   },
   {
     name: 'Proofreader Classic',
     detail:
-      'Preserved pre-3D raycast FPS — six pixel-art sectors, tactical cover, a piercing pulse, endless survival and unranked practice, with keyboard or touch controls',
+      'The original pre-3D raycast shooter across six pixel-art sectors, with tactical cover, a piercing pulse weapon, endless survival, and unranked practice.',
     url: '/games/proofreader-classic/',
   },
   {
     name: 'Dino Run',
     detail:
-      'Feathered dinosaur runner — read jump/duck cues, cross gene-themed obstacles, learn in unranked Practice, and share reproducible Classic challenges',
+      'Feathered dinosaur runner with gene-themed obstacles, readable jump and duck cues, an unranked Practice mode, and shareable Classic seeds.',
     url: '/games/dino-run/',
   },
   {
     name: 'Snake',
     detail:
-      'Pixel-art nucleotide serpent — explore six crafted gardens with queued turns, touch controls, mastery medals, classic quick-play, and optional Motif Hunt sequence puzzles',
+      'Pixel-art nucleotide serpent across six gardens with queued turns, touch controls, mastery medals, classic play, and optional Motif Hunt sequence puzzles.',
     url: '/games/snake/',
   },
   {
     name: 'Tetris',
     detail:
-      'Molecular tetromino puzzle — Super Rotation System (SRS) with hold queue, ghost piece projection, and hydrogen-bonding matrix clearing',
+      'Molecular tetromino puzzle implementing the Super Rotation System (SRS), complete with a hold queue, ghost projection, and matrix line clearing.',
     url: '/games/tetris/',
   },
   {
     name: 'Chinese Chess',
     detail:
-      'Xiangqi / 象棋 teaching board — lacquer pieces, keyboard navigation, four rule-study positions, cancellable Worker-based AI, and local two-player play',
+      'Interactive Xiangqi (象棋) board with lacquer pieces, keyboard navigation, four rule-study positions, a cancellable Worker AI, and local two-player matches.',
     url: '/games/chinese-chess/',
   },
   {
     name: '2048',
     detail:
-      'Tactile sliding-tile puzzle — follow tiles into merges, explore three board sizes, and resume saved games with complete 20-step undo and reproducible random spawns',
+      'Sliding-tile number puzzle offering three board sizes, saved-game resume, a 20-step undo history, and reproducible random tile spawns.',
     url: '/games/2048/',
   },
   {
     name: 'Minesweeper',
     detail:
-      'Deduction workbench — safe opening zones, visible-clue practice hints, chord previews, keyboard navigation, adjustable cell sizes, and phone-scrollable Expert boards',
+      'Classic logic board with guaranteed safe first clicks, visible-clue practice hints, chord previews, keyboard navigation, adjustable tiles, and scrollable Expert grids.',
     url: '/games/minesweeper/',
   },
   {
     name: 'CRISPR Commander',
     detail:
-      'Science-inspired DNA slicing — learn canonical Cas9/Cas12a PAM compatibility in guided practice, then defend against mixed targets in endless mode',
+      'Arcade DNA-slicing game that introduces canonical Cas9 and Cas12a PAM compatibility in guided practice before sending mixed targets in endless mode.',
     url: '/games/crispr-commander/',
   },
   {
     name: 'Phage Defense',
     detail:
-      'Bacterial defense diorama — preview enzyme ranges, deploy and upgrade defenses, and intercept injected phage genomes across 15 tactical waves',
+      'Tower-defense diorama set inside a bacterial cell: preview restriction-enzyme ranges, upgrade defenses, and block injected phage genomes across 15 waves.',
     url: '/games/phage-defense/',
   },
   {
     name: 'Jetpack Joyride',
     detail:
-      'Molecular-themed pixel flight arcade — master six authored routes with certified hazard patterns, readable warnings, shields, magnets, collection chains, and seeded endless challenges',
+      'Molecular pixel flight arcade featuring six authored routes, telegraphed hazards, shields, magnets, pickup chains, and seeded endless challenges.',
     url: '/games/jetpack-joyride/',
   },
   {
     name: 'BayRoute',
     detail:
-      'Offline graph-search teaching lab — inspect weighted and directed examples, compare six search algorithms, and explore curated city graphs with optional basemaps',
+      'Offline graph-search teaching lab for inspecting weighted and directed examples, comparing six search algorithms, and exploring curated city graphs with optional basemaps.',
     url: '/games/bay-route/',
   },
 ];

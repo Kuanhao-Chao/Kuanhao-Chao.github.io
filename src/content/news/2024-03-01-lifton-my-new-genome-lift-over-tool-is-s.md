@@ -2,7 +2,7 @@
 title: 'LiftOn is selected for a RECOMB-Seq 2024 talk'
 date: 2024-03-01
 category: talk
-location: 'Boston, US'
+location: 'Boston, MA'
 link: 'https://khchao.com/LiftOn/'
 ---
 
