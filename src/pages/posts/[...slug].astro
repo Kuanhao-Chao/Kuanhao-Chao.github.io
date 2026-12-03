@@ -3,7 +3,7 @@ import { getCollection, render } from 'astro:content';
 import EntryLayout from '../../layouts/EntryLayout.astro';
 import Prose from '../../components/Prose.astro';
 import { fullDate, readingTime } from '../../lib/format';
-import { makeScholarMeta, referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
+import { referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
 import { site } from '../../data/site';
 
 export async function getStaticPaths() {
@@ -32,16 +32,6 @@ const authorLd = d.authors.map((name) =>
     ? { '@type': 'Person', name, url: site.url }
     : { '@type': 'Person', name }
 );
-const referenceLdList = d.references.map(referenceLd);
-const scholarMeta = d.scholar
-  ? makeScholarMeta({
-      title: d.title,
-      authors: d.authors,
-      date: d.date,
-      pdfUrl,
-      references: d.references,
-    })
-  : undefined;
 const links = [{ label: 'PDF', icon: 'file', href: pdfHref }];
 
 // Structured data: BlogPosting + breadcrumb (emitted in-body, same pattern as publications).
@@ -51,7 +41,7 @@ const blogLd = {
   headline: d.title,
   name: d.title,
   description: d.description,
-  author: { '@type': 'Person', name: site.name, url: site.url },
+  author: authorLd,
   publisher: { '@id': `${site.url}/#person` },
   datePublished: d.date.toISOString().slice(0, 10),
   ...(d.updated ? { dateModified: d.updated.toISOString().slice(0, 10) } : {}),
@@ -60,33 +50,13 @@ const blogLd = {
   inLanguage: 'en',
   url: canonical,
   mainEntityOfPage: canonical,
+  ...(d.references.length ? { citation: d.references.map(referenceLd) } : {}),
+  encoding: {
+    '@type': 'MediaObject',
+    contentUrl: pdfUrl,
+    encodingFormat: 'application/pdf',
+  },
 };
-
-const scholarlyArticleLd = d.scholar
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'ScholarlyArticle',
-      headline: d.title,
-      name: d.title,
-      description: d.description,
-      abstract: d.abstract,
-      author: authorLd,
-      publisher: { '@id': `${site.url}/#person` },
-      datePublished: d.date.toISOString().slice(0, 10),
-      ...(d.updated ? { dateModified: d.updated.toISOString().slice(0, 10) } : {}),
-      ...(d.tags.length ? { keywords: d.tags.join(', ') } : {}),
-      ...(ogImage ? { image: new URL(ogImage, site.url).href } : {}),
-      ...(referenceLdList.length ? { citation: referenceLdList } : {}),
-      encoding: {
-        '@type': 'MediaObject',
-        contentUrl: pdfUrl,
-        encodingFormat: 'application/pdf',
-      },
-      inLanguage: 'en',
-      url: canonical,
-      mainEntityOfPage: canonical,
-    }
-  : null;
 
 const breadcrumbLd = {
   '@context': 'https://schema.org',
@@ -109,7 +79,6 @@ const breadcrumbLd = {
   image={ogImage}
   logo={d.logo}
   links={links}
-  scholarMeta={scholarMeta}
   share={{ url: canonical, title: d.title, feedHref: '/posts/rss.xml' }}
 >
   <section class="post-abstract">
@@ -155,11 +124,6 @@ const breadcrumbLd = {
   }
 
   <script type="application/ld+json" is:inline set:html={JSON.stringify(blogLd)} />
-  {
-    scholarlyArticleLd && (
-      <script type="application/ld+json" is:inline set:html={JSON.stringify(scholarlyArticleLd)} />
-    )
-  }
   <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
 </EntryLayout>
 

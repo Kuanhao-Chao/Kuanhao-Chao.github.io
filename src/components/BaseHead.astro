@@ -23,6 +23,25 @@ const {
   scholarMeta,
 } = Astro.props;
 
+const citationFields = scholarMeta
+  ? [
+      ['title', scholarMeta.title],
+      ...scholarMeta.authors.map((author) => ['author', author]),
+      ['publication_date', scholarMeta.publicationDate],
+      ['journal_title', scholarMeta.journalTitle],
+      ['conference_title', scholarMeta.conferenceTitle],
+      ['dissertation_institution', scholarMeta.dissertationInstitution],
+      ['volume', scholarMeta.volume],
+      ['issue', scholarMeta.issue],
+      ['firstpage', scholarMeta.firstPage],
+      ['lastpage', scholarMeta.lastPage],
+      ['pdf_url', scholarMeta.pdfUrl],
+      ['technical_report_institution', scholarMeta.technicalReportInstitution],
+      ['technical_report_number', scholarMeta.technicalReportNumber],
+      ...(scholarMeta.references ?? []).map((ref) => ['reference', ref]),
+    ]
+  : [];
+
 const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(image, Astro.site).href;
@@ -131,6 +150,7 @@ const structuredData = {
 <meta name="author" content={site.name} />
 <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
 <meta name="generator" content={Astro.generator} />
+{citationFields.map(([key, value]) => value && <meta name={`citation_${key}`} content={value} />)}
 
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
@@ -173,30 +193,5 @@ const structuredData = {
 
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#fafaf8" data-theme-color />
-
-{
-  scholarMeta && (
-    <>
-      <meta name="citation_title" content={scholarMeta.title} />
-      {scholarMeta.authors.map((author) => (
-        <meta name="citation_author" content={author} />
-      ))}
-      <meta name="citation_publication_date" content={scholarMeta.publicationDate} />
-      {scholarMeta.pdfUrl && <meta name="citation_pdf_url" content={scholarMeta.pdfUrl} />}
-      {scholarMeta.technicalReportInstitution && (
-        <meta
-          name="citation_technical_report_institution"
-          content={scholarMeta.technicalReportInstitution}
-        />
-      )}
-      {scholarMeta.technicalReportNumber && (
-        <meta name="citation_technical_report_number" content={scholarMeta.technicalReportNumber} />
-      )}
-      {scholarMeta.references?.map((ref) => (
-        <meta name="citation_reference" content={ref} />
-      ))}
-    </>
-  )
-}
 
 <script type="application/ld+json" is:inline set:html={JSON.stringify(structuredData)} />

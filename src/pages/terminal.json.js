@@ -153,6 +153,7 @@ export async function GET() {
   // ---------------------------------------------------------- publications
   for (const entry of pubsByDate) {
     const d = entry.data;
+    const authors = d.authorList?.join(', ') ?? d.authors;
     const slug = pubSlug(entry.id);
     const status = d.status === 'accepted' ? ' (in press)' : '';
     const detail = [d.volume && `${d.volume}`, d.issue && `(${d.issue})`, d.pages]
@@ -162,11 +163,11 @@ export async function GET() {
     add(`/home/khc/publications/${slug}.txt`, {
       title: d.title,
       href: publicationHref(entry),
-      keywords: `${d.type} ${d.venue} paper publication ${year(d.date)} ${d.authors}`,
+      keywords: `${d.type} ${d.venue} paper publication ${year(d.date)} ${authors}`,
       body: [
         d.title,
         '',
-        `Authors:  ${d.authors}`,
+        `Authors:  ${authors}`,
         `Venue:    ${d.venue}${detail ? `, ${detail}` : ''} (${year(d.date)})${status}`,
         d.doi && `DOI:      ${d.doi}`,
         d.preprint && `Preprint: ${d.preprint}`,
@@ -179,6 +180,7 @@ export async function GET() {
         d.news && `Press:    ${d.news}`,
         d.externalUrl && !d.doi && `Link:     ${d.externalUrl}`,
         d.abstract && `\nAbstract:\n${squash(d.abstract)}`,
+        d.summary && `\nSummary:\n${squash(d.summary)}`,
         !d.abstract && bodyExcerpt && `\n${bodyExcerpt}`,
       ]
         .filter(Boolean)

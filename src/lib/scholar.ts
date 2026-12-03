@@ -8,14 +8,17 @@ export interface ScholarMeta {
   title: string;
   authors: string[];
   publicationDate: string;
+  journalTitle?: string;
+  conferenceTitle?: string;
+  dissertationInstitution?: string;
+  volume?: string;
+  issue?: string;
+  firstPage?: string;
+  lastPage?: string;
   pdfUrl?: string;
   technicalReportInstitution?: string;
   technicalReportNumber?: string;
   references?: string[];
-}
-
-export function scholarDate(date: Date) {
-  return date.toISOString().slice(0, 10).replaceAll('-', '/');
 }
 
 export function referenceUrl(ref: ReferenceItem) {
@@ -42,22 +45,18 @@ export function referenceLd(ref: ReferenceItem) {
   };
 }
 
-export function makeScholarMeta(args: {
-  title: string;
-  authors: string[];
-  date: Date;
-  pdfUrl?: string;
+export function makeScholarMeta({
+  date,
+  references,
+  ...fields
+}: Omit<ScholarMeta, 'publicationDate' | 'references'> & {
+  date: Date | string;
   references?: ReferenceItem[];
-  technicalReportInstitution?: string;
-  technicalReportNumber?: string;
 }): ScholarMeta {
+  const published = date instanceof Date ? date.toISOString().slice(0, 10) : date;
   return {
-    title: args.title,
-    authors: args.authors,
-    publicationDate: scholarDate(args.date),
-    pdfUrl: args.pdfUrl,
-    technicalReportInstitution: args.technicalReportInstitution,
-    technicalReportNumber: args.technicalReportNumber,
-    references: args.references?.map(citationReference),
+    ...fields,
+    publicationDate: published.replaceAll('-', '/'),
+    references: references?.map(citationReference),
   };
 }

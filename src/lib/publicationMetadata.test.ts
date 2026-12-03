@@ -6,6 +6,7 @@ import {
   publicationHref,
   publicationLinks,
   publicationRecordMetadata,
+  publicationScholarMeta,
   publicationSearchText,
 } from './publicationMetadata';
 
@@ -136,5 +137,53 @@ describe('publication date and record metadata', () => {
     expect(record).not.toHaveProperty('sameAs');
     expect(record).not.toHaveProperty('identifier');
     expect(record).not.toHaveProperty('datePublished');
+  });
+});
+
+describe('Scholar metadata for local publications', () => {
+  it('uses the complete ordered byline and journal issue metadata', () => {
+    const authors = ['First Author', 'A. Researcher, Jr.', 'Kuan-Hao Chao'];
+    const metadata = publicationScholarMeta({
+      ...paper,
+      authors: 'First Author, …, Kuan-Hao Chao',
+      authorList: authors,
+      type: 'journal',
+      dateBasis: 'publication',
+      volume: '11',
+      issue: '2',
+      pages: '481–496.e2',
+      scholar: { abstractSource: 'https://example.org/abstract' },
+    });
+    expect(metadata).toMatchObject({
+      authors,
+      journalTitle: paper.venue,
+      publicationDate: '2026/10/08',
+      volume: '11',
+      issue: '2',
+      firstPage: '481',
+      lastPage: '496.e2',
+    });
+    expect(metadata?.pdfUrl).toBeUndefined();
+  });
+
+  it('uses the verified thesis year and degree-granting institution', () => {
+    const thesis = {
+      ...paper,
+      type: 'thesis' as const,
+      dateBasis: 'publication' as const,
+      datePrecision: 'year' as const,
+      institution: 'Johns Hopkins University',
+      scholar: { abstractSource: 'https://example.org/thesis.pdf' },
+    };
+    expect(publicationScholarMeta(thesis)).toMatchObject({
+      publicationDate: '2026',
+      dissertationInstitution: 'Johns Hopkins University',
+    });
+    expect(publicationDateLabel(thesis)).toBe('2026');
+    expect(publicationRecordMetadata(thesis).datePublished).toBe('2026');
+  });
+
+  it('leaves scholarly tags off records awaiting abstract rights', () => {
+    expect(publicationScholarMeta(paper)).toBeUndefined();
   });
 });

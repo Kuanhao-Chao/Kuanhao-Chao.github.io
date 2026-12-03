@@ -16,6 +16,7 @@ const publications = defineCollection({
     z.object({
       title: z.string(),
       authors: z.string(), // plain text; "*" = corresponding, "†" = co-first
+      authorList: z.array(z.string().trim().min(1)).min(1).optional(),
       venue: z.string(),
       // Journal-of-record details, when the version of record has them. Strings rather
       // than numbers: page fields run to forms like "4857–4875.e31", and article IDs
@@ -24,6 +25,8 @@ const publications = defineCollection({
       issue: z.string().optional(),
       pages: z.string().optional(),
       date: z.coerce.date(),
+      datePrecision: z.enum(['day', 'year']).optional(),
+      updated: z.coerce.date().optional(),
       // Some manuscripts have a dated launch announcement but no verified posting
       // date. Keep that date for ordering without claiming it is datePublished.
       dateBasis: z.enum(['publication', 'announcement']).default('publication'),
@@ -48,12 +51,43 @@ const publications = defineCollection({
       news: z.url().optional(),
       data: z.url().optional(),
       bibtex: z.string().optional(),
+      summary: z.string().optional(),
       abstract: z.string().optional(),
+      institution: z.string().optional(),
+      scholar: z
+        .object({
+          abstractSource: z.url(),
+          license: z.url().optional(),
+        })
+        .optional(),
       image: image().optional(),
       advisors: z.array(z.string()).default([]),
       featured: z.boolean().default(false),
       selectedOrder: z.number().optional(),
       relatedPosts: z.array(reference('posts')).default([]),
+    }).superRefine((data, ctx) => {
+      if (!data.scholar) return;
+      if (!data.abstract?.trim() || data.externalUrl || data.dateBasis === 'announcement') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['scholar'],
+          message: 'Scholar requires a local publication record with a complete authorized abstract.',
+        });
+      }
+      if (data.type === 'thesis' && !data.institution) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['institution'],
+          message: 'Scholar thesis records require the granting institution.',
+        });
+      }
+      if (!data.authorList && /…|\.{3}|\bet al\./i.test(data.authors)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['authorList'],
+          message: 'Provide every author in publication order for Scholar.',
+        });
+      }
     }),
 });
 
@@ -186,7 +220,6 @@ const posts = defineCollection({
       draft: z.boolean().default(false),
       featured: z.boolean().default(false),
       linkLabel: z.string().optional(),
-      scholar: z.boolean().default(true),
       references: z
         .array(
           z.object({
@@ -199,11 +232,7 @@ const posts = defineCollection({
     }),
 });
 
-// Formal technical reports — an academic-paper format distinct from blog `posts`.
-// Mirrors the posts schema (abstract/authors/references/scholar) plus report
-// fields (venue/institution). `unlisted` defaults TRUE: a report is published
-// (URL + PDF build) but hidden from search engines (per-page noindex) and left
-// out of the sitemap until it is deliberately flipped public for Google Scholar.
+// Unlisted reports build link-accessible HTML. Public reports also build PDFs.
 const reports = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/reports' }),
   schema: ({ image }) =>
@@ -223,10 +252,7 @@ const reports = defineCollection({
       image: image().optional(),
       imageAlt: z.string().optional(),
       logo: image().optional(),
-      scholar: z.boolean().default(true),
-      // Privacy switch. true => noindex + excluded from sitemap (default for this
-      // section). Flip to false (and relax the astro.config sitemap filter) to make
-      // the report public + Google-Scholar-indexable.
+      scholar: z.boolean().default(false),
       unlisted: z.boolean().default(true),
       // A report may remain available at its direct URL without appearing on the
       // reports index. This is independent of the search-engine privacy switch.

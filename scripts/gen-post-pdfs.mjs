@@ -1,7 +1,9 @@
-import { access, readdir, rm, stat } from 'node:fs/promises';
+import { access, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { publicReportSlugs } from '../src/data/indexingPolicy.mjs';
+import { inspectHtml } from './lib/indexing-html.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = join(ROOT, 'dist');
@@ -187,25 +189,6 @@ async function collectJobs() {
   return jobs;
 }
 
-/**
- * Report slugs that are deliberately public. Must stay in step with
- * `PUBLIC_REPORTS` in `astro.config.mjs` and the `Allow:` lines in
- * `public/robots.txt` -- see CLAUDE.md.
- */
-const PUBLIC_REPORTS = new Set(['full-snv-scoring-technical-report']);
-
-/**
- * Reports are draft-only and get no PDF, with one exception: a report flipped to
- * `unlisted: false` renders a "PDF" download link
- * (`links = isPublicReport ? ... : []` in `src/pages/reports/[...slug].astro`),
- * so its PDF has to exist or `audit:links` fails on a dangling internal target.
- * Publishing a report therefore requires adding it here too.
- */
-async function shouldSkipPdf(section, slug) {
-  if (section !== 'reports') return false;
-  return !PUBLIC_REPORTS.has(slug);
-}
-
 async function fulfillFromDist(route) {
   const request = route.request();
   if (!['GET', 'HEAD'].includes(request.method())) {
@@ -347,9 +330,11 @@ async function main() {
     for (const { section, slug } of jobs) {
       const url = `https://khchao.com/${section}/${slug}/`;
       const pdfPath = join(DIST, section, slug, `${slug}.pdf`);
-      if (await shouldSkipPdf(section, slug)) {
+      const isUnlisted = section === 'reports' && !publicReportSlugs.has(slug);
+      const htmlPath = join(DIST, section, slug, 'index.html');
+      if (isUnlisted || inspectHtml(await readFile(htmlPath, 'utf8')).refresh !== undefined) {
         await rm(pdfPath, { force: true });
-        console.log(`skipped ${relative(ROOT, pdfPath)} (reports draft-only)`);
+        console.log(`skipped ${relative(ROOT, pdfPath)} (${isUnlisted ? 'unlisted report' : 'redirect'})`);
         continue;
       }
       await page.goto(url, { waitUntil: 'networkidle' });

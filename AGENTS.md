@@ -27,21 +27,13 @@ contain (a cross-reference to another paper, say) — every entry must state why
 
 Collections live in `src/content/` (`publications`, `presentations`, `research`, `teaching`, `news`, `posts`, `reports`). `src/content.config.ts` is the **source of truth** for frontmatter fields — read it before adding/editing content. Identity, nav, and CV data are centralized in `src/data/site.ts` and `src/data/cv.ts`; the design system is `src/styles/tokens.css`. `public/` is served verbatim; `src/assets/` images are optimized at build via `astro:assets`.
 
-## The Scholar, SEO, and Indexing Pipeline
-The blog `posts` and technical `reports` use a highly coordinated pipeline for Google Scholar discoverability and rich metadata indexing. These five files must move together:
-- `src/lib/scholar.ts` — builds citation metadata and citation reference strings.
-- `src/components/BaseHead.astro` — emits Person/WebSite JSON-LD and Google Scholar citation tags.
-- `src/pages/{posts,reports}/[...slug].astro` — builds `ScholarlyArticle` JSON-LD and feeds data to `BaseHead`.
-- `scripts/gen-post-pdfs.mjs` — prints built HTML pages to `<slug>.pdf` under 5MB for Scholar.
-- `scripts/audit-indexing.mjs` — asserts all canonical, sitemap, robots, citation metadata, and PDF invariants.
+## Search indexing
+
+- **Publication edits:** Update the correct version in `src/content/publications/`. Use the complete ordered byline in `authorList` when the display byline is abbreviated. Add `scholar` only with the complete, authorized author abstract and a visible source. Use `datePrecision: year` when the citation date is verified to the year. Keep publisher and repository PDFs as reader links.
+- **Report visibility:** Set `unlisted: false` and add the slug to `src/data/indexingPolicy.mjs` to publish a report. The shared list drives robots, sitemap, and PDF generation. Set `scholar: true` only for a public report intended for Scholar. The build audit checks that the list and report frontmatter agree.
+- **Discovery and updates:** Give each sitemap page an HTML link path from the homepage. Set collection `updated` or `pageLastModified` for substantive changes. Run `npm run build` and `npm run audit:indexing` with Poppler available. See [the search indexing audit](docs/research/search-indexing-audit-2026-12-02.md) for the publication sources and live verification.
 
 ## Non-obvious gotchas
-- **`reports` are private-launch.** The `reports` schema defaults to `unlisted: true`. To transition a report (or the entire reports section) to public, **coordinated changes are required across 5 places**:
-  1. Set `unlisted: false` in the entry's frontmatter.
-  2. Narrow the sitemap `filter` in `astro.config.mjs` to include the public report(s).
-  3. Allow PDF generation in `shouldSkipPdf` inside `scripts/gen-post-pdfs.mjs`.
-  4. Allow crawling in `public/robots.txt` (remove `Disallow: /reports/` or specify exception).
-  5. Update the indexing checks/expectations in `scripts/audit-indexing.mjs`.
 - **`src/legacy-redirects.mjs` is auto-generated** by `scripts/gen-legacy-redirects.mjs` ("do not edit by hand"). Edit the generator, not the data file.
 - **`scripts/gen-legacy-redirects.mjs`, `scripts/gen-og-and-icons.mjs`, and `scripts/migrate-content.mjs` are one-time, local-only** — CI never runs them; their outputs (redirects, `og.jpg`, favicons, manifest) are committed.
 - **`scripts/check-jsx-spacing.py`** finds swallowed spaces in `.astro` SOURCE. A newline between prose and an inline tag *or a JSX expression* is deleted by JSX rather than collapsed to a space, so `across the\n{nLoci} windows` renders "across the23 windows" — invisible in the source, and it survives `astro check`, the test suite and every static audit. `audit:playground` runs it over the three `/shorkie-lab/` routes before it opens a browser; run it by hand on any page you have been editing (`python3 scripts/check-jsx-spacing.py $(find src -name '*.astro')`). It found three live rendering bugs on its first widened run.

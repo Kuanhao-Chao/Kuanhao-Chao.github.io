@@ -5,7 +5,7 @@ authors: ['Kuan-Hao Chao']
 abstract: >-
   LiftOn addresses a common failure mode when lifting gene annotations onto new assemblies: DNA alignments preserve full exon-intron and UTR structure near the reference, while protein alignments stay accurate across wider evolutionary distance without defining noncoding features. This post explains how LiftOn pairs Liftoff and miniprot models, optimizes coding segments via protein maximization and ORF repair, recovers extra gene copies, and performs across human and cross-species transfers.
 date: 2025-02-01
-updated: 2026-12-01
+updated: 2026-12-02
 category: summary
 tags: ['Genome annotation', 'Comparative genomics', 'Open source']
 linkLabel: 'LiftOn'
@@ -38,7 +38,7 @@ Genome assembly has accelerated faster than curated gene annotation. Public repo
 
 When a related species already has a well-curated reference (such as GRCh38 for human), annotation lift-over offers a practical starting point: align the two genomes and project known genes onto their homologous coordinates in the new assembly. Lift-over runs quickly and reproducibly, yet mapping to the right locus can still leave coding models broken with shifted splice junctions, frameshifts, premature stop codons, or missed paralogs.
 
-With Jakob M. Heinz, Celine Hoh, Alan Mao, Mihaela Pertea, and Steven Salzberg, I built LiftOn ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)) to fix that failure mode by combining DNA and protein evidence under an explicit coding-protein objective.
+We built LiftOn ([Chao et al., 2025](https://doi.org/10.1101/gr.279620.124)) to combine DNA and protein evidence under a coding-protein objective. My coauthors were Jakob M. Heinz, Celine Hoh, Alan Mao, Alaina Shumate, Mihaela Pertea, and Steven L. Salzberg.
 
 ## Why DNA alignment alone loses accuracy
 

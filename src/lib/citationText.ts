@@ -18,6 +18,14 @@ export function authorNames(authors: string) {
     .filter((a) => a && !/^[….]+$/.test(a));
 }
 
+export function publicationAuthors(data: Pick<PublicationData, 'authors' | 'authorList'>) {
+  return data.authorList ?? authorNames(data.authors);
+}
+
+export function publicationCitationDate(data: Pick<PublicationData, 'date' | 'datePrecision'>) {
+  return data.date.toISOString().slice(0, data.datePrecision === 'year' ? 4 : 10);
+}
+
 /**
  * "Cell, 189(16), 4857–4875.e31" for a version of record; plain "bioRxiv" for an
  * entry that carries no volume/issue/pages, so those citations are unchanged.
@@ -44,9 +52,9 @@ export function publicationSourceUrl(data: Pick<PublicationData, 'doi' | 'pdf' |
 }
 
 export function publicationCitation(data: PublicationData) {
-  const year = data.date.getUTCFullYear();
+  const year = publicationCitationDate(data).slice(0, 4);
   const source = publicationSourceUrl(data);
-  return `${cleanAuthors(data.authors)} (${year}). ${data.title}. ${venueWithDetail(data)}.${source ? ` ${source}` : ''}`;
+  return `${publicationAuthors(data).join(', ')} (${year}). ${data.title}. ${venueWithDetail(data)}.${source ? ` ${source}` : ''}`;
 }
 
 // RIS export (EndNote/Zotero/Mendeley import format). Names are kept in their given
@@ -60,12 +68,12 @@ const RIS_TYPE: Record<PublicationData['type'], string> = {
 
 export function publicationRis(data: PublicationData) {
   const lines = [`TY  - ${RIS_TYPE[data.type] ?? 'GEN'}`];
-  for (const author of authorNames(data.authors)) {
+  for (const author of publicationAuthors(data)) {
     lines.push(`AU  - ${author}`);
   }
   lines.push(`TI  - ${data.title}`);
   lines.push(`T2  - ${data.venue}`);
-  lines.push(`PY  - ${data.date.getUTCFullYear()}`);
+  lines.push(`PY  - ${publicationCitationDate(data).slice(0, 4)}`);
   if (data.volume) lines.push(`VL  - ${data.volume}`);
   if (data.issue) lines.push(`IS  - ${data.issue}`);
   if (data.pages) {

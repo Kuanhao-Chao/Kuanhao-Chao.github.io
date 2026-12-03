@@ -34,24 +34,9 @@ All page content lives in typed collections under `src/content/` — `publicatio
 - `src/data/cv.ts` — CV data (experience, education, honors, …).
 - `src/styles/tokens.css` — the design system (colors, fonts, type scale, spacing). Change the design here, not in per-component styles.
 
-### The scholar / SEO / indexing pipeline (the most load-bearing subsystem)
-`posts` (blog) and `reports` (technical reports) are "academic document" sections that share machinery making them discoverable by Google Scholar and rich-result crawlers. Five files move together:
-- `src/lib/scholar.ts` — builds `citation_*` meta and reference strings.
-- `src/components/BaseHead.astro` — emits Person + WebSite JSON-LD on every page, plus Google Scholar `citation_*` tags and `noindex` when passed `scholarMeta` / `noindex`.
-- `src/pages/posts/[...slug].astro` and `.../reports/[...slug].astro` — build per-entry `ScholarlyArticle` + breadcrumb JSON-LD and thread `scholarMeta` through `EntryLayout` → `BaseLayout` → `BaseHead`.
-- `scripts/gen-post-pdfs.mjs` — prints each built page to a `<slug>.pdf` with Playwright (one PDF per entry, kept ≤5 MB for Scholar by capping image resolution).
-- `scripts/audit-indexing.mjs` (`npm run audit:indexing`) — asserts every invariant of the above against `dist/`: sitemap membership, canonical, robots meta, visible h1/abstract/references, citation meta, `ScholarlyArticle` JSON-LD, and PDF presence/size/extractable text. **This is the regression test for the whole subsystem — run it whenever you touch the head, the slug pages, the PDF script, or report privacy.**
+### Search indexing
 
-### Reports are in private launch — gated off in several coordinated places
-A report builds a live URL + page but stays hidden until deliberately published. The gate is enforced redundantly, and `audit:indexing` fails if the pieces disagree:
-1. `src/content.config.ts` — `reports` schema defaults `unlisted: true` (→ per-page `noindex`, no citation meta, no PDF link).
-2. `astro.config.mjs` — sitemap `filter` excludes the `/reports/` subtree **except** slugs listed in `PUBLIC_REPORTS`.
-3. `scripts/gen-post-pdfs.mjs` — `shouldSkipPdf` skips report PDFs entirely, public or not.
-4. `public/robots.txt` disallows `/reports/`, with an `Allow:` line per public report; the `/reports/` index page stays `noindex`.
-
-**`openspliceai-technical-report` is public** (`unlisted: false`); the other five are not. To publish another, change these in concert: set `unlisted: false`, add the slug to `PUBLIC_REPORTS`, and add its `Allow:` line to `robots.txt` — don't relax one place in isolation. Two things do *not* need changing, and both are enforced the other way: `auditReport` already has a public branch (it requires the URL to be **in** the sitemap and the page to emit `index, follow`, and only checks a PDF's size *if one exists* — it never requires one), and `auditTerminalIndex` forbids **any** `/reports/` string in `terminal.json`, so a public report still must not be added to the terminal corpus.
-
-Google Scholar is a separate switch: `isScholarVisible = d.scholar && !d.unlisted` in `src/pages/reports/[...slug].astro`. **All six reports set `scholar: false`**, so no report emits `citation_*` meta or `ScholarlyArticle` JSON-LD even when public.
+Follow the [search indexing instructions](AGENTS.md#search-indexing) when editing publication metadata, changing report visibility, or modifying the sitemap. The production build generates robots rules and PDFs from the shared public report list. Run the indexing audit with Poppler available.
 
 ### The `/terminal/` shell
 

@@ -18,8 +18,9 @@ const year = d.date.getFullYear();
 
 // Highlight the site owner's name within the author list.
 const OWNER = 'Kuan-Hao Chao';
-const authorParts = d.authors.split(OWNER);
-const longAuthors = d.authors.length > 180;
+const authorText = d.authorList?.join(', ') ?? d.authors;
+const authorParts = authorText.split(OWNER);
+const longAuthors = authorText.length > 180;
 
 const typeLabel = { journal: 'Journal', conference: 'Conference', preprint: 'Preprint', thesis: 'Thesis' }[d.type];
 

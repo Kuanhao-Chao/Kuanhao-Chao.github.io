@@ -5,12 +5,26 @@ import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-import { careerPageLastModified } from './src/data/indexingDates.mjs';
+import { pageLastModified } from './src/data/indexingDates.mjs';
+import { isSitemapPath } from './src/data/indexingPolicy.mjs';
 import { legacyRedirects } from './src/legacy-redirects.mjs';
+import { readCollectionFrontmatter } from './scripts/lib/content-frontmatter.mjs';
 
 // https://astro.build/config
-/** Report slugs that are deliberately public (frontmatter `unlisted: false`). */
-const PUBLIC_REPORTS = ['full-snv-scoring-technical-report'];
+const postDates = readCollectionFrontmatter('posts').filter(({ data }) => !data.draft);
+const publicationDates = readCollectionFrontmatter('publications').filter(({ data }) => !data.externalUrl);
+const reportDates = readCollectionFrontmatter('reports').filter(({ data }) => data.unlisted === false);
+const lastModified = new Map(pageLastModified);
+for (const [section, entries] of [
+  /** @type {const} */ (['posts', postDates]),
+  /** @type {const} */ (['publications', publicationDates]),
+  /** @type {const} */ (['reports', reportDates]),
+]) {
+  for (const { slug, data } of entries) {
+    const pathSlug = section === 'publications' ? slug.replace(/^\d{4}-\d{2}-/, '') : slug;
+    if (data.updated) lastModified.set(`/${section}/${pathSlug}/`, data.updated);
+  }
+}
 
 export default defineConfig({
   site: 'https://khchao.com',
@@ -26,48 +40,10 @@ export default defineConfig({
   integrations: [
     mdx(),
     sitemap({
-      // The `reports`, `papers`, `algorithms`, `deep_dives`, and `photos`
-      // sections are non-indexed. Keep them out of the sitemap so their URLs
-      // are never advertised to search engines.
-      //
-      // PUBLIC_REPORTS is the deliberate exception: a report flipped to
-      // `unlisted: false` must appear in the sitemap or `audit:indexing` fails
-      // with "Public report is missing from sitemap". The `/reports/` index page
-      // itself stays out either way -- `auditReportsIndex` forbids it -- so the
-      // match is on a full report path, not on the section prefix. Adding a
-      // report here without also flipping its frontmatter (and relaxing
-      // robots.txt) is exactly the "relax one place in isolation" failure that
-      // CLAUDE.md warns about.
-      filter: (page) =>
-        (!page.includes('/reports/') || PUBLIC_REPORTS.some((slug) => page.endsWith(`/reports/${slug}/`))) &&
-        !page.includes('/papers/') &&
-        !page.includes('/logo-options/') &&
-        !/\/publications\/spliceai2\/?$/.test(page) &&
-        !page.includes('/search/') &&
-        !page.includes('/algorithms/') &&
-        !page.includes('/deep_dives/') &&
-        !page.includes('/photos/'),
+      filter: (page) => isSitemapPath(new URL(page).pathname),
       serialize(item) {
-        const lastmod = careerPageLastModified.get(new URL(item.url).pathname);
+        const lastmod = lastModified.get(new URL(item.url).pathname);
         if (lastmod) item.lastmod = lastmod;
-
-        // Nudge crawl priority based on content depth and discovery value:
-        if (item.url === 'https://khchao.com/') {
-          item.priority = 1.0;
-        } else if (
-          /\/(research|publications|software|posts|chromatin|shorkie-lab|fun-lab)\/$/.test(item.url)
-        ) {
-          item.priority = 0.9;
-        } else if (
-          /\/(talks|cv|teaching|news|projects)\/$/.test(item.url) ||
-          /\/publications\/[^\/]+\/$/.test(item.url) ||
-          /\/posts\/[^\/]+\/$/.test(item.url) ||
-          /\/research\/[^\/]+\/$/.test(item.url)
-        ) {
-          item.priority = 0.8;
-        } else {
-          item.priority = 0.7;
-        }
         return item;
       },
     }),

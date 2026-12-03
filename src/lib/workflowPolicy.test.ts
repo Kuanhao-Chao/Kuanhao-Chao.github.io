@@ -21,6 +21,7 @@ describe('deployment workflow policy', () => {
     expect(commands(deploy.jobs.build.steps)).toEqual([
       'npm ci',
       'npx playwright install --with-deps --only-shell chromium',
+      'command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)',
       'npm run build',
       'npm run audit:indexing',
       'npm run audit:links',

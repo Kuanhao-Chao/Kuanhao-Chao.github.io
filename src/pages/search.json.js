@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { publicationHref } from '../lib/publicationMetadata.ts';
+import { publicationHref, publicationSearchText } from '../lib/publicationMetadata.ts';
 import { software } from '../data/cv.ts';
 import { projects } from '../data/projects.ts';
 import { ALGORITHMS } from '../data/algorithms.ts';
@@ -87,13 +87,11 @@ export async function GET() {
     ...publications.map((entry) => ({
       type: 'Publication',
       title: entry.data.title,
-      description: compact(entry.data.abstract ?? `${entry.data.venue} ${entry.data.authors}`),
+      description: compact(entry.data.summary ?? entry.data.abstract ?? `${entry.data.venue} ${entry.data.authors}`),
       href: publicationHref(entry),
       date: iso(entry.data.date),
       tags: [entry.data.type, entry.data.venue],
-      search: compact(
-        `${entry.data.title} ${entry.data.authors} ${entry.data.venue} ${entry.data.abstract ?? ''}`
-      ),
+      search: compact(publicationSearchText(entry.data)),
     })),
     ...software.map((tool) => ({
       type: 'Software',

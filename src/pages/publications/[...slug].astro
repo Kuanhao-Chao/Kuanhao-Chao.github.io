@@ -6,11 +6,18 @@ import CitationTools from '../../components/CitationTools.astro';
 import { pubSlug } from '../../lib/slug';
 import { resolveRelatedPosts } from '../../lib/relatedPosts';
 import {
-  authorNames,
+  publicationAuthors,
   publicationCitation,
+  publicationCitationDate,
   publicationRis,
 } from '../../lib/citationText';
-import { hasPublicationDetail, publicationDateLabel, publicationLinks, publicationRecordMetadata } from '../../lib/publicationMetadata';
+import {
+  hasPublicationDetail,
+  publicationDateLabel,
+  publicationLinks,
+  publicationRecordMetadata,
+  publicationScholarMeta,
+} from '../../lib/publicationMetadata';
 import { site } from '../../data/site';
 
 export async function getStaticPaths() {
@@ -25,7 +32,7 @@ const d = entry.data;
 const { Content } = await render(entry);
 const relatedPosts = await resolveRelatedPosts(d.relatedPosts.map((r) => r.id));
 
-const year = d.date.getUTCFullYear();
+const year = publicationCitationDate(d).slice(0, 4);
 const typeLabel = {
   journal: 'Journal article',
   conference: 'Conference paper',
@@ -35,7 +42,7 @@ const typeLabel = {
 
 // Highlight the site owner within the author list (same pattern as PublicationItem).
 const OWNER = 'Kuan-Hao Chao';
-const authorParts = d.authors.split(OWNER);
+const authorParts = (d.authorList?.join(', ') ?? d.authors).split(OWNER);
 
 const eyebrow = [typeLabel, d.venue].filter(Boolean).join(' · ');
 const statusLabel = { published: null, preprint: 'Preprint', accepted: 'In press' }[d.status];
@@ -47,15 +54,16 @@ const meta = [
 
 const links = publicationLinks(d);
 
-const description = d.abstract
-  ? d.abstract.replace(/\s+/g, ' ').trim().slice(0, 155)
-  : `${d.authors}, ${d.venue} (${year}). A publication by Kuan-Hao Chao.`;
+const description =
+  (d.summary ?? d.abstract)?.replace(/\s+/g, ' ').trim().slice(0, 155) ??
+  `${d.title}. ${d.venue} (${year}), with Kuan-Hao Chao.`;
 const citation = publicationCitation(d);
+const scholarMeta = publicationScholarMeta(d);
 
 // Structured data: ScholarlyArticle + breadcrumb (emitted in-body; valid for Google).
 const canonical = new URL(`/publications/${pubSlug(entry.id)}/`, site.url).href;
-const authorLd = authorNames(d.authors).map((name) =>
-  name === OWNER ? { '@type': 'Person', name, url: site.url } : { '@type': 'Person', name }
+const authorLd = publicationAuthors(d).map((name) =>
+  name === OWNER ? { '@type': 'Person', '@id': `${site.url}/#person`, name } : { '@type': 'Person', name }
 );
 
 // schema.org nests a journal article as Issue → Volume → Periodical. Entries with no
@@ -70,17 +78,21 @@ const isPartOfLd = d.issue
 
 const articleLd = {
   '@context': 'https://schema.org',
-  '@type': 'ScholarlyArticle',
+  '@type': d.type === 'thesis' ? 'Thesis' : 'ScholarlyArticle',
   headline: d.title,
   name: d.title,
   author: authorLd,
   ...publicationRecordMetadata(d),
-  isPartOf: isPartOfLd,
+  description,
+  ...(d.type === 'thesis' && d.institution
+    ? { publisher: { '@type': 'CollegeOrUniversity', name: d.institution } }
+    : { isPartOf: isPartOfLd }),
   ...(d.pages ? { pagination: d.pages } : {}),
   inLanguage: 'en',
   url: canonical,
   mainEntityOfPage: canonical,
   ...(d.abstract ? { abstract: d.abstract } : {}),
+  ...(d.scholar?.license ? { license: d.scholar.license } : {}),
 };
 
 const breadcrumbLd = {
@@ -102,6 +114,7 @@ const breadcrumbLd = {
   backHref="/publications/"
   backLabel="All publications"
   description={description}
+  scholarMeta={scholarMeta}
 >
   <p class="authors">
     {
@@ -120,11 +133,28 @@ const breadcrumbLd = {
 
   {
     d.abstract && (
-      <section class="abstract">
-        <h2>Abstract</h2>
+      <section class="abstract" aria-labelledby="abstract">
+        <h2 id="abstract">Abstract</h2>
         <Prose>
-          <p>{d.abstract}</p>
+          {d.abstract.split(/\n\s*\n/).map((paragraph) => <p>{paragraph}</p>)}
         </Prose>
+        {d.scholar && (
+          <p class="abstract-source">
+            <a href={d.scholar.abstractSource}>Source of abstract</a>
+            {d.scholar.license && (
+              <> · <a href={d.scholar.license}>Reuse terms</a></>
+            )}
+          </p>
+        )}
+      </section>
+    )
+  }
+
+  {
+    !d.abstract && d.summary && (
+      <section class="abstract" aria-labelledby="summary">
+        <h2 id="summary">Summary</h2>
+        <Prose><p>{d.summary}</p></Prose>
       </section>
     )
   }
@@ -142,7 +172,7 @@ const breadcrumbLd = {
     )
   }
 
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(articleLd)} />
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(articleLd).replaceAll('<', '\\u003c')} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
 </EntryLayout>
 
@@ -162,6 +192,11 @@ const breadcrumbLd = {
   }
   .abstract {
     margin-bottom: 2.5rem;
+  }
+  .abstract-source {
+    margin-top: var(--space-3);
+    font-size: var(--fs-small);
+    color: var(--color-muted);
   }
   .abstract h2 {
     font-size: var(--fs-h3);

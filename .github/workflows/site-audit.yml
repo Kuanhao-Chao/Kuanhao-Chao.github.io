@@ -30,6 +30,8 @@ jobs:
         run: npm run check
       - name: Run unit and content tests
         run: npm test
+      - name: Ensure Poppler is available
+        run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Build site
         run: npm run build
         env:
