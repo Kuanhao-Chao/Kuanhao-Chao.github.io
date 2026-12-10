@@ -4,8 +4,13 @@ export type Position = {
   role: string;
   org: string;
   unit?: string;
+  location?: string;
+  advisor?: string;
+  details?: string[];
   period: string;
   url?: string;
+  /** Included on the full /cv/ record while keeping the homepage overview compact. */
+  cvOnly?: boolean;
 };
 
 export const experience: Position[] = [
@@ -13,6 +18,8 @@ export const experience: Position[] = [
     role: 'Machine Learning Scientist',
     org: 'Calico Life Sciences LLC',
     unit: 'Kelley Lab',
+    location: 'South San Francisco, CA',
+    advisor: 'Supervisor: David R. Kelley, Ph.D.',
     period: 'Nov 2026 – Present',
     url: 'https://www.calicolabs.com/',
   },
@@ -20,6 +27,8 @@ export const experience: Position[] = [
     role: 'Senior Deep Learning/AI Engineer',
     org: 'Illumina',
     unit: 'AI Lab',
+    location: 'Foster City, CA',
+    advisor: 'Supervisors: Kishore Jaganathan, Ph.D.; Kyle Kai-How Farh, Ph.D.',
     period: 'Aug 2025 – Nov 2026',
     url: 'https://www.illumina.com/informatics/ai-in-genomics.html',
   },
@@ -27,6 +36,8 @@ export const experience: Position[] = [
     role: 'Genomics ML Research Intern',
     org: 'Calico Life Sciences',
     unit: 'Kelley Lab',
+    location: 'South San Francisco, CA',
+    advisor: 'Advisor: David R. Kelley, Ph.D.',
     period: 'May 2024 – Aug 2024',
     url: 'https://www.calicolabs.com/',
   },
@@ -34,22 +45,37 @@ export const experience: Position[] = [
     role: 'Research Assistant',
     org: 'Academia Sinica',
     unit: 'Institute of Information Science',
-    period: 'Jul 2020 – Jan 2021',
+    location: 'Taipei, Taiwan',
+    advisor: 'HK Tsai Lab · Advisor: Huai-Kuang Tsai, Ph.D.',
+    period: 'Jul 2020 – Feb 2021',
     url: 'https://www.iis.sinica.edu.tw/en/index.html',
   },
   {
     role: 'Research Student',
     org: 'Australian National University',
     unit: 'Research School of Biology',
-    period: 'Jul 2019 – Jun 2020',
+    location: 'Canberra, Australia',
+    advisor: 'Lanfear Lab · Advisor: Robert Lanfear, Ph.D.',
+    period: 'Oct 2019 – Aug 2020',
     url: 'https://biology.anu.edu.au/',
   },
   {
     role: 'Research Student',
     org: 'National Taiwan University',
     unit: 'Centers of Genomic and Precision Medicine',
+    location: 'Taipei, Taiwan',
+    advisor: 'Bioinformatics Core Lab · Advisors: Eric Y. Chuang, Ph.D.; Tzu-Pin Lu, Ph.D.',
     period: 'Aug 2018 – Jul 2019',
     url: 'https://www.ntu.edu.tw/english/',
+  },
+  {
+    role: 'Software Engineer Intern',
+    org: 'Institute for Information Industry',
+    unit: 'Cybersecurity Technology Institute',
+    location: 'Taipei, Taiwan',
+    advisor: 'Advisor: Ching-Hao Mao, Ph.D.',
+    period: 'Dec 2017 – Jan 2018',
+    cvOnly: true,
   },
 ];
 
@@ -58,20 +84,37 @@ export const education: Position[] = [
     role: 'Ph.D., Computer Science',
     org: 'Johns Hopkins University',
     unit: 'Center for Computational Biology',
-    period: 'Sep 2021 – Aug 2025',
+    location: 'Baltimore, MD',
+    advisor: 'Advisors: Steven Salzberg, Ph.D. & Mihaela Pertea, Ph.D.',
+    details: [
+      'Dissertation: Decoding the Language of Genomes: Bridging Sequences and Function through Deep Learning',
+      'Committee: Steven Salzberg, Mihaela Pertea, Ben Langmead, David R. Kelley, Anqi Liu',
+    ],
+    period: 'Aug 2021 – Aug 2025',
     url: 'https://ccb.jhu.edu/',
   },
   {
     role: 'M.S.E., Computer Science',
     org: 'Johns Hopkins University',
-    period: 'Sep 2021 – May 2023',
+    location: 'Baltimore, MD',
+    advisor: 'Advisors: Steven Salzberg, Ph.D. & Mihaela Pertea, Ph.D.',
+    period: 'Aug 2021 – May 2023',
     url: 'https://www.cs.jhu.edu/',
   },
   {
     role: 'B.S., Electrical Engineering',
     org: 'National Taiwan University',
+    location: 'Taipei, Taiwan',
     period: 'Sep 2016 – Jan 2021',
     url: 'https://www.ntu.edu.tw/english/',
+  },
+  {
+    role: 'Exchange Student',
+    org: 'Australian National University',
+    location: 'Canberra, Australia',
+    period: 'Jul 2019 – Jul 2020',
+    url: 'https://www.anu.edu.au/',
+    cvOnly: true,
   },
 ];
 
@@ -99,6 +142,10 @@ export const honors: Honor[] = [
     url: 'https://twgps.moe.edu.tw/',
   },
   {
+    title: 'Research highlight (WGT), JHU Whiting School of Engineering & Department of Computer Science',
+    year: '2024',
+  },
+  {
     title: 'Best Poster Award, Bioconductor Conference (Bioc2021)',
     year: '2021',
     url: 'https://bioc2021.bioconductor.org/',
@@ -106,6 +153,10 @@ export const honors: Honor[] = [
   {
     title: 'College Student Research Fellowship, Taiwan Ministry of Science and Technology',
     year: '2019',
+  },
+  {
+    title: 'Outstanding Research Prize (1st prize), NTU Centers of Genomic and Precision Medicine Research Contest',
+    year: '2018',
   },
   { title: 'Elite Prize (1st place), HackNTU hackathon', year: '2017' },
 ];

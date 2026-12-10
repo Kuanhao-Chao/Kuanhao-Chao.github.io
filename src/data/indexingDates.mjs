@@ -1,9 +1,9 @@
 /** Dates of significant edits to the career pages, recorded in UTC. */
-export const profileModifiedAt = '2026-12-09T23:30:00Z';
+export const profileModifiedAt = '2026-12-10T13:50:00Z';
 
 export const careerPageLastModified = new Map([
   ['/', profileModifiedAt],
-  ['/cv/', '2026-12-09'],
+  ['/cv/', '2026-12-10'],
   ['/news/', '2026-12-09'],
   ['/terminal/', '2026-12-09'],
 ]);

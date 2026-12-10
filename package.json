@@ -48,6 +48,7 @@
     "audit:motif:ci": "node scripts/audit-motif-finale.mjs --ci",
     "audit:cells:ci": "node scripts/audit-living-cells-ui.mjs --smoke",
     "audit:posts": "node scripts/audit-post-ui.mjs",
+    "audit:cv": "node scripts/audit-cv-ui.mjs",
     "audit:playground": "node scripts/audit-playground-ui.mjs",
     "audit:playground:ci": "node scripts/audit-playground-ui.mjs --smoke",
     "audit:playground:full": "node scripts/audit-playground-ui.mjs --full",

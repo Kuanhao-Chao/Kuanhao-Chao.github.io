@@ -124,7 +124,9 @@ const posts = allPosts
         <p class="bg-label eyebrow">Experience</p>
         <ul class="bg-list">
           {
-            experience.map((p) => (
+            experience
+              .filter((p) => !p.cvOnly)
+              .map((p) => (
               <li>
                 <span class="bg-period">{p.period}</span>
                 <span class="bg-role">{p.role}</span>
@@ -141,7 +143,9 @@ const posts = allPosts
         <p class="bg-label eyebrow">Education</p>
         <ul class="bg-list">
           {
-            education.map((p) => (
+            education
+              .filter((p) => !p.cvOnly)
+              .map((p) => (
               <li>
                 <span class="bg-period">{p.period}</span>
                 <span class="bg-role">{p.role}</span>

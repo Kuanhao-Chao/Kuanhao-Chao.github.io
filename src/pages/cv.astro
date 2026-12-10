@@ -11,12 +11,13 @@ import {
   reviewing,
   software,
 } from '../data/cv';
-import { dateRange } from '../lib/format';
+import { dateRange, monthYear } from '../lib/format';
 import { publicationHref } from '../lib/publicationMetadata';
 import { HUB_SEO } from '../lib/seo';
 
 const affiliation = `${identity.jobTitle} at ${identity.worksFor.name}`;
 const seo = HUB_SEO.cv;
+const OWNER = site.name;
 
 const [publications, teaching, talks] = await Promise.all([
   getCollection('publications'),
@@ -28,16 +29,52 @@ const sortedPubs = [...publications].sort((a, b) => b.data.date.getTime() - a.da
 const sortedTeaching = [...teaching].sort(
   (a, b) => b.data.startDate.getTime() - a.data.startDate.getTime()
 );
+const sortedTalks = [...talks].sort(
+  (a, b) => b.data.startDate.getTime() - a.data.startDate.getTime()
+);
 const sortedTools = [...software].sort((a, b) => b.date.localeCompare(a.date));
 
+const talkTypeLabel: Record<string, string> = {
+  invited: 'Invited',
+  talk: 'Talk',
+  poster: 'Poster',
+  exhibition: 'Exhibition',
+};
+
+const isPdfUrl = (url: string) => /\.pdf(?:$|[?#])/i.test(url);
+
 const docs = [
-  { id: 'cv', label: 'CV (PDF)', shortLabel: 'CV', url: 'https://storage.googleapis.com/storage.khchao.com/CV.pdf' },
+  {
+    id: 'cv',
+    label: 'CV (PDF)',
+    shortLabel: 'CV',
+    title: `${site.name} — Curriculum Vitae`,
+    pages: '9 pp.',
+    meta: '9 pages · Academic CV (PDF)',
+    filename: 'Kuan-Hao_Chao_CV.pdf',
+    url: 'https://storage.googleapis.com/storage.khchao.com/CV.pdf',
+  },
   {
     id: 'resume',
     label: 'Résumé (PDF)',
     shortLabel: 'Résumé',
+    title: `${site.name} — Résumé`,
+    pages: '3 pp.',
+    meta: '3 pages · Concise Résumé (PDF)',
+    filename: 'Kuan-Hao_Chao_Resume.pdf',
     url: 'https://storage.googleapis.com/storage.khchao.com/Resume.pdf',
   },
+];
+
+const sections = [
+  { id: 'cv-identity', label: 'Profile' },
+  { id: 'cv-experience', label: 'Experience' },
+  { id: 'cv-education', label: 'Education' },
+  { id: 'cv-publications', label: `Publications (${sortedPubs.length})` },
+  { id: 'cv-software', label: `Software (${sortedTools.length})` },
+  { id: 'cv-talks', label: `Talks (${sortedTalks.length})` },
+  { id: 'cv-honors', label: `Honors (${honors.length})` },
+  { id: 'cv-service', label: 'Teaching & Service' },
 ];
 ---
 
@@ -46,8 +83,8 @@ const docs = [
   seoTitle={seo.seoTitle}
   eyebrow="Curriculum vitae"
   type="profile"
-  modifiedTime="2026-12-09"
-  lead={`I'm a ${affiliation} (${identity.worksFor.parentOrganization.name}). Browse my structured Web CV below, or open the typeset PDF CV and résumé.`}
+  modifiedTime="2026-12-10"
+  lead={`I'm a ${affiliation} (${identity.worksFor.parentOrganization.name}). Browse my structured Web CV below, or switch tabs to view the embedded PDF CV and résumé.`}
   description={seo.description}
   image={seo.image}
 >
@@ -60,6 +97,7 @@ const docs = [
           id="tab-web"
           aria-controls="panel-web"
           aria-selected="true"
+          tabindex="0"
           data-tab="web"
         >
           Web CV
@@ -72,15 +110,17 @@ const docs = [
               id={`tab-${doc.id}`}
               aria-controls={`panel-${doc.id}`}
               aria-selected="false"
+              tabindex="-1"
               data-tab={doc.id}
             >
-              {doc.label}
+              <span>{doc.label}</span>
+              <span class="cv-tab-pages">{doc.pages}</span>
             </button>
           ))
         }
       </div>
 
-      <div class="cv-downloads">
+      <div class="cv-downloads" data-cv-quick-downloads>
         {
           docs.map((doc) => (
             <a
@@ -103,7 +143,11 @@ const docs = [
       data-panel="web"
       class="cv-web"
     >
-      <section class="cv-section cv-identity" aria-labelledby="cv-identity-heading">
+      <nav class="cv-jump" aria-label="Jump to CV section">
+        {sections.map((s) => <a href={`#${s.id}`}>{s.label}</a>)}
+      </nav>
+
+      <section id="cv-identity" class="cv-section cv-identity" aria-labelledby="cv-identity-heading">
         <h2 id="cv-identity-heading" class="cv-heading">Profile &amp; author identifiers</h2>
         <p class="cv-summary">{site.bio}</p>
         <dl class="cv-facts">
@@ -152,7 +196,7 @@ const docs = [
         </dl>
       </section>
 
-      <section class="cv-section" aria-labelledby="cv-exp-heading">
+      <section id="cv-experience" class="cv-section" aria-labelledby="cv-exp-heading">
         <h2 id="cv-exp-heading" class="cv-heading">Experience</h2>
         <ul class="cv-rows">
           {
@@ -170,7 +214,9 @@ const docs = [
                       pos.org
                     )}
                     {pos.unit ? ` · ${pos.unit}` : ''}
+                    {pos.location ? ` · ${pos.location}` : ''}
                   </p>
+                  {pos.advisor && <p class="cv-sub muted">{pos.advisor}</p>}
                 </div>
               </li>
             ))
@@ -178,7 +224,7 @@ const docs = [
         </ul>
       </section>
 
-      <section class="cv-section" aria-labelledby="cv-edu-heading">
+      <section id="cv-education" class="cv-section" aria-labelledby="cv-edu-heading">
         <h2 id="cv-edu-heading" class="cv-heading">Education</h2>
         <ul class="cv-rows">
           {
@@ -196,7 +242,27 @@ const docs = [
                       edu.org
                     )}
                     {edu.unit ? ` · ${edu.unit}` : ''}
+                    {edu.location ? ` · ${edu.location}` : ''}
                   </p>
+                  {edu.advisor && <p class="cv-sub muted">{edu.advisor}</p>}
+                  {edu.details && edu.details.length > 0 && (
+                    <ul class="cv-details muted">
+                      {edu.details.map((line) => (
+                        <li>
+                          {line.startsWith('Dissertation: ') ? (
+                            <>
+                              Dissertation:{' '}
+                              <a href="/publications/dissertation/">
+                                {line.slice('Dissertation: '.length)}
+                              </a>
+                            </>
+                          ) : (
+                            line
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </li>
             ))
@@ -204,7 +270,7 @@ const docs = [
         </ul>
       </section>
 
-      <section class="cv-section" aria-labelledby="cv-pubs-heading">
+      <section id="cv-publications" class="cv-section" aria-labelledby="cv-pubs-heading">
         <div class="cv-section-head">
           <h2 id="cv-pubs-heading" class="cv-heading">
             Publications &amp; dissertation ({sortedPubs.length})
@@ -217,6 +283,13 @@ const docs = [
               const href = publicationHref(pub);
               const isExternal = href.startsWith('http');
               const year = pub.data.date.getUTCFullYear();
+              const authorParts = pub.data.authors.split(OWNER);
+              const resLinks = [
+                pub.data.doi ? { label: 'DOI', href: pub.data.doi } : null,
+                pub.data.preprint ? { label: 'Preprint', href: pub.data.preprint } : null,
+                pub.data.code ? { label: 'Code', href: pub.data.code } : null,
+                pub.data.docs ? { label: 'Docs', href: pub.data.docs } : null,
+              ].filter((l): l is { label: string; href: string } => Boolean(l));
               return (
                 <li class="cv-row">
                   <span class="cv-period">{year}</span>
@@ -231,8 +304,29 @@ const docs = [
                       </a>
                     </p>
                     <p class="cv-org muted">
-                      {pub.data.venue} · {pub.data.authors}
+                      <em>{pub.data.venue}</em> ·{' '}
+                      {authorParts.map((part, i) => (
+                        <>
+                          {i > 0 && <span class="cv-me">{OWNER}</span>}
+                          {part}
+                        </>
+                      ))}
                     </p>
+                    {resLinks.length > 0 && (
+                      <p class="cv-res-links">
+                        {resLinks.map((link) =>
+                          isPdfUrl(link.href) ? (
+                            <a href={link.href} target="_blank" rel="nofollow noopener noreferrer">
+                              {link.label}
+                            </a>
+                          ) : (
+                            <a href={link.href} target="_blank" rel="noopener noreferrer">
+                              {link.label}
+                            </a>
+                          )
+                        )}
+                      </p>
+                    )}
                   </div>
                 </li>
               );
@@ -241,9 +335,11 @@ const docs = [
         </ul>
       </section>
 
-      <section class="cv-section" aria-labelledby="cv-sw-heading">
+      <section id="cv-software" class="cv-section" aria-labelledby="cv-sw-heading">
         <div class="cv-section-head">
-          <h2 id="cv-sw-heading" class="cv-heading">Open-source research software</h2>
+          <h2 id="cv-sw-heading" class="cv-heading">
+            Open-source research software ({sortedTools.length})
+          </h2>
           <a class="cv-more" href="/software/">All software &amp; demos →</a>
         </div>
         <ul class="cv-rows">
@@ -259,6 +355,23 @@ const docs = [
                     <span class="cv-badge">{tool.license.name}</span>
                   </p>
                   <p class="cv-org muted">{tool.blurb}</p>
+                  <p class="cv-res-links">
+                    <a href={tool.code} target="_blank" rel="noopener noreferrer">
+                      Code
+                    </a>
+                    {tool.docs && (
+                      <a href={tool.docs} target="_blank" rel="noopener noreferrer">
+                        Docs
+                      </a>
+                    )}
+                    {tool.lab && <a href={tool.lab}>Interactive lab</a>}
+                    {tool.paper && (
+                      <a href={tool.paper} target="_blank" rel="noopener noreferrer">
+                        Paper
+                      </a>
+                    )}
+                    {tool.posts?.[0] && <a href={`/posts/${tool.posts[0]}/`}>Post</a>}
+                  </p>
                 </div>
               </li>
             ))
@@ -266,8 +379,60 @@ const docs = [
         </ul>
       </section>
 
-      <section class="cv-section" aria-labelledby="cv-honors-heading">
-        <h2 id="cv-honors-heading" class="cv-heading">Honors &amp; awards</h2>
+      <section id="cv-talks" class="cv-section" aria-labelledby="cv-talks-heading">
+        <div class="cv-section-head">
+          <h2 id="cv-talks-heading" class="cv-heading">
+            Invited talks &amp; presentations ({sortedTalks.length})
+          </h2>
+          <a class="cv-more" href="/talks/">All talks &amp; posters →</a>
+        </div>
+        <ul class="cv-rows">
+          {
+            sortedTalks.map((talk) => {
+              const d = talk.data;
+              const talkLinks = [
+                d.slides ? { label: 'Slides', href: d.slides } : null,
+                d.poster ? { label: 'Poster', href: d.poster } : null,
+                d.video ? { label: 'Video', href: d.video } : null,
+                d.link ? { label: d.linkLabel ?? 'Event', href: d.link } : null,
+              ].filter((l): l is { label: string; href: string } => Boolean(l));
+              return (
+                <li class="cv-row">
+                  <span class="cv-period">{monthYear(d.startDate)}</span>
+                  <div>
+                    <p class="cv-role">
+                      {d.talkTitle ?? d.title}{' '}
+                      <span class="cv-badge">{talkTypeLabel[d.type] ?? d.type}</span>
+                    </p>
+                    <p class="cv-org muted">
+                      {d.venue}
+                      {d.location ? ` · ${d.location}` : ''}
+                    </p>
+                    {talkLinks.length > 0 && (
+                      <p class="cv-res-links">
+                        {talkLinks.map((link) =>
+                          isPdfUrl(link.href) ? (
+                            <a href={link.href} target="_blank" rel="nofollow noopener noreferrer">
+                              {link.label}
+                            </a>
+                          ) : (
+                            <a href={link.href} target="_blank" rel="noopener noreferrer">
+                              {link.label}
+                            </a>
+                          )
+                        )}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </section>
+
+      <section id="cv-honors" class="cv-section" aria-labelledby="cv-honors-heading">
+        <h2 id="cv-honors-heading" class="cv-heading">Honors &amp; awards ({honors.length})</h2>
         <ul class="cv-rows">
           {
             honors.map((honor) => (
@@ -290,10 +455,10 @@ const docs = [
         </ul>
       </section>
 
-      <section class="cv-section" aria-labelledby="cv-service-heading">
+      <section id="cv-service" class="cv-section" aria-labelledby="cv-service-heading">
         <div class="cv-section-head">
           <h2 id="cv-service-heading" class="cv-heading">Teaching, mentorship &amp; service</h2>
-          <a class="cv-more" href="/teaching/">Teaching &amp; talks ({talks.length}) →</a>
+          <a class="cv-more" href="/teaching/">Full teaching &amp; mentorship →</a>
         </div>
         <ul class="cv-rows">
           {
@@ -304,6 +469,7 @@ const docs = [
                   <p class="cv-role">{t.data.title}</p>
                   <p class="cv-org muted">
                     {t.data.role} · {t.data.venue}
+                    {t.data.location ? ` · ${t.data.location}` : ''}
                   </p>
                 </div>
               </li>
@@ -336,37 +502,60 @@ const docs = [
           data-panel={doc.id}
           hidden
         >
-          <a
-            class="btn btn--accent cv-download"
-            href={doc.url}
-            target="_blank"
-            rel="nofollow noopener noreferrer"
-          >
-            <Icon name="file" size={18} /> Download {doc.shortLabel} (PDF)
-          </a>
-          <div class="cv-frame">
-            <iframe
-              src={doc.url}
-              title={`${doc.shortLabel} (PDF)`}
-              loading="lazy"
-              referrerpolicy="no-referrer"
-            />
+          <div class="cv-viewer">
+            <div class="cv-viewer-bar">
+              <div class="cv-viewer-info">
+                <strong class="cv-viewer-title">{doc.title}</strong>
+                <span class="cv-viewer-meta muted">{doc.meta}</span>
+              </div>
+              <div class="cv-viewer-actions">
+                <a
+                  class="btn"
+                  href={doc.url}
+                  target="_blank"
+                  rel="nofollow noopener noreferrer"
+                >
+                  <Icon name="external" size={16} /> Open in new tab
+                </a>
+                <a
+                  class="btn btn--accent"
+                  href={doc.url}
+                  download={doc.filename}
+                  target="_blank"
+                  rel="nofollow noopener noreferrer"
+                >
+                  <Icon name="file" size={16} /> Download PDF
+                </a>
+              </div>
+            </div>
+
+            <p class="cv-mobile-hint muted">
+              Mobile browsers may preview only page 1 inline — use{' '}
+              <a href={doc.url} target="_blank" rel="nofollow noopener noreferrer">
+                Open in new tab
+              </a>{' '}
+              for full multi-page scrolling.
+            </p>
+
+            <div class="cv-frame" data-pdf-frame>
+              <div class="cv-frame-loading" data-pdf-loading aria-live="polite">
+                <span>Loading typeset {doc.shortLabel} PDF…</span>
+              </div>
+              <iframe
+                data-pdf-iframe
+                data-pdf-src={doc.url}
+                title={`${doc.title} (PDF)`}
+                referrerpolicy="no-referrer"
+              />
+              <noscript>
+                <iframe
+                  src={doc.url}
+                  title={`${doc.title} (PDF)`}
+                  referrerpolicy="no-referrer"
+                />
+              </noscript>
+            </div>
           </div>
-          <a
-            class="cv-mobile"
-            href={doc.url}
-            target="_blank"
-            rel="nofollow noopener noreferrer"
-          >
-            <span class="cv-mobile-ic">
-              <Icon name="file" size={26} />
-            </span>
-            <span class="cv-mobile-text">
-              <strong>Open the {doc.shortLabel} full screen</strong>
-              <span class="muted">Opens the PDF in your device's viewer</span>
-            </span>
-            <Icon name="arrow-right" size={18} />
-          </a>
         </section>
       ))
     }
@@ -374,6 +563,10 @@ const docs = [
 </PageLayout>
 
 <style>
+  [data-panel][hidden],
+  [data-cv-quick-downloads][hidden] {
+    display: none !important;
+  }
   .cv-bar {
     display: flex;
     flex-wrap: wrap;
@@ -391,9 +584,12 @@ const docs = [
     border-radius: 999px;
   }
   .cv-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
     border: none;
     background: transparent;
-    padding: 0.45em 1.25em;
+    padding: 0.48em 1.2em;
     border-radius: 999px;
     font-size: var(--fs-small);
     font-weight: var(--fw-medium);
@@ -401,9 +597,17 @@ const docs = [
     cursor: pointer;
     transition: all var(--transition);
   }
+  .cv-tabs button:hover {
+    color: var(--color-ink);
+  }
   .cv-tabs button[aria-selected='true'] {
     background: var(--color-ink);
     color: var(--color-bg);
+  }
+  .cv-tab-pages {
+    font-size: 0.72rem;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
   }
   .cv-downloads {
     display: flex;
@@ -413,10 +617,33 @@ const docs = [
   .cv-dl-btn {
     font-size: var(--fs-small);
   }
-  .cv-web {
+  .cv-web:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: var(--space-12);
+  }
+  .cv-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.6rem;
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .cv-jump a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3em 0.75em;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    font-size: var(--fs-meta);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    transition: border-color var(--transition), color var(--transition);
+  }
+  .cv-jump a:hover {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+    text-decoration: none;
   }
   .cv-section-head {
     display: flex;
@@ -513,6 +740,10 @@ const docs = [
   .cv-role a:hover {
     color: var(--color-accent);
   }
+  .cv-me {
+    color: var(--color-accent);
+    font-weight: var(--fw-semibold);
+  }
   .cv-badge {
     display: inline-block;
     margin-left: 0.35rem;
@@ -522,94 +753,268 @@ const docs = [
     font-size: var(--fs-meta);
     font-weight: var(--fw-normal);
     color: var(--color-muted);
+    vertical-align: baseline;
   }
   .cv-org {
     margin: 0.25rem 0 0;
     font-size: var(--fs-small);
     line-height: 1.55;
   }
+  .cv-sub {
+    margin: 0.2rem 0 0;
+    font-size: var(--fs-meta);
+    line-height: 1.5;
+  }
+  .cv-details {
+    margin: 0.35rem 0 0;
+    padding-left: 1.15rem;
+    font-size: var(--fs-meta);
+    line-height: 1.55;
+  }
+  .cv-details li + li {
+    margin-top: 0.15rem;
+  }
+  .cv-res-links {
+    margin: 0.4rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    font-size: var(--fs-meta);
+  }
+  .cv-res-links a {
+    color: var(--color-accent);
+    font-weight: var(--fw-medium);
+  }
   .cv-review-note {
     margin-top: var(--space-5);
     font-size: var(--fs-small);
     line-height: 1.6;
   }
-  .cv-download {
-    margin-bottom: var(--space-5);
-  }
-  .cv-frame {
+  .cv-viewer {
     border: 1px solid var(--color-rule);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     overflow: hidden;
     background: var(--color-surface);
   }
+  .cv-viewer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    padding: 0.95rem 1.2rem;
+    border-bottom: 1px solid var(--color-rule);
+    background: var(--color-surface);
+  }
+  .cv-viewer-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+  .cv-viewer-title {
+    font-size: var(--fs-small);
+    font-weight: var(--fw-semibold);
+    color: var(--color-ink);
+  }
+  .cv-viewer-meta {
+    font-size: var(--fs-meta);
+  }
+  .cv-viewer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+  .cv-viewer-actions .btn {
+    font-size: var(--fs-small);
+  }
+  .cv-mobile-hint {
+    display: none;
+    margin: 0;
+    padding: 0.65rem 1.2rem;
+    border-bottom: 1px solid var(--color-rule);
+    font-size: var(--fs-meta);
+    line-height: 1.5;
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg));
+  }
+  .cv-mobile-hint a {
+    color: var(--color-accent);
+    font-weight: var(--fw-medium);
+  }
+  .cv-frame {
+    position: relative;
+    background: var(--color-surface);
+  }
+  .cv-frame-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    pointer-events: none;
+    transition: opacity 220ms ease;
+    z-index: 1;
+  }
+  .cv-frame[data-pdf-ready='true'] .cv-frame-loading {
+    opacity: 0;
+    visibility: hidden;
+  }
   .cv-frame iframe {
     width: 100%;
-    height: min(85vh, 1100px);
+    height: clamp(640px, 84vh, 1160px);
     border: none;
     display: block;
-  }
-  /* Touch devices (phones + tablets) render iframed PDFs unreliably — iOS often
-     shows a blank or single-page box. Swap the embed for a tap-to-open card that
-     hands the PDF to the device's native full-screen viewer. */
-  .cv-mobile {
-    display: none;
-  }
-  @media (pointer: coarse), (max-width: 720px) {
-    .cv-frame {
-      display: none;
-    }
-    .cv-mobile {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      padding: 1.25rem 1.4rem;
-      border: 1px solid var(--color-rule);
-      border-radius: var(--radius-lg);
-      background: var(--color-surface);
-      color: var(--color-ink);
-    }
-    .cv-mobile:hover {
-      text-decoration: none;
-      border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-rule));
-    }
-    .cv-mobile-ic {
-      display: inline-flex;
-      flex: none;
-      color: var(--color-accent);
-    }
-    .cv-mobile-text {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      flex: 1;
-    }
-    .cv-mobile-text .muted {
-      font-size: var(--fs-small);
-    }
+    background: var(--color-surface);
   }
   @media (max-width: 640px) {
+    .cv-tabs {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .cv-tabs button {
+      flex: 1 1 auto;
+      justify-content: center;
+      padding: 0.45rem 0.65rem;
+      font-size: var(--fs-meta);
+    }
+    .cv-tab-pages {
+      display: none;
+    }
     .cv-facts > div,
     .cv-row {
       grid-template-columns: 1fr;
+    }
+    .cv-mobile-hint {
+      display: block;
+    }
+    .cv-viewer-bar {
+      padding: 0.85rem 1rem;
+    }
+    .cv-viewer-actions .btn {
+      padding: 0.48rem 0.78rem;
+      font-size: var(--fs-meta);
+    }
+    .cv-frame iframe {
+      height: min(74vh, 680px);
     }
   }
 </style>
 
 <script>
+  const VALID_TABS = new Set(['web', 'cv', 'resume']);
+
+  function tabFromHash(rawHash: string): string | null {
+    const hash = rawHash.replace(/^#/, '').toLowerCase();
+    if (!hash) return null;
+    if (hash === 'cv' || hash === 'cv-pdf' || hash === 'pdf') return 'cv';
+    if (hash === 'resume' || hash === 'resume-pdf') return 'resume';
+    if (hash === 'web' || hash === 'web-cv' || hash.startsWith('cv-')) return 'web';
+    return null;
+  }
+
+  let cleanupHashListener: (() => void) | null = null;
+
   function mountCvTabs() {
+    cleanupHashListener?.();
+    cleanupHashListener = null;
+
     const root = document.querySelector<HTMLElement>('[data-cv]');
-    if (!root || root.dataset.cvBound === 'true') return;
-    root.dataset.cvBound = 'true';
+    if (!root) return;
+
     const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tab]'));
     const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
-    tabs.forEach((tab) =>
-      tab.addEventListener('click', () => {
-        const id = tab.dataset.tab;
-        tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-        panels.forEach((p) => (p.hidden = p.dataset.panel !== id));
-      })
-    );
+    const quickDownloads = root.querySelector<HTMLElement>('[data-cv-quick-downloads]');
+
+    const hydratePdfPanel = (panel: HTMLElement) => {
+      const iframe = panel.querySelector<HTMLIFrameElement>('iframe[data-pdf-iframe]');
+      const frame = panel.querySelector<HTMLElement>('[data-pdf-frame]');
+      const pdfSrc = iframe?.dataset.pdfSrc;
+      if (!iframe || !pdfSrc) return;
+      if (iframe.getAttribute('src') === pdfSrc) {
+        if (frame) frame.dataset.pdfReady = 'true';
+        return;
+      }
+      // Assign src on the next animation frame after panel.hidden = false so Chrome,
+      // Safari PDFKit, and Firefox PDF.js always initialize at full visible dimensions.
+      requestAnimationFrame(() => {
+        if (iframe.getAttribute('src') === pdfSrc) return;
+        const markReady = () => {
+          if (frame) frame.dataset.pdfReady = 'true';
+        };
+        iframe.addEventListener('load', markReady, { once: true });
+        window.setTimeout(markReady, 1800);
+        iframe.src = pdfSrc;
+      });
+    };
+
+    const activateTab = (
+      requestedId: string,
+      opts: { focus?: boolean; updateHash?: boolean } = {}
+    ) => {
+      const { focus = false, updateHash = false } = opts;
+      const id = VALID_TABS.has(requestedId) ? requestedId : 'web';
+      for (const tab of tabs) {
+        const isActive = tab.dataset.tab === id;
+        tab.setAttribute('aria-selected', String(isActive));
+        tab.tabIndex = isActive ? 0 : -1;
+        if (isActive && focus) tab.focus();
+      }
+      for (const panel of panels) {
+        const isActive = panel.dataset.panel === id;
+        panel.hidden = !isActive;
+        if (isActive && id !== 'web') hydratePdfPanel(panel);
+      }
+      if (quickDownloads) quickDownloads.hidden = id !== 'web';
+      if (updateHash) {
+        const nextUrl = id === 'web' ? window.location.pathname : `${window.location.pathname}#${id}`;
+        if (window.location.pathname + window.location.hash !== nextUrl) {
+          history.replaceState(null, '', nextUrl);
+        }
+      }
+    };
+
+    if (root.dataset.cvBound !== 'true') {
+      root.dataset.cvBound = 'true';
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => {
+          const id = tab.dataset.tab ?? 'web';
+          activateTab(id, { updateHash: true });
+        });
+        tab.addEventListener('keydown', (event) => {
+          let targetIndex: number | null = null;
+          if (event.key === 'ArrowRight') targetIndex = (index + 1) % tabs.length;
+          else if (event.key === 'ArrowLeft') targetIndex = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === 'Home') targetIndex = 0;
+          else if (event.key === 'End') targetIndex = tabs.length - 1;
+          if (targetIndex === null) return;
+          event.preventDefault();
+          const nextTab = tabs[targetIndex];
+          activateTab(nextTab.dataset.tab ?? 'web', { focus: true, updateHash: true });
+        });
+      });
+    }
+
+    const syncFromHash = () => {
+      const targetTab = tabFromHash(window.location.hash);
+      if (targetTab) {
+        activateTab(targetTab);
+        if (window.location.hash.startsWith('#cv-')) {
+          const anchor = document.getElementById(window.location.hash.slice(1));
+          if (anchor) anchor.scrollIntoView();
+        }
+      } else {
+        activateTab('web');
+      }
+    };
+
+    window.addEventListener('hashchange', syncFromHash);
+    cleanupHashListener = () => window.removeEventListener('hashchange', syncFromHash);
+
+    syncFromHash();
   }
+
   document.addEventListener('astro:page-load', mountCvTabs);
   mountCvTabs();
 </script>
