@@ -4,13 +4,24 @@ import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
+import { getPaperPageSeo } from '../../lib/seo';
+
+const seo = getPaperPageSeo('gpnstar');
 
 const title = "Predicting Functional Constraints Across Evolutionary Timescales with Phylogeny-Informed Genomic Language Models";
 const description = "Comprehensive technical summary and deep literature deconstruction of GPN-Star (Ye, Benegas, Song Lab, UC Berkeley, bioRxiv 2025): Phylogeny-aware genomic language models leveraging Whole-Genome Alignments, clade pooling, and FIRE species tree distance biases.";
 const readingTime = "22 min read";
 ---
 
-<BaseLayout title={title} description={description} type="article" noindex={true}>
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
+  type="article"
+  breadcrumbs={seo.breadcrumbs}
+  extraLd={seo.extraLd}
+>
   <article class="paper-article">
     <!-- Back to Catalog -->
     <nav style="margin-bottom: var(--space-4);">

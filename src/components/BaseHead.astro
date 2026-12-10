@@ -6,9 +6,12 @@ import type { ScholarMeta } from '../lib/scholar';
 
 interface Props {
   title?: string;
+  seoTitle?: string;
   description?: string;
   image?: string;
   imageAlt?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   type?: 'website' | 'article' | 'profile';
   // When true, emit `noindex, nofollow` so the page is hidden from all search
   // engines (used by the unlisted `reports` section). Defaults to indexable.
@@ -24,9 +27,12 @@ interface Props {
 
 const {
   title,
+  seoTitle,
   description = site.description,
   image = '/og.jpg',
   imageAlt,
+  imageWidth,
+  imageHeight,
   type = 'website',
   noindex = false,
   scholarMeta,
@@ -54,19 +60,41 @@ const citationFields = scholarMeta
     ]
   : [];
 
-const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
+const pageTitle =
+  seoTitle?.trim() || (title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`);
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(image, Astro.site).href;
-// The default share card is a known 1200×630; only assert dimensions for it.
+// The default share card and every generated /og/ card are deterministic 1200×630 JPEGs.
 const isDefaultImage = image === '/og.jpg';
+const isGeneratedOgCard = isDefaultImage || image.startsWith('/og/');
+const resolvedImageWidth = imageWidth ?? (isGeneratedOgCard ? 1200 : undefined);
+const resolvedImageHeight = imageHeight ?? (isGeneratedOgCard ? 630 : undefined);
+const resolvedImageType = /\.jpe?g(?:$|[?#])/i.test(image)
+  ? 'image/jpeg'
+  : /\.png(?:$|[?#])/i.test(image)
+    ? 'image/png'
+    : /\.webp(?:$|[?#])/i.test(image)
+      ? 'image/webp'
+      : undefined;
 const resolvedImageAlt =
   imageAlt?.trim() || (isDefaultImage ? `${site.name} — ${site.role}` : pageTitle);
+const robotsContent = noindex
+  ? 'noindex, nofollow'
+  : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
 const personLd = {
   '@type': 'Person',
   '@id': `${site.url}/#person`,
   name: site.name,
+  givenName: identity.givenName,
+  familyName: identity.familyName,
   alternateName: identity.alternateNames,
+  identifier: {
+    '@type': 'PropertyValue',
+    propertyID: 'ORCID',
+    value: identity.orcidId,
+    url: identity.orcidUrl,
+  },
   jobTitle: identity.jobTitle,
   worksFor: {
     '@type': 'Organization',
@@ -86,8 +114,16 @@ const personLd = {
   hasCredential: identity.hasCredential,
   knowsAbout: identity.knowsAbout,
   email: `mailto:${site.email}`,
-  url: site.url,
-  image: `${site.url}/headshot.jpg`,
+  url: `${site.url}/`,
+  image: {
+    '@type': 'ImageObject',
+    '@id': `${site.url}/#headshot`,
+    url: `${site.url}/headshot.jpg`,
+    contentUrl: `${site.url}/headshot.jpg`,
+    width: 800,
+    height: 800,
+    caption: `${site.name} (${site.nameZh}) — ${site.role}`,
+  },
   description: site.description,
   sameAs: identity.sameAs,
 };
@@ -96,9 +132,11 @@ const websiteLd = {
   '@type': 'WebSite',
   '@id': `${site.url}/#website`,
   name: site.name,
-  alternateName: ['Kuanhao Chao', 'Kuan Hao Chao', '趙冠豪', 'khchao.com'],
+  alternateName: identity.websiteAlternateNames,
+  description: site.description,
   url: `${site.url}/`,
   inLanguage: 'en',
+  author: { '@id': `${site.url}/#person` },
   publisher: { '@id': `${site.url}/#person` },
 };
 
@@ -128,10 +166,15 @@ const breadcrumbNode =
       })()
     : null;
 
-const extraNodes = (Array.isArray(extraLd) ? extraLd : extraLd ? [extraLd] : []).map((node) => {
-  const { '@context': _ctx, ...rest } = node;
-  return rest;
-});
+const extraNodes = (Array.isArray(extraLd) ? extraLd : extraLd ? [extraLd] : [])
+  .flatMap((node) => {
+    const graph = node?.['@graph'];
+    return Array.isArray(graph) ? (graph as Record<string, unknown>[]) : [node];
+  })
+  .map((node) => {
+    const { '@context': _ctx, ...rest } = node;
+    return rest;
+  });
 
 const structuredData = {
   '@context': 'https://schema.org',
@@ -186,7 +229,7 @@ const structuredData = {
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical} />
 <meta name="author" content={site.name} />
-<meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
+<meta name="robots" content={robotsContent} />
 <meta name="generator" content={Astro.generator} />
 {citationFields.map(([key, value]) => value && <meta name={`citation_${key}`} content={value} />)}
 
@@ -215,11 +258,15 @@ const structuredData = {
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonical} />
 <meta property="og:image" content={ogImage} />
-{isDefaultImage && <meta property="og:image:width" content="1200" />}
-{isDefaultImage && <meta property="og:image:height" content="630" />}
+{resolvedImageType && <meta property="og:image:type" content={resolvedImageType} />}
+{resolvedImageWidth && <meta property="og:image:width" content={String(resolvedImageWidth)} />}
+{resolvedImageHeight && <meta property="og:image:height" content={String(resolvedImageHeight)} />}
 <meta property="og:image:alt" content={resolvedImageAlt} />
 <meta property="og:site_name" content={site.name} />
 <meta property="og:locale" content="en_US" />
+{type === 'profile' && <meta property="profile:first_name" content={identity.givenName} />}
+{type === 'profile' && <meta property="profile:last_name" content={identity.familyName} />}
+{type === 'profile' && <meta property="profile:username" content={identity.username} />}
 {type === 'article' && publishedTime && <meta property="article:published_time" content={publishedTime} />}
 {type === 'article' && modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
 {type === 'article' && articleAuthors?.map((author) => <meta property="article:author" content={author} />)}

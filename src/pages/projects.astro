@@ -3,9 +3,10 @@ import PageLayout from '../layouts/PageLayout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { projects } from '../data/projects';
 import { site } from '../data/site';
+import { HUB_SEO } from '../lib/seo';
 
+const seo = HUB_SEO.projects;
 const itemListLd = {
-  '@context': 'https://schema.org',
   '@type': 'ItemList',
   name: 'Research projects by Kuan-Hao Chao',
   itemListElement: projects.map((project, index) => ({
@@ -18,9 +19,12 @@ const itemListLd = {
 ---
 <PageLayout
   title="Projects"
+  seoTitle={seo.seoTitle}
   eyebrow="Connected work"
   lead="A project-level map of the papers, software, posts, and talks behind my research."
-  description="Research project map for Kuan-Hao Chao, connecting publications, software, posts, and talks."
+  description={seo.description}
+  image={seo.image}
+  extraLd={itemListLd}
 >
   <div class="project-intro">
     <p>
@@ -32,8 +36,6 @@ const itemListLd = {
   <div class="project-grid">
     {projects.map((project) => <div id={project.slug}><ProjectCard project={project} /></div>)}
   </div>
-
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(itemListLd)} />
 </PageLayout>
 
 <style>

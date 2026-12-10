@@ -4,6 +4,9 @@ import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
+import { getPaperPageSeo } from '../../lib/seo';
+
+const seo = getPaperPageSeo('traitgym');
 
 // Rewritten against the bioRxiv v2 PDF (posted 4 March 2025). The previous version summarised a
 // print of the bioRxiv *web page* and quoted AUPRC point values (0.76, 0.74, 0.79, 0.78 …) that
@@ -15,7 +18,15 @@ const description = "Technical summary of TraitGym (Benegas et al., UC Berkeley,
 const readingTime = "22 min read";
 ---
 
-<BaseLayout title={title} description={description} type="article" noindex={true}>
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
+  type="article"
+  breadcrumbs={seo.breadcrumbs}
+  extraLd={seo.extraLd}
+>
   <article class="paper-article">
     <nav style="margin-bottom: var(--space-4);">
       <a href="/papers/" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--fs-small); color: var(--color-accent); font-weight: 600;">

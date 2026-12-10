@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import '../../styles/variantPlayground.css';
 import { LM_SPEC } from '../../lib/shorkieLm';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { LAB_SEO } from '../../lib/seo';
 import lociData from '../../data/shorkieLoci.json';
 
 // Derived rather than typed. Three passages on this page still said "fourteen windows" after the
@@ -13,14 +13,11 @@ const nLoci = lociData.loci.length;
 
 // A `bare` page, so it carries its own header and needs its own <h1> -- audit:indexing asserts a
 // visible heading on every sitemap URL. Not at /shorkie/: that path serves the project docs.
+const seo = LAB_SEO['shorkie-lm'];
 const title = 'Shorkie_LM — what belongs at every base';
-const description =
-  'An in-browser study of Shorkie_LM, the masked DNA language model behind Shorkie: a four-way '
-  + 'distribution at all 16,384 positions of a yeast window, read as sequence constraint and '
-  + 'tested against the curated annotation.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Shorkie_LM — the fungal DNA language model',
   applicationCategory: 'DeveloperApplication, ScienceApplication',
@@ -31,15 +28,21 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
+const breadcrumbs = [
   { name: 'Shorkie Lab', path: '/shorkie-lab/' },
   { name: 'Shorkie_LM — the language model', path: '/shorkie-lab/shorkie_lm/' },
-]);
+];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
   <div class="vp" data-lm>
     <header class="vp-top">
       <h1 class="vp-title">Shorkie_LM</h1>

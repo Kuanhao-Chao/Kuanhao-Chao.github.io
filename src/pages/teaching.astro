@@ -6,18 +6,34 @@ import AlgorithmLogo from '../components/AlgorithmLogo.astro';
 import { dateRange } from '../lib/format';
 import { mentorship, reviewing } from '../data/cv';
 import { ALGORITHMS } from '../data/algorithms';
+import { site } from '../data/site';
+import { HUB_SEO } from '../lib/seo';
 
 const teaching = (await getCollection('teaching')).sort(
   (a, b) => b.data.startDate.getTime() - a.data.startDate.getTime()
 );
 
 const featuredAlgorithms = ALGORITHMS.filter((a) => a.featured);
+const seo = HUB_SEO.teaching;
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/teaching/#collection`,
+  url: `${site.url}/teaching/`,
+  name: seo.seoTitle,
+  description: seo.description,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+};
 ---
 <PageLayout
   title="Teaching & mentorship"
+  seoTitle={seo.seoTitle}
   eyebrow="Giving back"
   lead="Courses I've taught as a teaching assistant, students I've mentored, and the peer-review community I contribute to. I'm always glad to mentor students interested in computational genomics + AI."
-  description="Courses taught, student research mentored, and journal and conference peer review by Kuan-Hao Chao in computational genomics and machine learning."
+  description={seo.description}
+  image={seo.image}
+  extraLd={collectionLd}
 >
   <section class="block">
     <h2 class="block-title">Teaching assistant experience</h2>
@@ -72,7 +88,9 @@ const featuredAlgorithms = ALGORITHMS.filter((a) => a.featured);
     <h2 class="block-title">Algorithm visualizers</h2>
     <p class="muted review-intro">
       Interactive tools I built to illustrate sequence alignment, genome assembly, seed indexing, and probabilistic models.
-      The <a href="/nn-lab/">neural network lab</a> covers CNNs, transformers, and Mamba.
+      Explore the <a href="/nn-lab/">neural network lab</a> (CNNs, transformers, and Mamba),{' '}
+      <a href="/deep_dives/">technical deep dives</a>, and{' '}
+      <a href="/papers/">landmark paper summaries</a>.
     </p>
 
     <ul class="rows">

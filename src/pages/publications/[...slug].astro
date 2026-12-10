@@ -16,6 +16,7 @@ import {
   publicationLinks,
 } from '../../lib/publicationMetadata';
 import { site } from '../../data/site';
+import { getPublicationSeo } from '../../lib/seo';
 
 export async function getStaticPaths() {
   const entries = await getCollection('publications');
@@ -54,11 +55,11 @@ const links = publicationLinks(d).map((link) => ({
   nofollow: link.key === 'pdf' || /\.pdf(?:$|[?#])/i.test(link.href),
 }));
 
-const description =
-  d.summary?.replace(/\s+/g, ' ').trim().slice(0, 155) ??
-  `${d.title}. ${d.venue} (${year}), with Kuan-Hao Chao.`;
+const shortSlug = pubSlug(entry.id);
+const seo = getPublicationSeo(shortSlug, d, year);
+const description = seo.description;
 const citation = publicationCitation(d);
-const slugPath = `/publications/${pubSlug(entry.id)}/`;
+const slugPath = `/publications/${shortSlug}/`;
 const canonical = new URL(slugPath, site.url).href;
 
 const breadcrumbs = [
@@ -79,6 +80,7 @@ const webPageLd = {
 ---
 <EntryLayout
   title={d.title}
+  seoTitle={seo.seoTitle}
   eyebrow={eyebrow}
   meta={meta}
   links={links}
@@ -86,6 +88,7 @@ const webPageLd = {
   backHref="/publications/"
   backLabel="All publications"
   description={description}
+  image={seo.image}
   type="website"
   breadcrumbs={breadcrumbs}
   extraLd={webPageLd}

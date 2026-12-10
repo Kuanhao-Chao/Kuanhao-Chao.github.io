@@ -4,6 +4,9 @@ import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
+import { getPaperPageSeo } from '../../lib/seo';
+
+const seo = getPaperPageSeo('deepvariant');
 
 // Source caveat, stated on the page itself: the published Nature Biotechnology article is not open
 // access (Unpaywall: is_oa false, no PMC record), so this summary is written against the bioRxiv
@@ -16,7 +19,15 @@ const description = "Technical summary of DeepVariant (Poplin et al., Google Bra
 const readingTime = "20 min read";
 ---
 
-<BaseLayout title={title} description={description} type="article" noindex={true}>
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
+  type="article"
+  breadcrumbs={seo.breadcrumbs}
+  extraLd={seo.extraLd}
+>
   <article class="paper-article">
     <nav style="margin-bottom: var(--space-4);">
       <a href="/papers/" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--fs-small); color: var(--color-accent); font-weight: 600;">

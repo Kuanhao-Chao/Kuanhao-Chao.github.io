@@ -478,6 +478,37 @@ async function auditCareerMetadata(urls) {
   const hasCareer = expectedCareer.every((field) => typeof field === 'string' && field.trim().length > 0);
   if (!hasCareer) errors.push('Homepage Person JSON-LD is missing its title, employer, or parent organization.');
 
+  const homePerson = homeNodes.find((node) => node?.['@type'] === 'Person' && node['@id'] === PERSON_ID);
+  const altNames = new Set(Array.isArray(homePerson?.alternateName) ? homePerson.alternateName : []);
+  const requiredAltNames = [
+    'Kuan Hao Chao',
+    'Kuanhao Chao',
+    'KuanHao Chao',
+    'KH Chao',
+    'K-H Chao',
+    'K.-H. Chao',
+    'Chao KH',
+    '趙冠豪',
+    '赵冠豪',
+  ];
+  if (homePerson?.givenName !== 'Kuan-Hao' || homePerson?.familyName !== 'Chao') {
+    errors.push('Homepage Person JSON-LD must declare givenName "Kuan-Hao" and familyName "Chao".');
+  }
+  if (homePerson?.identifier?.propertyID !== 'ORCID' || !homePerson?.identifier?.value) {
+    errors.push('Homepage Person JSON-LD is missing its ORCID identifier.');
+  }
+  for (const variant of requiredAltNames) {
+    if (!altNames.has(variant)) {
+      errors.push(`Homepage Person JSON-LD alternateName is missing "${variant}".`);
+    }
+  }
+  const visibleNameTokens = ['Kuanhao Chao', 'KH Chao', 'K-H Chao', 'K.-H. Chao', '趙冠豪'];
+  for (const token of visibleNameTokens) {
+    if (!homeHtml.includes(token)) {
+      errors.push(`Homepage HTML is missing name variant "${token}".`);
+    }
+  }
+
   const profile = homeNodes.find((node) => node?.['@type'] === 'ProfilePage');
   if (profile?.mainEntity?.['@id'] !== PERSON_ID || profile?.dateModified !== profileModifiedAt) {
     errors.push('Homepage ProfilePage JSON-LD has an incorrect main entity or dateModified.');
@@ -523,6 +554,11 @@ async function auditCareerMetadata(urls) {
       if (!nodes.some((node) => node?.['@type'] === 'ProfilePage' && node?.mainEntity?.['@id'] === PERSON_ID)) {
         errors.push('CV page is missing ProfilePage JSON-LD referencing #person.');
       }
+      for (const token of visibleNameTokens) {
+        if (!html.includes(token)) {
+          errors.push(`CV HTML is missing name variant "${token}".`);
+        }
+      }
     }
   }
 }
@@ -561,7 +597,7 @@ async function auditPageInventory(urls, rules, reports) {
     if (!noindex && refresh === undefined && !urls.has(url)) {
       errors.push(`Indexable built HTML is missing from the sitemap: ${url}`);
     }
-    if (/^\/(?:algorithms|deep_dives|downloads|papers|search)\//.test(path) &&
+    if (/^\/(?:downloads|search)\//.test(path) &&
         (!noindex || !allowsCrawl(path, rules))) {
       errors.push(`Excluded public HTML must be crawlable and emit noindex: ${url}`);
     }
@@ -596,11 +632,39 @@ async function auditPageInventory(urls, rules, reports) {
       const prev = seenTitles.get(page.title);
       if (prev) errors.push(`Duplicate title across sitemap URLs: ${prev} and ${url} (${page.title})`);
       else seenTitles.set(page.title, url);
+      if (page.title.length > 72) {
+        errors.push(`SERP title exceeds 72 chars (${page.title.length}): ${url} (${page.title})`);
+      }
     }
     if (description) {
       const prev = seenDescriptions.get(description);
       if (prev) errors.push(`Duplicate meta description across sitemap URLs: ${prev} and ${url}`);
       else seenDescriptions.set(description, url);
+      if (description.length < 95 || description.length > 165) {
+        errors.push(`SERP meta description outside 95–165 chars (${description.length}): ${url}`);
+      }
+    }
+    const robotsDirectives = page.meta.get('robots') ?? [];
+    if (!robotsDirectives.some((v) => v.includes('max-image-preview:large'))) {
+      errors.push(`Sitemap page is missing max-image-preview:large robots directive: ${url}`);
+    }
+    const ogImageUrl = page.properties.get('og:image')?.[0];
+    if (!ogImageUrl) {
+      errors.push(`Sitemap page is missing og:image: ${url}`);
+    } else if (ogImageUrl.startsWith(`${SITE}/og.jpg`) || ogImageUrl.startsWith(`${SITE}/og/`)) {
+      const ogRelPath = new URL(ogImageUrl).pathname;
+      const ogDistPath = join(DIST, ogRelPath);
+      if (!(await pathExists(ogDistPath))) {
+        errors.push(`OG image file is missing from dist: ${ogRelPath} (referenced by ${url})`);
+      } else {
+        const ogStat = await stat(ogDistPath);
+        if (ogStat.size < 10_000) {
+          errors.push(`OG image file is unexpectedly small (${ogStat.size} bytes): ${ogRelPath}`);
+        }
+      }
+      if (!(page.properties.get('og:image:width')?.length && page.properties.get('og:image:height')?.length)) {
+        errors.push(`Generated OG image is missing og:image:width/height: ${url}`);
+      }
     }
     for (const href of page.hrefs) {
       const target = new URL(href, url);
@@ -719,7 +783,7 @@ async function auditReport(entry, urls, rules) {
   }
 
   if (!urls.has(url)) errors.push(`Public report is missing from sitemap: ${url}`);
-  if (!metaContents(html, 'robots').includes('index, follow')) {
+  if (!metaContents(html, 'robots').some((v) => v.startsWith('index, follow'))) {
     errors.push(`Public report is not indexable: ${entry.slug}`);
   }
 
@@ -769,12 +833,42 @@ async function auditReportPolicy(reports, crawlRules) {
   }
 }
 
+async function auditLlmsTxt(posts, reports, deepDives) {
+  const llmsPath = join(DIST, 'llms.txt');
+  if (!(await pathExists(llmsPath))) {
+    errors.push('dist/llms.txt is missing.');
+    return;
+  }
+  const text = await readFile(llmsPath, 'utf8');
+  for (const required of ['Kuan-Hao Chao', 'KH Chao', 'K-H Chao', '趙冠豪']) {
+    if (!text.includes(required)) {
+      errors.push(`dist/llms.txt is missing expected identity token: ${required}`);
+    }
+  }
+  for (const post of posts.filter((p) => p.data.draft === true)) {
+    if (text.includes(`/posts/${post.slug}`)) {
+      errors.push(`Draft post leaked into llms.txt: ${post.slug}`);
+    }
+  }
+  for (const dd of deepDives.filter((d) => d.data.draft === true)) {
+    if (text.includes(`/deep_dives/${dd.slug}`)) {
+      errors.push(`Draft deep dive leaked into llms.txt: ${dd.slug}`);
+    }
+  }
+  for (const report of reports.filter((r) => r.data.unlisted !== false)) {
+    if (text.includes(report.slug)) {
+      errors.push(`Unlisted report leaked into llms.txt: ${report.slug}`);
+    }
+  }
+}
+
 async function main() {
   const sitemap = await readSitemap();
   const urls = new Set(sitemap.keys());
   const posts = readCollectionFrontmatter('posts');
   const reports = readCollectionFrontmatter('reports');
   const publications = readCollectionFrontmatter('publications');
+  const deepDives = readCollectionFrontmatter('deepDives');
   const snvSupplement = reports.find((entry) => entry.slug === 'full-snv-scoring-supplement');
   if (!snvSupplement) {
     // The main report formerly deep-linked the supplement; verify its indexing contract.
@@ -794,8 +888,14 @@ async function main() {
   await auditTerminalIndex(posts, reports);
   await auditResearchResources();
   await auditCareerMetadata(urls);
-  auditSitemapDates(sitemap, { posts, publications, reports });
+  auditSitemapDates(sitemap, {
+    posts,
+    publications,
+    reports,
+    deep_dives: deepDives.filter(({ data }) => !data.draft),
+  });
   await auditUtilityPages(urls);
+  await auditLlmsTxt(posts, reports, deepDives);
 
   for (const post of posts) {
     if (post.data.draft === true) await auditDraftPost(post, urls);

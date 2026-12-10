@@ -1,13 +1,13 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { site } from '../data/site';
-import { buildBreadcrumbLd } from '../lib/breadcrumbs';
+import { LAB_SEO } from '../lib/seo';
 
-const title = "Cell Lab — Interactive Cellular Automata & Biology Playground";
-const description = "Interactive cellular automata playground by Kuan-Hao Chao simulating cell proliferation, homeostasis, chemotaxis, apoptosis, and fluorescent staining.";
+const seo = LAB_SEO.lab;
+const title = 'Cell Lab — Interactive Cellular Automata & Biology Playground';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Cell Lab',
   applicationCategory: 'EducationalApplication, ScienceApplication',
@@ -18,18 +18,18 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
-  { name: 'Cell Lab', path: '/lab/' },
-]);
+const breadcrumbs = [{ name: 'Cell Lab', path: '/lab/' }];
 ---
 
 <BaseLayout
   title={title}
+  seoTitle={seo.seoTitle}
   description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
   bare={true}
 >
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
   <main class="lab-viewport" id="lab-root">
     <!-- Full-screen simulation canvas -->
     <canvas id="lab-canvas" class="lab-canvas" role="img" aria-label="Cell Lab biological simulation canvas"></canvas>

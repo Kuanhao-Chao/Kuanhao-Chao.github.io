@@ -1,7 +1,7 @@
 /**
  * Centralized Computational Genomics & ML Paper Summaries Catalog.
  * Single source of truth for /papers/ hub and related navigation.
- * All pages under /papers/ are non-indexable (noindex, nofollow).
+ * Indexed for Google Web Search as technical paper summaries (strictly non-Scholar).
  */
 
 export interface PaperCategory {

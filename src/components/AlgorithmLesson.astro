@@ -2,12 +2,33 @@
 import PageLayout from '../layouts/PageLayout.astro';
 import Katex from './Katex.astro';
 import { ALGORITHM_LESSONS } from '../data/algorithmLessons';
+import { site } from '../data/site';
+import { getAlgorithmSeo } from '../lib/seo';
 import '../styles/algorithmLessons.css';
 interface Props {
   id: string;
 }
 const lesson = ALGORITHM_LESSONS[Astro.props.id];
 if (!lesson) throw new Error(`Missing lesson: ${Astro.props.id}`);
+const seo = getAlgorithmSeo(lesson.id, lesson.title, lesson.lead);
+const canonical = new URL(`/algorithms/${lesson.id}/`, site.url).href;
+const breadcrumbs = [
+  { name: 'Algorithms', path: '/algorithms/' },
+  { name: lesson.title, path: `/algorithms/${lesson.id}/` },
+];
+const lessonLd = {
+  '@type': ['TechArticle', 'LearningResource'],
+  '@id': `${canonical}#lesson`,
+  headline: lesson.title,
+  name: lesson.title,
+  description: seo.description,
+  author: { '@id': `${site.url}/#person` },
+  publisher: { '@id': `${site.url}/#person` },
+  learningResourceType: 'Interactive Algorithm Lesson',
+  inLanguage: 'en',
+  url: canonical,
+  mainEntityOfPage: canonical,
+};
 const clientConfig = JSON.stringify({
   id: lesson.id,
   inputs: lesson.inputs,
@@ -17,9 +38,13 @@ const clientConfig = JSON.stringify({
 
 <PageLayout
   title={lesson.title}
+  seoTitle={seo.seoTitle}
   eyebrow="Algorithms · Learn by doing"
   lead={lesson.lead}
-  noindex={true}
+  description={seo.description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={lessonLd}
 >
   <article class="algo-lesson" data-algorithm-lesson={lesson.id}>
     <script type="application/json" data-lesson-config set:html={clientConfig} />

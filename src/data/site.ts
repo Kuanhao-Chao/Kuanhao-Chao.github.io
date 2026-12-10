@@ -33,7 +33,7 @@ export const site = {
   url: 'https://khchao.com',
   email: 'kuanhao.chao@gmail.com',
   description:
-    'Kuan-Hao Chao is a computational biologist and Machine Learning Scientist at Calico Life Sciences LLC, working on AI for genomics: sequence-to-function models, genome annotation, and DNA language models.',
+    'Kuan-Hao Chao (趙冠豪) — Machine Learning Scientist at Calico (Ph.D., Johns Hopkins). AI for genomics: Shorkie, OpenSpliceAI, LiftOn & DNA language models.',
 };
 
 /**
@@ -41,6 +41,11 @@ export const site = {
  * Knowledge-Graph signal stays in sync with the rendered bio/CV.
  */
 export const identity = {
+  givenName: 'Kuan-Hao',
+  familyName: 'Chao',
+  username: 'khchao',
+  orcidId: '0000-0003-0099-0692',
+  orcidUrl: 'https://orcid.org/0000-0003-0099-0692',
   jobTitle: 'Machine Learning Scientist',
   worksFor: {
     name: 'Calico Life Sciences LLC',
@@ -93,20 +98,60 @@ export const identity = {
     'Statistical genetics',
     'Genome-wide association studies (GWAS)',
   ],
-  // Every spelling/order of the name (romanization spacing/hyphen/case + Chinese
-  // forms) so the Person JSON-LD ties each variant to this profile for search.
+  // Every spelling, initial, citation order, and script variant of the name
+  // (romanization spacing/hyphen/case, PubMed/author-index initials, Traditional &
+  // Simplified Chinese, and domain handles) so Person JSON-LD ties each query to
+  // this canonical identity.
   alternateNames: [
     '趙冠豪',
+    '赵冠豪',
     '冠豪趙',
+    '趙 冠豪',
     'Kuan Hao Chao',
+    'Kuan-hao Chao',
+    'Kuan hao Chao',
+    'kuan-hao chao',
+    'kuan hao chao',
     'Kuanhao Chao',
     'KuanHao Chao',
     'kuanhao chao',
-    'kuan hao chao',
-    'Kuan hao Chao',
+    'KH Chao',
+    'K-H Chao',
+    'K.-H. Chao',
+    'K. H. Chao',
+    'K.H. Chao',
+    'K H Chao',
+    'kh chao',
+    'k-h chao',
     'Chao Kuan-Hao',
+    'Chao Kuan Hao',
     'Chao Kuanhao',
+    'Chao, Kuan-Hao',
+    'Chao, Kuan Hao',
+    'Chao, Kuanhao',
+    'Chao, K.-H.',
+    'Chao, K-H',
+    'Chao, K. H.',
+    'Chao, K.H.',
+    'Chao, KH',
+    'Chao KH',
+    'Chao K-H',
+    'khchao',
     'khc',
+  ],
+  websiteAlternateNames: [
+    'Kuan-Hao Chao',
+    'Kuan Hao Chao',
+    'Kuanhao Chao',
+    'KuanHao Chao',
+    'KH Chao',
+    'K-H Chao',
+    'K.-H. Chao',
+    'Chao Kuan-Hao',
+    '趙冠豪',
+    '赵冠豪',
+    'khchao',
+    'khchao.com',
   ],
   twitter: '@KuanHaoChao',
   sameAs: [

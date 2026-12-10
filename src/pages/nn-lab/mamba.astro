@@ -3,16 +3,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Katex from '../../components/Katex.astro';
 import 'katex/dist/katex.min.css';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { LAB_SEO } from '../../lib/seo';
 
+const seo = LAB_SEO['nn-mamba'];
 const title = 'Mamba Studio — Foundational Deep Learning & State Space Model Laboratory';
-const description =
-  'Interactive Mamba and State Space Model (SSM) laboratory with dual-mode recurrent inference, ' +
-  'hardware-aware parallel associative prefix scan tree, dynamic Delta gating meter, ' +
-  'X-Ray state space arithmetic inspector, ZOH discretization explorer, and linear memory scaling benchmark.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'NN Lab — Mamba & State Space Model Studio',
   applicationCategory: 'EducationalApplication, DeveloperApplication, ScienceApplication',
@@ -23,15 +20,21 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
+const breadcrumbs = [
   { name: 'NN Lab', path: '/nn-lab/' },
   { name: 'Mamba Studio', path: '/nn-lab/mamba/' },
-]);
+];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
 
   <main class="nn-page-wrapper" data-mamba-studio id="mamba-studio-root">
     <!-- Top Navigation Bar -->

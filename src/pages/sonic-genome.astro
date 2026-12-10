@@ -4,13 +4,13 @@ import Icon from '../components/Icon.astro';
 import Katex from '../components/Katex.astro';
 import { SONIC_PRESETS } from '../data/sonicPresets';
 import { site } from '../data/site';
-import { buildBreadcrumbLd } from '../lib/breadcrumbs';
+import { LAB_SEO } from '../lib/seo';
 
-const title = "Sonic Genome — Real-Time DNA Audio Synthesizer & Acoustic Playground";
-const description = "Interactive browser DNA synthesizer by Kuan-Hao Chao that maps nucleotide sequences, codons, GC content, and regulatory motifs into real-time Web Audio.";
+const seo = LAB_SEO['sonic-genome'];
+const title = 'Sonic Genome — Real-Time DNA Audio Synthesizer & Acoustic Playground';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Sonic Genome',
   applicationCategory: 'MultimediaApplication, ScienceApplication',
@@ -21,14 +21,18 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
-  { name: 'Sonic Genome', path: '/sonic-genome/' },
-]);
+const breadcrumbs = [{ name: 'Sonic Genome', path: '/sonic-genome/' }];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
   <main class="sonic-viewport" id="sonic-root">
     <!-- Fullscreen Audio-Reactive Canvas -->
     <canvas id="sonic-canvas" class="sonic-canvas" role="img" aria-label="Sonic Genome real-time audio visualizer"></canvas>

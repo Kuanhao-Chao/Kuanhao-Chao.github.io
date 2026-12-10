@@ -4,7 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import '../../styles/variantPlayground.css';
 import { SPEC_NOTES } from '../../lib/shorkieModel';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { LAB_SEO } from '../../lib/seo';
 import lociData from '../../data/shorkieLoci.json';
 import speciesData from '../../data/shorkieSpecies.json';
 import epistasisData from '../../data/shorkieEpistasis.json';
@@ -166,12 +166,11 @@ const cf = cfData.summary;
 // A `bare` page, so it carries its own header and needs its own <h1> -- audit:indexing asserts a
 // visible heading on every sitemap URL. The page is NOT at /shorkie/: that path already serves the
 // project documentation site on this domain.
+const seo = LAB_SEO['shorkie-shorkie'];
 const title = 'The Live Variant Playground — Shorkie, layer by layer';
-const description =
-  'Run the 14M-parameter Shorkie fungal sequence-to-function model in the browser: edit yeast DNA and inspect live conv-stem activations and RNA-seq tracks.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'The Live Variant Playground — Shorkie',
   applicationCategory: 'DeveloperApplication, ScienceApplication',
@@ -182,15 +181,21 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
+const breadcrumbs = [
   { name: 'Shorkie Lab', path: '/shorkie-lab/' },
   { name: 'Shorkie — expression', path: '/shorkie-lab/shorkie/' },
-]);
+];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
   <div class="vp" data-vp>
     <header class="vp-top">
       <h1 class="vp-title">The Live Variant Playground</h1>

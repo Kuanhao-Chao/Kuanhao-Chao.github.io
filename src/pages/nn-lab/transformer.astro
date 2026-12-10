@@ -3,16 +3,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Katex from '../../components/Katex.astro';
 import 'katex/dist/katex.min.css';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { LAB_SEO } from '../../lib/seo';
 
+const seo = LAB_SEO['nn-transformer'];
 const title = 'Transformer Studio — Foundational Deep Learning & Attention Laboratory';
-const description =
-  'Interactive Transformer architecture laboratory with real-time scaled dot-product attention heatmap, ' +
-  'X-Ray arithmetic dot-product decomposition, Grouped-Query Attention (GQA) head visualizer, ' +
-  '8-stage forward pass execution engine, and live production PyTorch generator.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'NN Lab — Transformer Attention & Layer Studio',
   applicationCategory: 'EducationalApplication, DeveloperApplication, ScienceApplication',
@@ -23,15 +20,21 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
+const breadcrumbs = [
   { name: 'NN Lab', path: '/nn-lab/' },
   { name: 'Transformer Studio', path: '/nn-lab/transformer/' },
-]);
+];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
 
   <main class="nn-page-wrapper" data-transformer-studio id="transformer-studio-root">
     <!-- Top Navigation Bar -->

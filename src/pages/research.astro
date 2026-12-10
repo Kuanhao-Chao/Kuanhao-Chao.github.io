@@ -3,18 +3,19 @@ import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import ResearchCard from '../components/ResearchCard.astro';
 import { site } from '../data/site';
+import { HUB_SEO } from '../lib/seo';
 
 const entries = (await getCollection('research')).sort(
   (a, b) => a.data.order - b.data.order
 );
+const seo = HUB_SEO.research;
 
 const collectionLd = {
   '@type': 'CollectionPage',
   '@id': `${site.url}/research/#collection`,
   url: `${site.url}/research/`,
-  name: 'Research · Kuan-Hao Chao',
-  description:
-    'Research by Kuan-Hao Chao on gene regulation, RNA splicing, genome annotation, complete genome assembly, and pangenome graph indexing.',
+  name: seo.seoTitle,
+  description: seo.description,
   isPartOf: { '@id': `${site.url}/#website` },
   about: { '@id': `${site.url}/#person` },
   inLanguage: 'en',
@@ -31,9 +32,11 @@ const collectionLd = {
 ---
 <PageLayout
   title="Research"
+  seoTitle={seo.seoTitle}
   eyebrow="What I work on"
   lead="I develop deep-learning models for gene regulation and RNA splicing, and algorithms for genome annotation, reference assembly, and pangenome indexing. Across these projects, I focus on methods that generalize to unseen data and produce outputs users can verify."
-  description="Research by Kuan-Hao Chao on gene regulation, RNA splicing, genome annotation, complete genome assembly, and pangenome graph indexing."
+  description={seo.description}
+  image={seo.image}
   extraLd={collectionLd}
 >
   <h2 class="research-list-title">Research areas</h2>

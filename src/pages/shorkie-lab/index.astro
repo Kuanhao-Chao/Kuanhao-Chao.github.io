@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import PageLayout from '../../layouts/PageLayout.astro';
 import { site } from '../../data/site';
+import { HUB_SEO } from '../../lib/seo';
 import lociData from '../../data/shorkieLoci.json';
 
 // Derived, not typed. This paragraph said "fourteen windows" for several rounds after the set grew
@@ -13,12 +14,10 @@ const genomeIndex = JSON.parse(readFileSync('public/genome-data/index.json', 'ut
 const genomeBp = genomeIndex.chroms.reduce((s, c) => s + c.length, 0);
 const genomeGenes = genomeIndex.chroms.reduce((s, c) => s + c.genes, 0);
 
-const description =
-  'Interactive interpretability for Shorkie and Shorkie_LM: the fungal expression model and the '
-  + 'masked DNA language model it is built on, both running in the browser.';
+const seo = HUB_SEO['shorkie-lab'];
+const description = seo.description;
 
 const itemListLd = {
-  '@context': 'https://schema.org',
   '@type': 'ItemList',
   name: 'Shorkie Lab',
   itemListElement: [
@@ -52,9 +51,12 @@ const itemListLd = {
 
 <PageLayout
   title="Shorkie Lab"
+  seoTitle={seo.seoTitle}
   eyebrow="Two models, in the browser"
   lead="Shorkie predicts what a yeast sequence expresses. Shorkie_LM predicts what belongs at each base. They share an encoder and answer different questions, so the same drawing means opposite things in each."
   description={description}
+  image={seo.image}
+  extraLd={itemListLd}
 >
   <div class="sl-intro">
     <p>
@@ -199,8 +201,6 @@ const itemListLd = {
     preprint first posted on{' '}
     <a href="https://doi.org/10.1101/2025.09.19.677475">bioRxiv</a>.
   </p>
-
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(itemListLd)} />
 </PageLayout>
 
 <style>

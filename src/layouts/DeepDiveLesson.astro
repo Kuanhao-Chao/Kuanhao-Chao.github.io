@@ -4,6 +4,7 @@ import BaseLayout from './BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 import InterviewStudyBar from '../components/deepdive/InterviewStudyBar.astro';
 import { site } from '../data/site';
+import { getDeepDiveSeo } from '../lib/seo';
 import { fullDate } from '../lib/format';
 import {
   buildToc,
@@ -114,21 +115,32 @@ const LEVELS = {
 } as const;
 
 const canonical = new URL(`/deep_dives/${entry.id}/`, site.url).href;
+const publishedIso = d.date.toISOString().slice(0, 10);
+const modifiedIso = d.updated?.toISOString().slice(0, 10);
+const seo = getDeepDiveSeo({
+  slug: entry.id,
+  title: d.title,
+  shortTitle: d.shortTitle,
+  description: d.description,
+  hub: d.hub,
+  hubLabel: hub.label,
+});
 
 const lessonLd = {
-  '@context': 'https://schema.org',
   // Both types: it is an article, and it is a unit of a course. `teaches` is what
   // makes the learning objectives machine-readable rather than decorative.
   '@type': ['TechArticle', 'LearningResource'],
   headline: d.title,
-  description: d.description,
+  description: seo.description,
   abstract: d.abstract,
   author: d.authors.map((name) =>
-    name === site.name ? { '@type': 'Person', name, url: site.url } : { '@type': 'Person', name }
+    name === site.name
+      ? { '@id': `${site.url}/#person`, '@type': 'Person', name, url: `${site.url}/` }
+      : { '@type': 'Person', name }
   ),
   publisher: { '@id': `${site.url}/#person` },
-  datePublished: d.date.toISOString().slice(0, 10),
-  ...(d.updated ? { dateModified: d.updated.toISOString().slice(0, 10) } : {}),
+  datePublished: publishedIso,
+  ...(modifiedIso ? { dateModified: modifiedIso } : {}),
   learningResourceType: 'Lesson',
   educationalLevel: LEVELS[d.level],
   teaches: d.objectives,
@@ -188,42 +200,36 @@ const faqLd = lessonQuestions.length
     }
   : null;
 
-const breadcrumbLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: isHub
-    ? [
-        {
-          '@type': 'ListItem',
-          position: 1,
-          name: 'Deep Dives',
-          item: new URL('/deep_dives/', site.url).href,
-        },
-        { '@type': 'ListItem', position: 2, name: d.shortTitle ?? d.title, item: canonical },
-      ]
-    : [
-        {
-          '@type': 'ListItem',
-          position: 1,
-          name: 'Deep Dives',
-          item: new URL('/deep_dives/', site.url).href,
-        },
-        {
-          '@type': 'ListItem',
-          position: 2,
-          name: hub.label,
-          item: new URL(hub.href, site.url).href,
-        },
-        { '@type': 'ListItem', position: 3, name: d.shortTitle ?? d.title, item: canonical },
-      ],
-};
+const breadcrumbs = isHub
+  ? [
+      { name: 'Deep Dives', path: '/deep_dives/' },
+      { name: d.shortTitle ?? d.title, path: `/deep_dives/${entry.id}/` },
+    ]
+  : [
+      { name: 'Deep Dives', path: '/deep_dives/' },
+      { name: hub.label, path: hub.href },
+      { name: d.shortTitle ?? d.title, path: `/deep_dives/${entry.id}/` },
+    ];
+
+const extraLd = [
+  lessonLd,
+  ...(courseLd ? [courseLd] : []),
+  ...(faqLd ? [faqLd] : []),
+];
 ---
 
 <BaseLayout
   title={d.shortTitle ?? d.title}
-  description={d.description}
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
   type="article"
-  noindex={true}
+  publishedTime={publishedIso}
+  modifiedTime={modifiedIso}
+  articleAuthors={d.authors}
+  articleTags={d.tags}
+  breadcrumbs={breadcrumbs}
+  extraLd={extraLd}
 >
   <article class="deep-dive-article">
     <nav class="dd-backlink">
@@ -452,9 +458,4 @@ const breadcrumbLd = {
       )
     }
   </article>
-
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(lessonLd)} />
-  {courseLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(courseLd)} />}
-  {faqLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(faqLd)} />}
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
 </BaseLayout>

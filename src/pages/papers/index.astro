@@ -3,19 +3,45 @@ import PageLayout from '../../layouts/PageLayout.astro';
 import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
 import { PAPERS, PAPER_CATEGORIES, type PaperEntry } from '../../data/papers';
+import { site } from '../../data/site';
+import { HUB_SEO } from '../../lib/seo';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
 
 const categories = PAPER_CATEGORIES;
 const papers: PaperEntry[] = PAPERS;
+const seo = HUB_SEO.papers;
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/papers/#collection`,
+  url: `${site.url}/papers/`,
+  name: seo.seoTitle,
+  description: seo.description,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: papers
+      .filter((p) => p.status === 'published')
+      .map((paper, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: paper.shortTitle ?? paper.title,
+        url: new URL(paper.href, site.url).href,
+      })),
+  },
+};
 ---
 
 <PageLayout
   title="Papers"
+  seoTitle={seo.seoTitle}
   eyebrow="Paper Summaries & Literature Deconstructions"
   lead="Detailed, clear, and mathematically rigorous summaries of breakthrough computational genomics, deep learning sequence-to-function architectures, and statistical genetics papers."
-  description="In-depth paper summaries and literature deconstructions by Kuan-Hao Chao: Borzoi-informed fine-mapping (Sniff), parameter-efficient fine-tuning (PEFT), and genomic deep learning."
-  noindex={true}
+  description={seo.description}
+  image={seo.image}
+  extraLd={collectionLd}
 >
   <section class="paper-section" aria-label="Paper Summaries Catalog">
     <div class="paper-tools" data-paper-tools>

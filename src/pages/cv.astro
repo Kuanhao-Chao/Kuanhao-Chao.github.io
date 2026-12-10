@@ -1,14 +1,41 @@
 ---
+import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import Icon from '../components/Icon.astro';
 import { identity, site } from '../data/site';
+import {
+  education,
+  experience,
+  honors,
+  mentorship,
+  reviewing,
+  software,
+} from '../data/cv';
+import { dateRange } from '../lib/format';
+import { publicationHref } from '../lib/publicationMetadata';
+import { HUB_SEO } from '../lib/seo';
 
 const affiliation = `${identity.jobTitle} at ${identity.worksFor.name}`;
+const seo = HUB_SEO.cv;
+
+const [publications, teaching, talks] = await Promise.all([
+  getCollection('publications'),
+  getCollection('teaching'),
+  getCollection('presentations'),
+]);
+
+const sortedPubs = [...publications].sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const sortedTeaching = [...teaching].sort(
+  (a, b) => b.data.startDate.getTime() - a.data.startDate.getTime()
+);
+const sortedTools = [...software].sort((a, b) => b.date.localeCompare(a.date));
+
 const docs = [
-  { id: 'cv', label: 'CV', url: 'https://storage.googleapis.com/storage.khchao.com/CV.pdf' },
+  { id: 'cv', label: 'CV (PDF)', shortLabel: 'CV', url: 'https://storage.googleapis.com/storage.khchao.com/CV.pdf' },
   {
     id: 'resume',
-    label: 'Résumé',
+    label: 'Résumé (PDF)',
+    shortLabel: 'Résumé',
     url: 'https://storage.googleapis.com/storage.khchao.com/Resume.pdf',
   },
 ];
@@ -16,61 +43,326 @@ const docs = [
 
 <PageLayout
   title="CV"
+  seoTitle={seo.seoTitle}
   eyebrow="Curriculum vitae"
   type="profile"
-  modifiedTime="2026-12-03"
-  lead={`I'm a ${affiliation} (${identity.worksFor.parentOrganization.name}). View or download my academic CV and résumé.`}
-  description={`Academic CV and résumé of ${site.name}, ${affiliation}.`}
+  modifiedTime="2026-12-09"
+  lead={`I'm a ${affiliation} (${identity.worksFor.parentOrganization.name}). Browse my structured Web CV below, or open the typeset PDF CV and résumé.`}
+  description={seo.description}
+  image={seo.image}
 >
   <div class="cv" data-cv>
-    <div class="cv-tabs" role="tablist" aria-label="Document">
-      {
-        docs.map((doc, i) => (
-          <button
-            type="button"
-            role="tab"
-            id={`tab-${doc.id}`}
-            aria-controls={`panel-${doc.id}`}
-            aria-selected={i === 0 ? 'true' : 'false'}
-            data-tab={doc.id}
-          >
-            {doc.label}
-          </button>
-        ))
-      }
+    <div class="cv-bar">
+      <div class="cv-tabs" role="tablist" aria-label="Curriculum vitae view">
+        <button
+          type="button"
+          role="tab"
+          id="tab-web"
+          aria-controls="panel-web"
+          aria-selected="true"
+          data-tab="web"
+        >
+          Web CV
+        </button>
+        {
+          docs.map((doc) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${doc.id}`}
+              aria-controls={`panel-${doc.id}`}
+              aria-selected="false"
+              data-tab={doc.id}
+            >
+              {doc.label}
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="cv-downloads">
+        {
+          docs.map((doc) => (
+            <a
+              class="btn cv-dl-btn"
+              href={doc.url}
+              target="_blank"
+              rel="nofollow noopener noreferrer"
+            >
+              <Icon name="file" size={16} /> {doc.shortLabel} PDF
+            </a>
+          ))
+        }
+      </div>
     </div>
 
+    <section
+      id="panel-web"
+      role="tabpanel"
+      aria-labelledby="tab-web"
+      data-panel="web"
+      class="cv-web"
+    >
+      <section class="cv-section cv-identity" aria-labelledby="cv-identity-heading">
+        <h2 id="cv-identity-heading" class="cv-heading">Profile &amp; author identifiers</h2>
+        <p class="cv-summary">{site.bio}</p>
+        <dl class="cv-facts">
+          <div>
+            <dt>Canonical name</dt>
+            <dd>
+              {site.name} (<span lang="zh-Hant">{site.nameZh}</span> /{' '}
+              <span lang="zh-Hans">赵冠豪</span>)
+            </dd>
+          </div>
+          <div>
+            <dt>Also written &amp; indexed as</dt>
+            <dd>
+              Kuan-Hao Chao, Kuan Hao Chao, Kuan-hao Chao, Kuanhao Chao, KuanHao Chao; cited as
+              K.-H. Chao, K-H Chao, KH Chao, K. H. Chao, Chao KH, and Chao Kuan-Hao.
+            </dd>
+          </div>
+          <div>
+            <dt>Academic records</dt>
+            <dd class="cv-inline-links">
+              <a href={identity.orcidUrl} target="_blank" rel="me noopener noreferrer">
+                ORCID {identity.orcidId}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href="https://scholar.google.com/citations?user=n2AvFg0AAAAJ&hl=en"
+                target="_blank"
+                rel="me noopener noreferrer"
+              >
+                Google Scholar
+              </a>
+              <span aria-hidden="true">·</span>
+              <a href="https://github.com/Kuanhao-Chao" target="_blank" rel="me noopener noreferrer">
+                GitHub
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href="https://www.linkedin.com/in/kuanhao-chao/"
+                target="_blank"
+                rel="me noopener noreferrer"
+              >
+                LinkedIn
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="cv-section" aria-labelledby="cv-exp-heading">
+        <h2 id="cv-exp-heading" class="cv-heading">Experience</h2>
+        <ul class="cv-rows">
+          {
+            experience.map((pos) => (
+              <li class="cv-row">
+                <span class="cv-period">{pos.period}</span>
+                <div>
+                  <p class="cv-role">{pos.role}</p>
+                  <p class="cv-org muted">
+                    {pos.url ? (
+                      <a href={pos.url} target="_blank" rel="noopener noreferrer">
+                        {pos.org}
+                      </a>
+                    ) : (
+                      pos.org
+                    )}
+                    {pos.unit ? ` · ${pos.unit}` : ''}
+                  </p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="cv-section" aria-labelledby="cv-edu-heading">
+        <h2 id="cv-edu-heading" class="cv-heading">Education</h2>
+        <ul class="cv-rows">
+          {
+            education.map((edu) => (
+              <li class="cv-row">
+                <span class="cv-period">{edu.period}</span>
+                <div>
+                  <p class="cv-role">{edu.role}</p>
+                  <p class="cv-org muted">
+                    {edu.url ? (
+                      <a href={edu.url} target="_blank" rel="noopener noreferrer">
+                        {edu.org}
+                      </a>
+                    ) : (
+                      edu.org
+                    )}
+                    {edu.unit ? ` · ${edu.unit}` : ''}
+                  </p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="cv-section" aria-labelledby="cv-pubs-heading">
+        <div class="cv-section-head">
+          <h2 id="cv-pubs-heading" class="cv-heading">
+            Publications &amp; dissertation ({sortedPubs.length})
+          </h2>
+          <a class="cv-more" href="/publications/">Full publication records →</a>
+        </div>
+        <ul class="cv-rows">
+          {
+            sortedPubs.map((pub) => {
+              const href = publicationHref(pub);
+              const isExternal = href.startsWith('http');
+              const year = pub.data.date.getUTCFullYear();
+              return (
+                <li class="cv-row">
+                  <span class="cv-period">{year}</span>
+                  <div>
+                    <p class="cv-role">
+                      <a
+                        href={href}
+                        target={isExternal ? '_blank' : undefined}
+                        rel={isExternal ? 'noopener noreferrer' : undefined}
+                      >
+                        {pub.data.title}
+                      </a>
+                    </p>
+                    <p class="cv-org muted">
+                      {pub.data.venue} · {pub.data.authors}
+                    </p>
+                  </div>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </section>
+
+      <section class="cv-section" aria-labelledby="cv-sw-heading">
+        <div class="cv-section-head">
+          <h2 id="cv-sw-heading" class="cv-heading">Open-source research software</h2>
+          <a class="cv-more" href="/software/">All software &amp; demos →</a>
+        </div>
+        <ul class="cv-rows">
+          {
+            sortedTools.map((tool) => (
+              <li class="cv-row">
+                <span class="cv-period">{tool.date.slice(0, 4)}</span>
+                <div>
+                  <p class="cv-role">
+                    <a href={tool.docs ?? tool.code} target="_blank" rel="noopener noreferrer">
+                      {tool.name}
+                    </a>{' '}
+                    <span class="cv-badge">{tool.license.name}</span>
+                  </p>
+                  <p class="cv-org muted">{tool.blurb}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="cv-section" aria-labelledby="cv-honors-heading">
+        <h2 id="cv-honors-heading" class="cv-heading">Honors &amp; awards</h2>
+        <ul class="cv-rows">
+          {
+            honors.map((honor) => (
+              <li class="cv-row">
+                <span class="cv-period">{honor.year}</span>
+                <div>
+                  <p class="cv-role">
+                    {honor.url ? (
+                      <a href={honor.url} target="_blank" rel="noopener noreferrer">
+                        {honor.title}
+                      </a>
+                    ) : (
+                      honor.title
+                    )}
+                  </p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="cv-section" aria-labelledby="cv-service-heading">
+        <div class="cv-section-head">
+          <h2 id="cv-service-heading" class="cv-heading">Teaching, mentorship &amp; service</h2>
+          <a class="cv-more" href="/teaching/">Teaching &amp; talks ({talks.length}) →</a>
+        </div>
+        <ul class="cv-rows">
+          {
+            sortedTeaching.map((t) => (
+              <li class="cv-row">
+                <span class="cv-period">{dateRange(t.data.startDate, t.data.endDate)}</span>
+                <div>
+                  <p class="cv-role">{t.data.title}</p>
+                  <p class="cv-org muted">
+                    {t.data.role} · {t.data.venue}
+                  </p>
+                </div>
+              </li>
+            ))
+          }
+          {
+            mentorship.map((m) => (
+              <li class="cv-row">
+                <span class="cv-period">Mentorship</span>
+                <div>
+                  <p class="cv-role">{m.name}</p>
+                  <p class="cv-org muted">{m.detail}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="cv-review-note muted">
+          <strong>Peer review ({reviewing.length} venues):</strong> {reviewing.join(', ')}.
+        </p>
+      </section>
+    </section>
+
     {
-      docs.map((doc, i) => (
+      docs.map((doc) => (
         <section
           id={`panel-${doc.id}`}
           role="tabpanel"
           aria-labelledby={`tab-${doc.id}`}
           data-panel={doc.id}
-          hidden={i !== 0}
+          hidden
         >
           <a
             class="btn btn--accent cv-download"
             href={doc.url}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
           >
-            <Icon name="file" size={18} /> Download {doc.label} (PDF)
+            <Icon name="file" size={18} /> Download {doc.shortLabel} (PDF)
           </a>
           <div class="cv-frame">
             <iframe
               src={doc.url}
-              title={`${doc.label} (PDF)`}
+              title={`${doc.shortLabel} (PDF)`}
               loading="lazy"
               referrerpolicy="no-referrer"
             />
           </div>
-          <a class="cv-mobile" href={doc.url} target="_blank" rel="noopener noreferrer">
+          <a
+            class="cv-mobile"
+            href={doc.url}
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+          >
             <span class="cv-mobile-ic">
               <Icon name="file" size={26} />
             </span>
             <span class="cv-mobile-text">
-              <strong>Open the {doc.label} full screen</strong>
+              <strong>Open the {doc.shortLabel} full screen</strong>
               <span class="muted">Opens the PDF in your device's viewer</span>
             </span>
             <Icon name="arrow-right" size={18} />
@@ -82,18 +374,26 @@ const docs = [
 </PageLayout>
 
 <style>
+  .cv-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: var(--space-8);
+  }
   .cv-tabs {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
     padding: 0.25rem;
     border: 1px solid var(--color-rule);
     border-radius: 999px;
-    margin-bottom: var(--space-6);
   }
   .cv-tabs button {
     border: none;
     background: transparent;
-    padding: 0.45em 1.4em;
+    padding: 0.45em 1.25em;
     border-radius: 999px;
     font-size: var(--fs-small);
     font-weight: var(--fw-medium);
@@ -104,6 +404,134 @@ const docs = [
   .cv-tabs button[aria-selected='true'] {
     background: var(--color-ink);
     color: var(--color-bg);
+  }
+  .cv-downloads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .cv-dl-btn {
+    font-size: var(--fs-small);
+  }
+  .cv-web {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+  .cv-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .cv-section-head .cv-heading {
+    padding-bottom: 0;
+    margin-bottom: 0;
+    border-bottom: 0;
+  }
+  .cv-heading {
+    font-size: var(--fs-h3);
+    font-weight: var(--fw-semibold);
+    padding-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .cv-more {
+    font-size: var(--fs-small);
+    color: var(--color-accent);
+  }
+  .cv-summary {
+    max-width: var(--measure);
+    margin-top: var(--space-3);
+    color: var(--color-muted);
+    line-height: 1.65;
+  }
+  .cv-facts {
+    display: grid;
+    gap: var(--space-3);
+    margin: var(--space-5) 0 0;
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+  .cv-facts > div {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: 0.25rem 1.25rem;
+    align-items: baseline;
+  }
+  .cv-facts dt {
+    font-size: var(--fs-meta);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-muted);
+  }
+  .cv-facts dd {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.55;
+  }
+  .cv-inline-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+  }
+  .cv-inline-links a {
+    color: var(--color-accent);
+  }
+  .cv-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .cv-row {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: 0.25rem 1.5rem;
+    padding-block: var(--space-4);
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .cv-period {
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .cv-role {
+    margin: 0;
+    font-weight: var(--fw-semibold);
+    line-height: 1.4;
+  }
+  .cv-role a {
+    color: var(--color-ink);
+  }
+  .cv-role a:hover {
+    color: var(--color-accent);
+  }
+  .cv-badge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.1em 0.55em;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-normal);
+    color: var(--color-muted);
+  }
+  .cv-org {
+    margin: 0.25rem 0 0;
+    font-size: var(--fs-small);
+    line-height: 1.55;
+  }
+  .cv-review-note {
+    margin-top: var(--space-5);
+    font-size: var(--fs-small);
+    line-height: 1.6;
   }
   .cv-download {
     margin-bottom: var(--space-5);
@@ -159,11 +587,19 @@ const docs = [
       font-size: var(--fs-small);
     }
   }
+  @media (max-width: 640px) {
+    .cv-facts > div,
+    .cv-row {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 
 <script>
-  const root = document.querySelector<HTMLElement>('[data-cv]');
-  if (root) {
+  function mountCvTabs() {
+    const root = document.querySelector<HTMLElement>('[data-cv]');
+    if (!root || root.dataset.cvBound === 'true') return;
+    root.dataset.cvBound = 'true';
     const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tab]'));
     const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
     tabs.forEach((tab) =>
@@ -174,4 +610,6 @@ const docs = [
       })
     );
   }
+  document.addEventListener('astro:page-load', mountCvTabs);
+  mountCvTabs();
 </script>

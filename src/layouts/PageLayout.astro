@@ -5,11 +5,14 @@ import type { BreadcrumbItem } from '../lib/breadcrumbs';
 
 interface Props {
   title: string;
+  seoTitle?: string;
   eyebrow?: string;
   lead?: string;
   description?: string;
   image?: string;
   imageAlt?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   type?: 'website' | 'profile';
   modifiedTime?: string;
   breadcrumbs?: BreadcrumbItem[] | false;
@@ -20,11 +23,14 @@ interface Props {
 }
 const {
   title,
+  seoTitle,
   eyebrow,
   lead,
   description,
   image,
   imageAlt,
+  imageWidth,
+  imageHeight,
   type = 'website',
   modifiedTime,
   breadcrumbs,
@@ -36,9 +42,12 @@ const {
 ---
 <BaseLayout
   title={title}
+  seoTitle={seoTitle}
   description={description ?? lead}
   image={image}
   imageAlt={imageAlt}
+  imageWidth={imageWidth}
+  imageHeight={imageHeight}
   type={type}
   modifiedTime={modifiedTime}
   breadcrumbs={breadcrumbs}

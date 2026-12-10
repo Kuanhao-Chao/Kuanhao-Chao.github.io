@@ -4,13 +4,24 @@ import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
+import { getPaperPageSeo } from '../../lib/seo';
+
+const seo = getPaperPageSeo('borzoi');
 
 const title = "Predicting RNA-seq Coverage from DNA Sequence as a Unifying Model of Gene Regulation";
 const description = "Comprehensive technical summary and deep literature deconstruction of Borzoi (Linder et al., Calico Life Sciences, Nature Genetics 2025): Predicting strand-specific RNA-seq coverage from 524 kb DNA sequence at 32 bp resolution across transcription, alternative splicing, and polyadenylation.";
 const readingTime = "22 min read";
 ---
 
-<BaseLayout title={title} description={description} type="article" noindex={true}>
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
+  type="article"
+  breadcrumbs={seo.breadcrumbs}
+  extraLd={seo.extraLd}
+>
   <article class="paper-article">
     <!-- Back to Catalog -->
     <nav style="margin-bottom: var(--space-4);">

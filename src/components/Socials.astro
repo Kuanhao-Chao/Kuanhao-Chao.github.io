@@ -19,6 +19,18 @@ const iconFor: Record<SocialKey, string> = {
   bluesky: 'bluesky',
   calendly: 'coffee',
 };
+const identityKeys = new Set<SocialKey>([
+  'scholar',
+  'github',
+  'linkedin',
+  'orcid',
+  'twitter',
+  'bluesky',
+]);
+const relFor = (s: { key: SocialKey; href: string }) => {
+  if (!s.href.startsWith('http')) return undefined;
+  return identityKeys.has(s.key) ? 'me noopener noreferrer' : 'noopener noreferrer';
+};
 ---
 <ul class:list={['socials', className]}>
   {
@@ -29,7 +41,7 @@ const iconFor: Record<SocialKey, string> = {
           aria-label={s.label}
           title={s.label}
           target={s.href.startsWith('http') ? '_blank' : undefined}
-          rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+          rel={relFor(s)}
         >
           <Icon name={iconFor[s.key]} size={size} />
         </a>

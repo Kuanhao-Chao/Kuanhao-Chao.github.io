@@ -1,6 +1,7 @@
 import { getCollection } from 'astro:content';
 import { publicationHref, publicationSearchText } from '../lib/publicationMetadata.ts';
-import { software } from '../data/cv.ts';
+import { site, identity } from '../data/site.ts';
+import { education, experience, honors, software } from '../data/cv.ts';
 import { projects } from '../data/projects.ts';
 import { ALGORITHMS } from '../data/algorithms.ts';
 import { plainMdx } from '../lib/plainContent.ts';
@@ -25,6 +26,28 @@ export async function GET() {
   const deepDiveById = new Map(publishedDeepDives.map((entry) => [entry.id, entry]));
 
   const items = [
+    {
+      type: 'Profile',
+      title: `${site.name} (${site.nameZh}) — ${site.role}`,
+      description: site.description,
+      href: '/',
+      date: '2026-12-09',
+      tags: ['Profile', 'About', identity.worksFor.name],
+      search: compact(
+        `${site.name} ${site.nameZh} ${identity.alternateNames.join(' ')} ${site.role} ${site.bio} ${identity.knowsAbout.join(' ')}`
+      ),
+    },
+    {
+      type: 'Profile',
+      title: `Curriculum Vitae (CV) & Résumé — ${site.name}`,
+      description: `${identity.jobTitle} at ${identity.worksFor.name} (${identity.worksFor.parentOrganization.name}); Ph.D. in Computer Science, Johns Hopkins University.`,
+      href: '/cv/',
+      date: '2026-12-09',
+      tags: ['CV', 'Resume', 'Curriculum Vitae'],
+      search: compact(
+        `CV resume curriculum vitae ${site.name} ${site.nameZh} ${identity.alternateNames.join(' ')} ${experience.map((e) => `${e.role} ${e.org} ${e.unit ?? ''}`).join(' ')} ${education.map((e) => `${e.role} ${e.org}`).join(' ')} ${honors.map((h) => h.title).join(' ')}`
+      ),
+    },
     ...publishedDeepDives.map((entry) => ({
       type: 'Deep Dive',
       title: entry.data.title,

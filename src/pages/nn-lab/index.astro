@@ -3,16 +3,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Katex from '../../components/Katex.astro';
 import 'katex/dist/katex.min.css';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { HUB_SEO } from '../../lib/seo';
 
+const seo = HUB_SEO['nn-lab'];
 const title = 'NN Lab — Foundational Deep Learning & Convolution Laboratory';
-const description =
-  'Interactive convolutional neural network studio with real-time 2D spatial convolution visualizer, ' +
-  'X-Ray dot product breakdown, 1D biological sequence motif scanner, FLOPs/MACs calculator, ' +
-  'receptive field expansion ladder, and live PyTorch generator.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'NN Lab — Convolutional Neural Network Studio',
   applicationCategory: 'EducationalApplication, DeveloperApplication, ScienceApplication',
@@ -23,14 +20,18 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
-  { name: 'NN Lab', path: '/nn-lab/' },
-]);
+const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
 
   <div class="nn-page-wrapper" data-cnn-studio id="cnn-studio-root">
     <!-- Top Navigation Bar -->

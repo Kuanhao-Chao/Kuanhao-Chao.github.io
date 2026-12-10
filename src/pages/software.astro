@@ -6,6 +6,7 @@ import type { ImageMetadata } from 'astro';
 import { software, sideProjects, type SoftwareTool } from '../data/cv';
 import { resolveRelatedPosts } from '../lib/relatedPosts';
 import { site } from '../data/site';
+import { HUB_SEO } from '../lib/seo';
 import CrisprCommanderLogo from '../components/games/CrisprCommanderLogo.astro';
 import PhageDefenseLogo from '../components/games/PhageDefenseLogo.astro';
 import GenomeJumperLogo from '../components/games/GenomeJumperLogo.astro';
@@ -68,10 +69,21 @@ const gameLogos: Record<string, typeof BayRouteLogo> = {
   'Little Light Below': LittleLightBelowLogo,
 };
 
-// Structured data: one SoftwareSourceCode node per tool, linked to the Person node.
-const softwareLd = {
-  '@context': 'https://schema.org',
-  '@graph': tools.map((t) => ({
+const seo = HUB_SEO.software;
+
+// Structured data: CollectionPage + one SoftwareSourceCode node per tool, unified in <head> @graph.
+const softwareLd = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${site.url}/software/#collection`,
+    url: `${site.url}/software/`,
+    name: seo.seoTitle,
+    description: seo.description,
+    isPartOf: { '@id': `${site.url}/#website` },
+    about: { '@id': `${site.url}/#person` },
+    inLanguage: 'en',
+  },
+  ...tools.map((t) => ({
     '@type': 'SoftwareSourceCode',
     name: t.name,
     description: t.blurb,
@@ -80,7 +92,7 @@ const softwareLd = {
     author: { '@id': `${site.url}/#person` },
     ...(t.docs ? { url: t.docs } : {}),
   })),
-};
+];
 
 // Resolve each tool's related blog post(s) once, aligned to the `tools` order.
 const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts ?? [])));
@@ -88,9 +100,12 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
 
 <PageLayout
   title="Software"
+  seoTitle={seo.seoTitle}
   eyebrow="Open source"
   lead="Open-source tools I build and maintain for genomics, spanning DNA language models, splice-site prediction, genome annotation, and pangenome indexing. Build what you need, use what you build."
-  description="Open-source genomics software by Kuan-Hao Chao: Shorkie, OpenSpliceAI, LiftOn, gffbase, Splam, sangeranalyseR, and the Wheeler Graph Toolkit."
+  description={seo.description}
+  image={seo.image}
+  extraLd={softwareLd}
 >
   <section class="block">
     <h2 class="block-title">Research software</h2>
@@ -196,8 +211,6 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
       }
     </ul>
   </section>
-
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(softwareLd)} />
 </PageLayout>
 
 <style>

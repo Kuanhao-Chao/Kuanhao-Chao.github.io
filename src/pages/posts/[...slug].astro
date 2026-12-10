@@ -5,6 +5,7 @@ import Prose from '../../components/Prose.astro';
 import { fullDate, readingTime } from '../../lib/format';
 import { makeScholarMeta, referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
 import { site } from '../../data/site';
+import { getPostSeo } from '../../lib/seo';
 
 export async function getStaticPaths() {
   const entries = (await getCollection('posts')).filter((p) => !p.data.draft);
@@ -24,7 +25,8 @@ const meta = [
 ].filter(Boolean) as string[];
 
 const canonical = new URL(`/posts/${entry.id}/`, site.url).href;
-const ogImage = d.image?.src;
+const seo = getPostSeo(entry.id, d.title, d.description);
+const ogImage = seo.image ?? d.image?.src;
 const pdfHref = `/posts/${entry.id}/${entry.id}.pdf`;
 const pdfUrl = new URL(pdfHref, site.url).href;
 const publishedIso = d.date.toISOString().slice(0, 10);
@@ -104,12 +106,13 @@ const breadcrumbs = [
 ---
 <EntryLayout
   title={d.title}
+  seoTitle={seo.seoTitle}
   eyebrow={categoryLabel}
   authors={d.authors}
   meta={meta}
   backHref="/posts/"
   backLabel="All posts"
-  description={d.description}
+  description={seo.description}
   image={ogImage}
   imageAlt={d.imageAlt}
   logo={d.logo}

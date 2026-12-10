@@ -8,17 +8,43 @@ import {
   ALGORITHM_LEARNING_PATHS,
   type AlgorithmEntry,
 } from '../../data/algorithms';
+import { site } from '../../data/site';
+import { HUB_SEO } from '../../lib/seo';
 
 const categories = ALGORITHM_CATEGORIES;
 const algorithms: AlgorithmEntry[] = ALGORITHMS;
+const seo = HUB_SEO.algorithms;
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/algorithms/#collection`,
+  url: `${site.url}/algorithms/`,
+  name: seo.seoTitle,
+  description: seo.description,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: algorithms
+      .filter((a) => a.href.startsWith('/algorithms/'))
+      .map((algo, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: algo.title,
+        url: new URL(algo.href, site.url).href,
+      })),
+  },
+};
 ---
 
 <PageLayout
   title="Algorithms"
+  seoTitle={seo.seoTitle}
   eyebrow="Learn, inspect, and test your understanding"
   lead="Step-by-step computational biology lessons: intuition, worked examples, actual computation traces, equations, limitations, and practice. Begin with a learning path or search the catalog."
-  description="Educational computational biology algorithms: alignment, BWT search, assembly graphs, profile HMMs, gene grammar, synthetic mutagenesis and cohort-derived GWAS."
-  noindex={true}
+  description={seo.description}
+  image={seo.image}
+  extraLd={collectionLd}
 >
   <section class="learning-paths" aria-labelledby="learning-paths-title">
     <h2 id="learning-paths-title">Choose a learning path</h2>

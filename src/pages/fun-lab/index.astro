@@ -1,12 +1,12 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
 import { site } from '../../data/site';
+import { HUB_SEO } from '../../lib/seo';
 
-const description =
-  'Interactive browser playgrounds for genome biology, from a 3D model of human chromosome compaction across five orders of magnitude to a real-time DNA audio synthesizer.';
+const seo = HUB_SEO['fun-lab'];
+const description = seo.description;
 
 const itemListLd = {
-  '@context': 'https://schema.org',
   '@type': 'ItemList',
   name: 'Lab for Fun: Interactive Genomic Playgrounds',
   description,
@@ -33,9 +33,12 @@ const itemListLd = {
 
 <PageLayout
   title="Lab for Fun"
+  seoTitle={seo.seoTitle}
   eyebrow="Interactive Biophysics & Genomic Soundscapes"
   lead="Browser playgrounds for genome biology: scrub through the 8,500-fold 3D folding of a human chromosome, or map raw nucleotide sequences to polyphonic sound."
   description={description}
+  image={seo.image}
+  extraLd={itemListLd}
 >
   <div class="fun-intro">
     <p>
@@ -192,8 +195,6 @@ const itemListLd = {
       </a>
     </div>
   </section>
-
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(itemListLd)} />
 </PageLayout>
 
 <style>

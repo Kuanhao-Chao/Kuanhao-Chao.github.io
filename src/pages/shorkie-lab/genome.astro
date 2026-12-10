@@ -4,7 +4,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import '../../styles/variantPlayground.css';
 import '../../styles/genomeBrowser.css';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { LAB_SEO } from '../../lib/seo';
 import { scoredMean } from '../../lib/genomeAnalysis';
 import lociData from '../../data/shorkieLoci.json';
 
@@ -88,13 +88,11 @@ const primaryWindows = (lociData.loci as { id: string; gene: string; chrom: stri
   .map((l) => ({ id: l.id, gene: l.gene, chrom: l.chrom,
                  start: l.start, end: l.start + 16384 }));
 
+const seo = LAB_SEO['shorkie-genome'];
 const title = 'Yeast genome browser · Shorkie & Shorkie_LM';
-const description =
-  'Explore the yeast reference genome with Shorkie expression predictions, Shorkie_LM constraint, '
-  + 'conservation and gene annotations. Search a gene, compare tracks, and export a view.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Shorkie yeast genome browser',
   applicationCategory: 'ScienceApplication',
@@ -105,15 +103,21 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
+const breadcrumbs = [
   { name: 'Shorkie Lab', path: '/shorkie-lab/' },
   { name: 'Genome browser', path: '/shorkie-lab/genome/' },
-]);
+];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
 
   <div class="vp gb-page" data-gb-page data-genome-browser data-gb-default="chrVII:882,012-884,610"
        data-gb-primary={JSON.stringify(primaryWindows)}>

@@ -4,13 +4,24 @@ import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
+import { getPaperPageSeo } from '../../lib/seo';
+
+const seo = getPaperPageSeo('borzoi-peft');
 
 const title = "Parameter-Efficient Fine-Tuning of a Supervised Regulatory Sequence Model";
 const description = "Technical summary and literature deconstruction of Yuan, Linder, Kelley (Calico Life Sciences, bioRxiv 2025): Parameter-Efficient Fine-Tuning (PEFT) and the Locon4 architecture for Borzoi.";
 const readingTime = "14 min read";
 ---
 
-<BaseLayout title={title} description={description} type="article" noindex={true}>
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
+  type="article"
+  breadcrumbs={seo.breadcrumbs}
+  extraLd={seo.extraLd}
+>
   <article class="paper-article">
     <!-- Back to Catalog -->
     <nav style="margin-bottom: var(--space-4);">

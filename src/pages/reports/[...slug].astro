@@ -5,6 +5,7 @@ import Prose from '../../components/Prose.astro';
 import { fullDate, readingTime } from '../../lib/format';
 import { referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
 import { site } from '../../data/site';
+import { getReportSeo } from '../../lib/seo';
 // KaTeX styling for the `$…$` / `$$…$$` math rendered by rehype-katex. Imported
 // here so it is bundled only onto report pages (posts use no math), and so the
 // Playwright PDF render — which loads the built HTML — typesets the math too.
@@ -30,6 +31,7 @@ const meta = [
 ].filter(Boolean) as string[];
 
 const canonical = new URL(`/reports/${entry.id}/`, site.url).href;
+const seo = getReportSeo(entry.id, d.title, d.description);
 const ogImage = d.image?.src;
 const pdfHref = `/reports/${entry.id}/${entry.id}.pdf`;
 const publishedIso = d.date.toISOString().slice(0, 10);
@@ -79,14 +81,17 @@ const breadcrumbs = [
 ---
 <EntryLayout
   title={d.title}
+  seoTitle={seo.seoTitle}
   eyebrow={d.venue}
   authors={d.authors}
   meta={meta}
   backHref="/reports/"
   backLabel="All reports"
-  description={d.description}
+  description={seo.description}
   image={ogImage}
   imageAlt={d.imageAlt}
+  imageWidth={d.image?.width}
+  imageHeight={d.image?.height}
   logo={d.logo}
   type="article"
   publishedTime={publishedIso}

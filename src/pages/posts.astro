@@ -3,18 +3,19 @@ import { getCollection } from 'astro:content';
 import PageLayout from '../layouts/PageLayout.astro';
 import PostsList from '../components/PostsList.astro';
 import { site } from '../data/site';
+import { HUB_SEO } from '../lib/seo';
 
 const posts = (await getCollection('posts'))
   .filter((p) => !p.data.draft)
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 
+const seo = HUB_SEO.posts;
 const collectionLd = {
   '@type': 'CollectionPage',
   '@id': `${site.url}/posts/#collection`,
   url: `${site.url}/posts/`,
-  name: 'Posts · Kuan-Hao Chao',
-  description:
-    'Research summaries and technical essays by Kuan-Hao Chao on computational genomics, DNA language models, and machine learning.',
+  name: seo.seoTitle,
+  description: seo.description,
   isPartOf: { '@id': `${site.url}/#website` },
   about: { '@id': `${site.url}/#person` },
   inLanguage: 'en',
@@ -31,9 +32,11 @@ const collectionLd = {
 ---
 <PageLayout
   title="Posts"
+  seoTitle={seo.seoTitle}
   eyebrow="Writing"
   lead="Research summaries and technical notes on the genomics papers, tools, and algorithms I have built."
-  description="Research summaries and technical essays by Kuan-Hao Chao on computational genomics, DNA language models, and machine learning."
+  description={seo.description}
+  image={seo.image}
   extraLd={collectionLd}
 >
   {
@@ -43,4 +46,17 @@ const collectionLd = {
       <PostsList posts={posts} />
     )
   }
+
+  <p class="posts-more muted">
+    Looking for study guides and literature notes? Browse{' '}
+    <a href="/deep_dives/">technical deep dives</a> and{' '}
+    <a href="/papers/">genomics &amp; AI paper summaries</a>.
+  </p>
 </PageLayout>
+
+<style>
+  .posts-more {
+    margin-top: var(--space-10);
+    font-size: var(--fs-small);
+  }
+</style>

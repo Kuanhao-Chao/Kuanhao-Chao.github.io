@@ -6,7 +6,7 @@ import { software, honors, reviewing } from '../data/cv';
 import { PAPERS } from '../data/papers';
 import { plainMdx } from '../lib/plainContent';
 import TerminalKeybar from '../components/TerminalKeybar.astro';
-import { buildBreadcrumbLd } from '../lib/breadcrumbs';
+import { HUB_SEO } from '../lib/seo';
 import '../styles/terminal.css';
 
 // The banner's identity, counts, and latest highlight are inlined into the page so it
@@ -71,12 +71,11 @@ const boot = {
   },
 };
 
+const seo = HUB_SEO.terminal;
 const title = 'Terminal';
-const description =
-  "An interactive UNIX terminal for khchao.com — browse Kuan-Hao Chao's publications, software, research, labs, and talks from a command line, or ask the built-in AI assistant.";
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Interactive UNIX Terminal — khchao.com',
   applicationCategory: 'DeveloperApplication, UtilityApplication',
@@ -87,11 +86,17 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([{ name: 'Terminal', path: '/terminal/' }]);
+const breadcrumbs = [{ name: 'Terminal', path: '/terminal/' }];
 ---
-<BaseLayout bare title={title} description={description}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  bare
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+>
   {/*
     The page *is* the terminal, so there is no site chrome and no visible heading.
     The h1 stays for screen readers and for audit-indexing.mjs, which asserts every

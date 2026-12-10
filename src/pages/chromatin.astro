@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { REGIMES } from '../lib/chromatinModel';
 import { site } from '../data/site';
-import { buildBreadcrumbLd } from '../lib/breadcrumbs';
+import { LAB_SEO } from '../lib/seo';
 
 const milestones = REGIMES.map((r) => ({
   id: r.id,
@@ -11,32 +11,32 @@ const milestones = REGIMES.map((r) => ({
   short: r.short,
 }));
 
+const seo = LAB_SEO.chromatin;
+
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Chromatin 3D Compaction Visualizer',
   applicationCategory: 'EducationalApplication, ScienceApplication',
   operatingSystem: 'Web Browser (WebGL)',
   browserRequirements: 'Requires WebGL',
-  description:
-    'An interactive 3D WebGL model visualizing the multi-scale packaging of human chromosomes across five orders of magnitude: B-form DNA, nucleosomes, 10 nm fibre, 30 nm regime, loop domains, and mitotic loop arrays.',
+  description: seo.description,
   url: `${site.url}/chromatin/`,
   author: { '@id': `${site.url}/#person` },
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
-  { name: 'Chromatin Compaction', path: '/chromatin/' },
-]);
+const breadcrumbs = [{ name: 'Chromatin Compaction', path: '/chromatin/' }];
 ---
 
 <BaseLayout
   title="Chromatin Compaction — from the DNA duplex to a metaphase chromosome"
-  description="Interactive 3D WebGL model of human chromosome compaction by Kuan-Hao Chao, from B-form DNA and nucleosomes to loop domains and mitotic chromosomes."
+  seoTitle={seo.seoTitle}
+  description={seo.description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
   bare={true}
 >
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
   <main class="chr-viewport" id="chromatin-root">
     <canvas
       id="chromatin-canvas"

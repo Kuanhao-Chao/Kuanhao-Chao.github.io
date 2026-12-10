@@ -14,11 +14,13 @@ import { readCollectionFrontmatter } from './scripts/lib/content-frontmatter.mjs
 const postDates = readCollectionFrontmatter('posts').filter(({ data }) => !data.draft);
 const publicationDates = readCollectionFrontmatter('publications').filter(({ data }) => !data.externalUrl);
 const reportDates = readCollectionFrontmatter('reports').filter(({ data }) => data.unlisted === false);
+const deepDiveDates = readCollectionFrontmatter('deepDives').filter(({ data }) => !data.draft);
 const lastModified = new Map(pageLastModified);
 for (const [section, entries] of [
   /** @type {const} */ (['posts', postDates]),
   /** @type {const} */ (['publications', publicationDates]),
   /** @type {const} */ (['reports', reportDates]),
+  /** @type {const} */ (['deep_dives', deepDiveDates]),
 ]) {
   for (const { slug, data } of entries) {
     const pathSlug = section === 'publications' ? slug.replace(/^\d{4}-\d{2}-/, '') : slug;

@@ -4,18 +4,15 @@ import Katex from '../../components/Katex.astro';
 import 'katex/dist/katex.min.css';
 import '../../styles/variantPlayground.css';
 import { site } from '../../data/site';
-import { buildBreadcrumbLd } from '../../lib/breadcrumbs';
+import { LAB_SEO } from '../../lib/seo';
 import lociData from '../../data/shorkieLoci.json';
 import { SHORKIE_LAYERS } from '../../lib/shorkieAttention';
 
+const seo = LAB_SEO['shorkie-attention'];
 const title = 'DNA Attention & Receptive Field Studio — Shorkie Lab';
-const description =
-  'Interactive layer-by-layer receptive field expansion, multi-head attention heatmaps, '
-  + 'dual-probe enhancer-to-TSS dependency tracer, and cross-architecture comparison '
-  + 'for sequence-to-function genomic deep learning.';
+const description = seo.description;
 
 const webAppLd = {
-  '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'DNA Language Model Attention & Receptive Field Studio',
   applicationCategory: 'DeveloperApplication, ScienceApplication',
@@ -26,15 +23,21 @@ const webAppLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const breadcrumbLd = buildBreadcrumbLd([
+const breadcrumbs = [
   { name: 'Shorkie Lab', path: '/shorkie-lab/' },
   { name: 'Attention & Receptive Field Studio', path: '/shorkie-lab/attention/' },
-]);
+];
 ---
 
-<BaseLayout title={title} description={description} bare={true}>
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppLd)} />
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(breadcrumbLd)} />
+<BaseLayout
+  title={title}
+  seoTitle={seo.seoTitle}
+  description={description}
+  image={seo.image}
+  breadcrumbs={breadcrumbs}
+  extraLd={webAppLd}
+  bare={true}
+>
 
   <div class="vp" data-attention-studio>
     <header class="vp-top">

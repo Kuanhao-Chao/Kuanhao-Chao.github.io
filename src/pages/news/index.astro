@@ -3,18 +3,19 @@ import { getCollection } from 'astro:content';
 import PageLayout from '../../layouts/PageLayout.astro';
 import NewsList from '../../components/NewsList.astro';
 import { site } from '../../data/site';
+import { HUB_SEO } from '../../lib/seo';
 
 const news = (await getCollection('news'))
   .filter((n) => !n.data.draft)
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const seo = HUB_SEO.news;
 
 const collectionLd = {
   '@type': 'CollectionPage',
   '@id': `${site.url}/news/#collection`,
   url: `${site.url}/news/`,
-  name: 'News · Kuan-Hao Chao',
-  description:
-    'News and updates from Kuan-Hao Chao: papers, talks, open-source software releases, awards, and research milestones.',
+  name: seo.seoTitle,
+  description: seo.description,
   isPartOf: { '@id': `${site.url}/#website` },
   about: { '@id': `${site.url}/#person` },
   inLanguage: 'en',
@@ -22,9 +23,11 @@ const collectionLd = {
 ---
 <PageLayout
   title="News"
+  seoTitle={seo.seoTitle}
   eyebrow="Updates"
   lead="Papers, talks, releases, and milestones. Filter by type, search, or browse by year."
-  description="News and updates from Kuan-Hao Chao: papers, talks, open-source software releases, awards, and research milestones."
+  description={seo.description}
+  image={seo.image}
   extraLd={collectionLd}
 >
   <NewsList items={news} />

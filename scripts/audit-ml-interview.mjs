@@ -27,7 +27,8 @@ function jsonLd(html, scope) {
     ...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
   ].flatMap((match, index) => {
     try {
-      return [JSON.parse(match[1])];
+      const parsed = JSON.parse(match[1]);
+      return parsed?.['@graph'] ?? [parsed];
     } catch (error) {
       fail(scope, `JSON-LD block ${index + 1} is invalid: ${error.message}`);
       return [];
@@ -85,8 +86,8 @@ for (const [slug, expectedCount] of expected) {
   }
 
   const html = read(outputPath);
-  if (!/name="robots" content="[^"]*noindex/i.test(html))
-    fail(scope, 'lesson must be noindex while deep dives are non-indexable');
+  if (!/name="robots" content="[^"]*\bindex,\s*follow/i.test(html))
+    fail(scope, 'lesson must be indexable for web search');
   if (count(html, /<h1(?:\s|>)/g) !== 1) fail(scope, 'must render exactly one h1');
   if (count(html, /data-interview-question(?:\s|>)/g) !== expectedCount) {
     fail(
@@ -198,8 +199,8 @@ const sitemap = readdirSync(DIST)
   .join('\n');
 for (const slug of [hub, ...expected.keys()]) {
   const url = `https://khchao.com/deep_dives/${slug}/`;
-  if (sitemap.includes(`<loc>${url}</loc>`)) {
-    fail('sitemap', `${url} must not appear in sitemap while deep dives are non-indexable`);
+  if (!sitemap.includes(`<loc>${url}</loc>`)) {
+    fail('sitemap', `${url} is missing from sitemap while deep dives are indexable`);
   }
 }
 

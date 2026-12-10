@@ -11,6 +11,8 @@ import {
 } from '../../data/deepDives';
 import { getCollection } from 'astro:content';
 import { deepDiveEntriesFromCollection } from '../../lib/deepDives';
+import { site } from '../../data/site';
+import { HUB_SEO } from '../../lib/seo';
 import '../../styles/deepDive.css';
 import 'katex/dist/katex.min.css';
 
@@ -35,14 +37,37 @@ const deepDives: DeepDiveEntry[] = [
   ...DEEP_DIVE_ORDER.map((id) => byId.get(id)).filter((e): e is DeepDiveEntry => Boolean(e)),
   ...[...byId.values()].filter((e) => !DEEP_DIVE_ORDER.includes(e.id)),
 ];
+
+const seo = HUB_SEO.deep_dives;
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${site.url}/deep_dives/#collection`,
+  url: `${site.url}/deep_dives/`,
+  name: seo.seoTitle,
+  description: seo.description,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#person` },
+  inLanguage: 'en',
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: deepDives.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.title,
+      url: new URL(item.href, site.url).href,
+    })),
+  },
+};
 ---
 
 <PageLayout
   title="Deep Dives"
+  seoTitle={seo.seoTitle}
   eyebrow="Technical Foundations & Interview Guides"
   lead="Rigorous, first-principles explorations of machine learning, deep learning, statistical genetics, genomic resources, DNA sequence models, and biological algorithms."
-  description="In-depth machine-learning, deep-learning and computational-genomics curricula by Kuan-Hao Chao, with derivations, examples, interview questions and interactive explanations."
-  noindex={true}
+  description={seo.description}
+  image={seo.image}
+  extraLd={collectionLd}
 >
   <section class="deep-dive-section" aria-label="Technical Deep Dive Catalog">
     <div class="deep-dive-tools" data-dd-tools>

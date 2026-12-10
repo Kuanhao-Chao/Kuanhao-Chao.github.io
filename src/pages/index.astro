@@ -12,6 +12,7 @@ import PostItem from '../components/PostItem.astro';
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { site } from '../data/site';
+import { HUB_SEO } from '../lib/seo';
 import { experience, education, software, type SoftwareTool } from '../data/cv';
 import { readingTime } from '../lib/format';
 import HomeGenomeBrowser from '../components/genomic/HomeGenomeBrowser.astro';
@@ -60,7 +61,12 @@ const posts = allPosts
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
   .slice(0, 2);
 ---
-<BaseLayout type="profile">
+<BaseLayout
+  type="profile"
+  seoTitle={HUB_SEO.home.seoTitle}
+  description={HUB_SEO.home.description}
+  image={HUB_SEO.home.image}
+>
   <Hero />
 
   <section class="section home-section container" data-reveal>
