@@ -36,7 +36,7 @@ All page content lives in typed collections under `src/content/` — `publicatio
 
 ### Search indexing
 
-Follow the [search indexing instructions](AGENTS.md#search-indexing) when editing publication metadata, changing report visibility, or modifying the sitemap. The production build generates robots rules and PDFs from the shared public report list. Run the indexing audit with Poppler available.
+Follow the [search indexing instructions](AGENTS.md#search-indexing) when editing publication metadata, changing report visibility, or modifying the sitemap. The production build generates robots rules and PDFs from the shared public report list. Run the indexing audit with Poppler available. A ProfilePage's `dateModified` must be a full datetime with an offset, set in `src/data/indexingDates.mjs` (see AGENTS.md); Google rejects a date-only value, and `/cv/` shipped one.
 
 ### The `/terminal/` shell
 

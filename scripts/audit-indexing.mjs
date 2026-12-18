@@ -2,7 +2,12 @@ import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { pageLastModified, profileModifiedAt } from '../src/data/indexingDates.mjs';
+import {
+  isIsoDateTimeWithOffset,
+  pageLastModified,
+  profileDateModifiedFor,
+  profileModifiedAt,
+} from '../src/data/indexingDates.mjs';
 import { publicReportSlugs, publicReportPaths } from '../src/data/indexingPolicy.mjs';
 import { pubSlug } from '../src/lib/slug.ts';
 import { readCollectionFrontmatter } from './lib/content-frontmatter.mjs';
@@ -519,6 +524,10 @@ async function auditCareerMetadata(urls) {
     errors.push('Homepage WebSite JSON-LD must declare the canonical trailing-slash URL and alternateName.');
   }
 
+  // Google's ProfilePage rich result requires dateModified to be a full datetime; a date-only
+  // value on /cv/ was reported in Search Console as "Invalid datetime value". This covers every
+  // ProfilePage on every sitemap page, not just the homepage the check above pins.
+  const profilePagePaths = new Set();
   for (const url of urls) {
     if (!url.startsWith(SITE)) continue;
     if (url.endsWith('.xml')) continue;
@@ -531,6 +540,34 @@ async function auditCareerMetadata(urls) {
 
     const html = url === homeUrl ? homeHtml : await readFile(htmlPath, 'utf8');
     const nodes = url === homeUrl ? homeNodes : structuredDataNodes(html, url);
+    for (const node of nodes) {
+      if (node?.['@type'] !== 'ProfilePage') continue;
+      const path = new URL(url).pathname;
+      profilePagePaths.add(path);
+      const value = node.dateModified;
+      if (!isIsoDateTimeWithOffset(value)) {
+        errors.push(
+          `ProfilePage dateModified on ${url} must be a full ISO 8601 datetime with Z or an offset ` +
+            `(Google rejects a date-only value): ${JSON.stringify(value)}`,
+        );
+        continue;
+      }
+      if (Date.parse(value) > Date.now()) {
+        errors.push(`ProfilePage dateModified on ${url} is in the future: ${value}`);
+      }
+      let expected;
+      try {
+        expected = profileDateModifiedFor(path);
+      } catch (error) {
+        errors.push(error.message);
+        continue;
+      }
+      if (value !== expected) {
+        errors.push(
+          `ProfilePage dateModified on ${url} is ${value}, expected ${expected} from src/data/indexingDates.mjs.`,
+        );
+      }
+    }
     if (hasCareer && url !== homeUrl) {
       const career = careerFields(nodes);
       if (expectedCareer.some((field, index) => field !== career[index])) {
@@ -559,6 +596,12 @@ async function auditCareerMetadata(urls) {
           errors.push(`CV HTML is missing name variant "${token}".`);
         }
       }
+    }
+  }
+  // A check that examines nothing must fail, not pass.
+  for (const path of ['/', '/cv/']) {
+    if (!profilePagePaths.has(path)) {
+      errors.push(`Expected a ProfilePage on ${path} for the dateModified check; found none.`);
     }
   }
 }

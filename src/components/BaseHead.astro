@@ -1,6 +1,6 @@
 ---
 import { site, identity } from '../data/site';
-import { profileModifiedAt } from '../data/indexingDates.mjs';
+import { profileDateModifiedFor } from '../data/indexingDates.mjs';
 import { buildBreadcrumbLd, inferBreadcrumbs, type BreadcrumbItem } from '../lib/breadcrumbs';
 import type { ScholarMeta } from '../lib/scholar';
 
@@ -147,7 +147,9 @@ const profilePageLd =
         '@id': `${canonical}#profilepage`,
         url: canonical,
         name: pageTitle,
-        dateModified: modifiedTime ?? profileModifiedAt,
+        // Looked up by path, never from `modifiedTime`: that prop carries date-only article
+        // dates, and Google rejects a date-only ProfilePage dateModified. Throws on one.
+        dateModified: profileDateModifiedFor(Astro.url.pathname),
         isPartOf: { '@id': `${site.url}/#website` },
         mainEntity: { '@id': `${site.url}/#person` },
         description,
