@@ -9,6 +9,7 @@ Astro static site for `khchao.com` (Node 22 — see `.nvmrc`). No client-side fr
 - `npm test` — the vitest suite (4,000+ tests over the pure `src/lib/` layers and the content contracts). Run it before every commit; the manual comprehensive audit also runs it.
 - `npm run build` — runs `build:site` (`astro build`) then `pdf:posts`. Run this before submitting changes to routes, assets, MD, or config.
 - `npm run pdf:posts` — regenerates `dist/<section>/<slug>/<slug>.pdf` from an **existing** build (needs `dist/posts` to exist).
+- `npm run audit:division` checks the cell division background and the homepage's first screen. Run it after a build whenever you change `Hero.astro`, `background.ts` or `src/lib/division*`. `docs/background-scenes.md` has the details.
 - `npm run audit:indexing` — post-build SEO/indexing invariant checker. Runs against the built `dist/` directory. **Always run this after `npm run build` to verify indexing and PDF standards.**
 - `npm run preview` — serve the built site.
 

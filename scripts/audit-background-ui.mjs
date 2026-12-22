@@ -82,11 +82,12 @@ async function launch(name) {
   const newContext = browser.newContext.bind(browser);
   // Keep this seven-stage regression suite exercising the preserved original
   // finale. The default motif, switching and input contracts have their own audit.
-  browser.newContextPlain = async (options) => {
+  browser.newContextPlain = async ({ seeded = true, ...options } = {}) => {
     const context = await newContext(options);
     await context.addInitScript(() => {
       try { localStorage.setItem('khc-morph-finale-v1', 'attention'); } catch {}
     });
+    if (seeded) await context.addInitScript(seedChosenMorph);
     return context;
   };
   browser.newContext = browser.newContextPlain;
@@ -133,11 +134,27 @@ const errors = [];
 // The flag initBackground writes once this release's default has been applied (see
 // BACKGROUND_DEFAULT_KEY in src/lib/backgroundModel.ts); spelled out here, not imported, so the
 // audit stays independent of the production constant it checks.
-const DEFAULT_FLAG = 'sequence-function-1';
+const DEFAULT_FLAG = 'cell-division-1';
+// What the release before it wrote, when Sequence → Function was the default.
+const PREVIOUS_FLAG = 'sequence-function-1';
+// These checks are about Sequence → Function, which stopped being the default. Open on it the way a
+// visitor who picked it does. The flag keeps the choice from being moved to the new default.
+const seedChosenMorph = () => {
+  try {
+    localStorage.getItem('khc-background-default') ??
+      localStorage.setItem('khc-background-default', 'cell-division-1');
+    localStorage.getItem('khc-background-v1') ??
+      localStorage.setItem(
+        'khc-background-v1',
+        JSON.stringify({ scene: 'morph', motion: 'ambient' })
+      );
+  } catch {}
+};
 // A returning visitor who chose Cells after this release: the flag makes the choice stick instead of
 // being moved to the new default. Conditional, so a page that reloads mid-test keeps what it chose.
 const seedChosenCells = (flag) => {
-  if (localStorage.getItem('khc-background-v1') !== null) return;
+  if (localStorage.getItem('audit-chose-cells') !== null) return;
+  localStorage.setItem('audit-chose-cells', '1');
   localStorage.setItem('khc-background-v1', JSON.stringify({ scene: 'cells', motion: 'ambient' }));
   localStorage.setItem('khc-background-default', flag);
 };
@@ -1176,26 +1193,30 @@ async function migrationChecks(browser, name) {
   // [saved choice, legacy cell mode, the default-applied flag, what must come out]
   const cases = [
     // Retired scenes become the default and keep a valid saved motion.
-    [{ scene: 'flow', motion: 'calm' }, null, DEFAULT_FLAG, { scene: 'morph', motion: 'calm' }],
-    [{ scene: 'landscape', motion: 'paused' }, null, DEFAULT_FLAG, { scene: 'morph', motion: 'paused' }],
-    [{ scene: 'future', motion: 'calm' }, 'off', DEFAULT_FLAG, { scene: 'morph', motion: 'calm' }],
-    [{ scene: 'future', motion: 'paused' }, 'off', DEFAULT_FLAG, { scene: 'morph', motion: 'paused' }],
-    // Explicit choices that are never moved, with or without the flag.
-    [{ scene: 'morph', motion: 'paused' }, null, null, { scene: 'morph', motion: 'paused' }],
+    [{ scene: 'flow', motion: 'calm' }, null, DEFAULT_FLAG, { scene: 'division', motion: 'calm' }],
+    [{ scene: 'landscape', motion: 'paused' }, null, DEFAULT_FLAG, { scene: 'division', motion: 'paused' }],
+    [{ scene: 'future', motion: 'calm' }, 'off', DEFAULT_FLAG, { scene: 'division', motion: 'calm' }],
+    [{ scene: 'future', motion: 'paused' }, 'off', DEFAULT_FLAG, { scene: 'division', motion: 'paused' }],
+    // Off is never moved, with or without the flag.
     [{ scene: 'off', motion: 'calm' }, null, null, { scene: 'off', motion: 'calm' }],
     [{ scene: 'off', motion: 'paused' }, null, DEFAULT_FLAG, { scene: 'off', motion: 'paused' }],
     // Storage that does not parse, or no storage at all.
-    ['{broken', 'calm', DEFAULT_FLAG, { scene: 'morph', motion: 'calm' }],
+    ['{broken', 'calm', DEFAULT_FLAG, { scene: 'division', motion: 'calm' }],
     [null, 'off', null, { scene: 'off', motion: 'ambient' }],
-    [null, null, null, { scene: 'morph', motion: 'ambient' }],
-    // The old build saved Cells for everyone: moved once, and a Cells chosen afterwards stays.
-    [{ scene: 'cells', motion: 'ambient' }, null, null, { scene: 'morph', motion: 'ambient' }],
-    [{ scene: 'cells', motion: 'calm' }, null, null, { scene: 'morph', motion: 'calm' }],
+    [null, null, null, { scene: 'division', motion: 'ambient' }],
+    // Each build saved its default for everyone, so the older defaults move once.
+    [{ scene: 'cells', motion: 'ambient' }, null, null, { scene: 'division', motion: 'ambient' }],
+    [{ scene: 'cells', motion: 'calm' }, null, null, { scene: 'division', motion: 'calm' }],
+    [{ scene: 'morph', motion: 'ambient' }, null, PREVIOUS_FLAG, { scene: 'division', motion: 'ambient' }],
+    [{ scene: 'morph', motion: 'paused' }, null, PREVIOUS_FLAG, { scene: 'division', motion: 'paused' }],
+    // Choices made by hand stay: Cells while something else was the default, and anything since.
+    [{ scene: 'cells', motion: 'calm' }, null, PREVIOUS_FLAG, { scene: 'cells', motion: 'calm' }],
+    [{ scene: 'morph', motion: 'calm' }, null, DEFAULT_FLAG, { scene: 'morph', motion: 'calm' }],
     [{ scene: 'cells', motion: 'paused' }, null, DEFAULT_FLAG, { scene: 'cells', motion: 'paused' }],
     [{ scene: 'cells', motion: 'calm' }, null, DEFAULT_FLAG, { scene: 'cells', motion: 'calm' }],
   ];
   for (const [saved, legacy, flag, expected] of cases) {
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({ baseURL, seeded: false });
     try {
       const raw = typeof saved === 'string' || saved === null ? saved : JSON.stringify(saved);
       await context.addInitScript(
@@ -1282,12 +1303,15 @@ async function migrationChecks(browser, name) {
         assert.equal(snapshot.mode, expected.motion === 'calm' ? 'calm' : 'ambient');
         assert.equal(await page.locator('[data-art-bg-canvas]').isVisible(), false);
       }
-      if (expected.scene === 'morph') {
-        // The default really draws: the artwork canvas is up and the Cells engine is not attached.
+      if (['morph', 'division'].includes(expected.scene)) {
+        // The scene really draws: its canvas is up and the Cells engine is not attached.
+        const canvas =
+          expected.scene === 'morph' ? '[data-art-bg-canvas]' : '[data-gl-bg-canvas]';
         await page.waitForFunction(
-          () => document.querySelector('[data-art-bg-canvas]')?.dataset.bgScene === 'morph'
+          ([canvas, scene]) => document.querySelector(canvas)?.dataset.bgScene === scene,
+          [canvas, expected.scene]
         );
-        assert.equal(await page.locator('[data-art-bg-canvas]').isVisible(), true);
+        assert.equal(await page.locator(canvas).isVisible(), true);
         assert.equal(await page.locator('[data-site-bg-canvas]').isVisible(), false);
         // The Cells engine installs its debug hook when it attaches, so on a page that never showed
         // Cells there is no hook at all: absent and detached both mean "not running".
@@ -1748,8 +1772,8 @@ try {
           await page
             .locator('[data-background-scene-select] option')
             .evaluateAll((options) => options.map((option) => option.value)),
-          ['morph', 'cells', 'off'],
-          'the default scene first, then Cells, then accessibility Off'
+          ['division', 'morph', 'cells', 'off'],
+          'the default scene first, then the older ones, then accessibility Off'
         );
         await page.waitForFunction(() => window.__khcCellsDebug?.snapshot().running);
         await choose(page, 'scene', 'morph');
@@ -2547,9 +2571,9 @@ try {
       await page.goto('/?cell-audit=1');
       // No storage at all still opens on the default, in memory, and the controls still switch.
       await page.waitForFunction(
-        () => document.querySelector('[data-art-bg-canvas]')?.dataset.bgScene === 'morph'
+        () => document.querySelector('[data-gl-bg-canvas]')?.dataset.bgScene === 'division'
       );
-      assert.equal(await page.locator('[data-art-bg-canvas]').isVisible(), true);
+      assert.equal(await page.locator('[data-gl-bg-canvas]').isVisible(), true);
       await choose(page, 'scene', 'cells');
       await page.waitForFunction(() => window.__khcCellsDebug.snapshot().running);
       assert.equal(await page.locator('[data-art-bg-canvas]').isVisible(), false);

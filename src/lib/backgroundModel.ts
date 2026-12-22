@@ -1,25 +1,29 @@
 /** Pure preferences and shared coordinates used by the ambient scenes and their demos. */
-export type BackgroundScene = 'cells' | 'morph' | 'off';
+export type BackgroundScene = 'division' | 'cells' | 'morph' | 'off';
 export type BackgroundMotion = 'ambient' | 'calm' | 'paused';
 export interface BackgroundPreference {
   scene: BackgroundScene;
   motion: BackgroundMotion;
 }
 export const BACKGROUND_KEY = 'khc-background-v1';
-export const SCENES = ['cells', 'morph', 'off'] as const;
+export const SCENES = ['division', 'cells', 'morph', 'off'] as const;
 export const MOTIONS = ['ambient', 'calm', 'paused'] as const;
-/** What a visitor with no saved choice sees. Its visible name, Sequence → Function, lives with the controls. */
-export const DEFAULT_SCENE: BackgroundScene = 'morph';
+/** What a visitor with no saved choice sees. The visible names live with the controls. */
+export const DEFAULT_SCENE: BackgroundScene = 'division';
 /**
- * Written once this release's default has been applied. The build before it saved its own default,
- * Cells, to storage for every visitor on their first load, so a saved Cells looked exactly like a
- * chosen one: changing DEFAULT_SCENE alone would have changed nothing for anyone who had already
- * visited. Until the flag exists a saved Cells is moved to the default once; after it, a saved
- * Cells is a choice and stays. The value is a version, so a later change of default can reuse the
- * mechanism by changing the string. SiteBackground.astro mirrors this rule in its inline script.
+ * Which default a visitor has already been given. The site saves the default it applies, so a saved
+ * scene alone cannot say whether anybody chose it. Each release that changes the default changes this
+ * string, and moves the visitors who still have the old one, once:
+ *
+ * - before `sequence-function-1` the default was Cells, so a saved Cells moves;
+ * - under `sequence-function-1` it was Sequence → Function, so that moves, and a saved Cells was
+ *   picked by hand and stays.
+ *
+ * Off and the saved motion are never touched. SiteBackground.astro repeats this rule inline.
  */
 export const BACKGROUND_DEFAULT_KEY = 'khc-background-default';
-export const DEFAULT_SCENE_VERSION = 'sequence-function-1';
+export const DEFAULT_SCENE_VERSION = 'cell-division-1';
+const PREVIOUS_VERSION = 'sequence-function-1';
 
 export function resolveBackground(
   raw: string | null,
@@ -30,7 +34,10 @@ export function resolveBackground(
     const value = JSON.parse(raw || 'null');
     if (value && MOTIONS.includes(value.motion)) {
       let scene: BackgroundScene = SCENES.includes(value.scene) ? value.scene : DEFAULT_SCENE;
-      if (scene === 'cells' && seenDefault !== DEFAULT_SCENE_VERSION) scene = DEFAULT_SCENE;
+      const untouched =
+        seenDefault !== DEFAULT_SCENE_VERSION &&
+        (scene === 'morph' || (scene === 'cells' && seenDefault !== PREVIOUS_VERSION));
+      if (untouched) scene = DEFAULT_SCENE;
       return { scene, motion: value.motion };
     }
   } catch {

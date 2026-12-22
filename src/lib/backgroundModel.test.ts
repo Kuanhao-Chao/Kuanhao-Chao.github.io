@@ -10,49 +10,51 @@ import {
   resolveBackground,
 } from './backgroundModel';
 
-// The flag as it stands once this release has run: a saved Cells is then a choice.
+// The flag once this release has run: whatever is saved from then on is a choice.
 const SEEN = DEFAULT_SCENE_VERSION;
+// The flag the previous release wrote, when Sequence → Function became the default.
+const PREVIOUS = 'sequence-function-1';
 
 describe('background preferences', () => {
-  it('opens on Sequence → Function, stored as morph, and Cells stays selectable', () => {
-    expect(DEFAULT_SCENE).toBe('morph');
-    expect(SCENES).toContain('cells');
+  it('opens on cell division, and the older scenes stay selectable', () => {
+    expect(DEFAULT_SCENE).toBe('division');
+    expect(SCENES).toEqual(expect.arrayContaining(['morph', 'cells', 'off']));
     expect(SCENES).toContain(DEFAULT_SCENE);
-    expect(resolveBackground(null, null, null)).toEqual({ scene: 'morph', motion: 'ambient' });
-    expect(resolveBackground(null, null, SEEN)).toEqual({ scene: 'morph', motion: 'ambient' });
+    expect(resolveBackground(null, null, null)).toEqual({ scene: 'division', motion: 'ambient' });
+    expect(resolveBackground(null, null, SEEN)).toEqual({ scene: 'division', motion: 'ambient' });
   });
   it('migrates a retired Flow scene to the default while preserving saved Calm motion', () => {
     expect(resolveBackground('{"scene":"flow","motion":"calm"}', null, SEEN)).toEqual({
-      scene: 'morph',
+      scene: 'division',
       motion: 'calm',
     });
   });
   it('migrates a retired Landscape scene to the default while preserving saved Paused motion', () => {
     expect(resolveBackground('{"scene":"landscape","motion":"paused"}', null, SEEN)).toEqual({
-      scene: 'morph',
+      scene: 'division',
       motion: 'paused',
     });
   });
   it('prefers an unknown scene with valid Paused motion over the legacy Off choice', () => {
     expect(resolveBackground('{"scene":"future","motion":"paused"}', 'off', SEEN)).toEqual({
-      scene: 'morph',
+      scene: 'division',
       motion: 'paused',
     });
   });
   it('validates saved choices and migrates legacy controls without importing Lab mode', () => {
-    expect(resolveBackground(null, 'calm', SEEN)).toEqual({ scene: 'morph', motion: 'calm' });
+    expect(resolveBackground(null, 'calm', SEEN)).toEqual({ scene: 'division', motion: 'calm' });
     expect(resolveBackground('{broken', 'off', SEEN).scene).toBe('off');
     expect(resolveBackground('{"scene":"lab","motion":"fast"}', 'lab', SEEN)).toEqual({
-      scene: 'morph',
+      scene: 'division',
       motion: 'ambient',
     });
     expect(resolveBackground('{"scene":"landscape","motion":"paused"}', 'off', SEEN)).toEqual({
-      scene: 'morph',
+      scene: 'division',
       motion: 'paused',
     });
   });
   it('preserves every supported scene and motion combination once the default has applied', () => {
-    for (const scene of ['cells', 'morph', 'off']) {
+    for (const scene of ['division', 'cells', 'morph', 'off']) {
       for (const motion of ['ambient', 'calm', 'paused']) {
         expect(resolveBackground(JSON.stringify({ scene, motion }), 'off', SEEN)).toEqual({
           scene,
@@ -63,54 +65,59 @@ describe('background preferences', () => {
   });
   it('uses legacy choices only when saved motion is invalid or storage is malformed', () => {
     expect(resolveBackground(null, 'off', SEEN)).toEqual({ scene: 'off', motion: 'ambient' });
-    expect(resolveBackground('{broken', 'calm', SEEN)).toEqual({ scene: 'morph', motion: 'calm' });
+    expect(resolveBackground('{broken', 'calm', SEEN)).toEqual({ scene: 'division', motion: 'calm' });
     expect(resolveBackground('{"scene":"morph","motion":"fast"}', 'off', SEEN)).toEqual({
       scene: 'off',
       motion: 'ambient',
     });
-    expect(resolveBackground('null', null, SEEN)).toEqual({ scene: 'morph', motion: 'ambient' });
+    expect(resolveBackground('null', null, SEEN)).toEqual({ scene: 'division', motion: 'ambient' });
   });
 });
 
-describe('moving a saved Cells to the new default, once', () => {
-  // The build before this one wrote Cells into storage for every visitor on their first load, so a
-  // saved Cells is indistinguishable from a chosen one until the flag says this release has run.
-  const cells = (motion: string) => JSON.stringify({ scene: 'cells', motion });
-  it('moves a saved Cells to the default until the flag exists, keeping the motion', () => {
-    for (const motion of ['ambient', 'calm', 'paused'])
-      expect(resolveBackground(cells(motion), null, null)).toEqual({ scene: 'morph', motion });
+describe('moving visitors to the new default, once', () => {
+  const saved = (scene: string, motion: string) => JSON.stringify({ scene, motion });
+  const MOTION = ['ambient', 'calm', 'paused'];
+  it('moves a saved Sequence → Function, which every visitor had by default, keeping the motion', () => {
+    for (const motion of MOTION)
+      for (const seen of [null, PREVIOUS])
+        expect(resolveBackground(saved('morph', motion), null, seen)).toEqual({
+          scene: 'division',
+          motion,
+        });
   });
-  it('treats a flag from some other version as not seen', () => {
-    expect(resolveBackground(cells('calm'), null, 'sequence-function-0')).toEqual({
-      scene: 'morph',
-      motion: 'calm',
-    });
-    expect(resolveBackground(cells('calm'), null, '')).toEqual({ scene: 'morph', motion: 'calm' });
+  it('keeps a Cells chosen while Sequence → Function was the default', () => {
+    for (const motion of MOTION)
+      expect(resolveBackground(saved('cells', motion), null, PREVIOUS)).toEqual({
+        scene: 'cells',
+        motion,
+      });
   });
-  it('keeps a Cells that was chosen after the flag existed', () => {
-    expect(resolveBackground(cells('calm'), null, SEEN)).toEqual({ scene: 'cells', motion: 'calm' });
-  });
-  it('never moves Off, an explicit Sequence → Function, or a Pause, flag or not', () => {
-    for (const seen of [null, SEEN]) {
-      expect(resolveBackground('{"scene":"off","motion":"calm"}', null, seen)).toEqual({
-        scene: 'off',
+  it('moves a Cells saved before that, when it was the default itself', () => {
+    for (const seen of [null, '', 'sequence-function-0'])
+      expect(resolveBackground(saved('cells', 'calm'), null, seen)).toEqual({
+        scene: 'division',
         motion: 'calm',
       });
-      expect(resolveBackground('{"scene":"morph","motion":"paused"}', null, seen)).toEqual({
-        scene: 'morph',
-        motion: 'paused',
-      });
+  });
+  it('keeps anything chosen after the move', () => {
+    for (const scene of ['morph', 'cells'])
+      expect(resolveBackground(saved(scene, 'calm'), null, SEEN)).toEqual({ scene, motion: 'calm' });
+  });
+  it('never turns a background back on or restarts a paused one', () => {
+    for (const seen of [null, PREVIOUS, SEEN]) {
+      expect(resolveBackground(saved('off', 'calm'), null, seen).scene).toBe('off');
+      expect(resolveBackground(saved('morph', 'paused'), null, seen).motion).toBe('paused');
     }
   });
   it('does not turn a legacy cell mode into Cells either way', () => {
     // The legacy key only ever recorded a motion (and Off); it never chose a scene.
     for (const seen of [null, SEEN])
-      expect(resolveBackground(null, 'calm', seen)).toEqual({ scene: 'morph', motion: 'calm' });
+      expect(resolveBackground(null, 'calm', seen)).toEqual({ scene: 'division', motion: 'calm' });
   });
   it('names the flag key and version in one place', () => {
     expect(BACKGROUND_KEY).toBe('khc-background-v1');
     expect(BACKGROUND_DEFAULT_KEY).toBe('khc-background-default');
-    expect(DEFAULT_SCENE_VERSION).toBe('sequence-function-1');
+    expect(DEFAULT_SCENE_VERSION).toBe('cell-division-1');
   });
 });
 
@@ -142,6 +149,8 @@ describe('the pre-hydration script and resolveBackground are one rule', () => {
     '{"scene":"cells","motion":"calm"}',
     '{"scene":"cells","motion":"paused"}',
     '{"scene":"morph","motion":"calm"}',
+    '{"scene":"morph","motion":"paused"}',
+    '{"scene":"division","motion":"calm"}',
     '{"scene":"off","motion":"paused"}',
     '{"scene":"flow","motion":"calm"}',
     '{"scene":"future","motion":"paused"}',
@@ -156,13 +165,13 @@ describe('the pre-hydration script and resolveBackground are one rule', () => {
     let cases = 0;
     for (const raw of raws)
       for (const legacy of [null, 'off', 'calm', 'ambient', 'lab'])
-        for (const seen of [null, SEEN, 'sequence-function-0', '']) {
+        for (const seen of [null, SEEN, PREVIOUS, 'sequence-function-0', '']) {
           expect(runInline(raw, legacy, seen), `${raw} / ${legacy} / ${seen}`).toEqual(
             resolveBackground(raw, legacy, seen)
           );
           cases += 1;
         }
-    expect(cases).toBe(raws.length * 5 * 4);
+    expect(cases).toBe(raws.length * 5 * 5);
   });
   it('never writes storage: initBackground persists, after hydration', () => {
     expect(script).not.toMatch(/setItem|removeItem/);

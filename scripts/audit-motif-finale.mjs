@@ -98,6 +98,19 @@ async function openExplorer(page) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+// These checks are about Sequence → Function, which stopped being the default. Open on it the way a
+// visitor who picked it does. The flag keeps the choice from being moved to the new default.
+const seedChosenMorph = () => {
+  try {
+    localStorage.getItem('khc-background-default') ??
+      localStorage.setItem('khc-background-default', 'cell-division-1');
+    localStorage.getItem('khc-background-v1') ??
+      localStorage.setItem(
+        'khc-background-v1',
+        JSON.stringify({ scene: 'morph', motion: 'ambient' })
+      );
+  } catch {}
+};
 try {
   for (const engine of engines) {
     const browser = await { chromium, firefox, webkit }[engine].launch();
@@ -111,6 +124,7 @@ try {
           ...(engine === 'firefox' ? {} : { isMobile: phone }),
           deviceScaleFactor: phone ? 3 : 1,
         });
+        await context.addInitScript(seedChosenMorph);
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
@@ -134,7 +148,7 @@ try {
           const windowHeight = await page
             .locator('[data-background-stage="attention"]')
             .evaluate((el) => el.clientHeight);
-          assert.equal(windowHeight, phone ? 220 : Math.min(312, Math.max(240, width * 0.25)));
+          assert.equal(windowHeight, phone ? 176 : Math.min(250, Math.max(192, width * 0.2)));
           assert.equal(
             await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
             false
@@ -328,9 +342,16 @@ try {
               };
           else localStorage.setItem('khc-morph-finale-v1', 'invalid');
         }, denied);
+        await context.addInitScript(seedChosenMorph);
         const page = await context.newPage();
         try {
           await page.goto('/');
+          if (denied) {
+            // Nothing can be saved in advance here, so pick the scene from the menu.
+            await page.locator('[data-top-theme-btn]').click();
+            await page.locator('[data-background-scene-select]').selectOption('morph');
+            await page.locator('[data-top-theme-btn]').click();
+          }
           await settle(page);
           await page.keyboard.type('motif');
           await settle(page, 'attention');
@@ -397,8 +418,8 @@ try {
             );
             assert.equal(
               await page.locator('[data-nav-labs-trigger]').getAttribute('aria-current'),
-              'page',
-              'Deep Dives is included in the Labs disclosure again'
+              null,
+              'Deep Dives is not in the Labs menu, so Labs is not marked as current'
             );
             await navigate(page, page.locator('footer a[href="/shorkie-lab/"]'), '/shorkie-lab/');
             await page.waitForFunction(

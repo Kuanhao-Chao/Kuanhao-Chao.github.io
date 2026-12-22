@@ -212,6 +212,7 @@ export function createMorphRenderer(
     originY = 0,
     scale = 1;
   const chapterHeights = new Float64Array(7);
+  let heroSpace: { x: number; y: number; w: number; h: number } | null = null;
   let chapterHeight = 240,
     accent = '#1a753f',
     highlight = accent,
@@ -292,9 +293,11 @@ export function createMorphRenderer(
       );
     } else if (home) {
       const shift = 1 - stageWeight(displayed, 'dna');
-      originX = width * ((coarse ? 0.74 : 0.79) * (1 - shift) + 0.5 * shift);
-      originY = height * ((coarse ? 0.25 : 0.24) * (1 - shift) + 0.5 * shift);
-      const start = Math.min(width * (coarse ? 0.36 : 0.24), height * (coarse ? 0.22 : 0.25));
+      // The DNA sits in the space the hero leaves open; every later form is centred.
+      const space = heroSpace ?? { x: width * 0.58, y: 0, w: width * 0.42, h: height * 0.48 };
+      originX = (space.x + space.w / 2) * (1 - shift) + width * 0.5 * shift;
+      originY = (space.y + space.h / 2) * (1 - shift) + height * 0.5 * shift;
+      const start = Math.min(space.w * 0.42, space.h * 0.36);
       const end = Math.min(width * (0.4 + 0.07 * wide), (chapterHeight - 32) / (2 * extent));
       scale = start + (end - start) * shift;
     } else {
@@ -1476,6 +1479,13 @@ export function createMorphRenderer(
         : null;
       chapterHeights[i] = chapter?.clientHeight || (coarse ? 240 : 280);
     });
+    const space = home
+      ? document.querySelector('[data-hero-space]')?.getBoundingClientRect()
+      : undefined;
+    heroSpace =
+      space?.width && space.height
+        ? { x: space.left, y: space.top + scrollY, w: space.width, h: space.height }
+        : null;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     draw();

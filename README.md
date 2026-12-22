@@ -92,6 +92,7 @@ Neither audit runs on push or a schedule, nor can it deploy Pages. Run them when
 needed, for example `gh workflow run site-audit.yml --ref main`.
 For the fifteen-game listing and shared illustrated icons alone, run
 `npm run audit:software` after a build (Chromium/WebKit at 320, 390, and 1440 px).
+For the homepage's cell division background, run `npm run audit:division` after a build.
 
 First-time setup on the new repository:
 

@@ -56,7 +56,7 @@ async function checkEssentials(page, width, scope) {
     0,
     `${scope}: advanced settings start collapsed`
   );
-  assert.equal(await panel.getByLabel('Background', { exact: true }).inputValue(), 'morph');
+  assert.equal(await panel.getByLabel('Background', { exact: true }).inputValue(), 'division');
   assert.equal(await panel.getByLabel('Motion', { exact: true }).inputValue(), 'ambient');
   const dimensions = await panel.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -214,11 +214,13 @@ async function checkPreferences(page, scope) {
   await scene.selectOption('off');
   assert.equal(await motion.isDisabled(), true, `${scope}: Motion is disabled while Off`);
   await page.waitForFunction(() =>
-    [...document.querySelectorAll('[data-site-bg-canvas], [data-art-bg-canvas]')].every(
-      (canvas) => getComputedStyle(canvas).display === 'none'
-    )
+    [
+      ...document.querySelectorAll(
+        '[data-site-bg-canvas], [data-art-bg-canvas], [data-gl-bg-canvas]'
+      ),
+    ].every((canvas) => getComputedStyle(canvas).display === 'none')
   );
-  await scene.selectOption('morph');
+  await scene.selectOption('division');
   assert.equal(await motion.isDisabled(), false);
   assert.equal(await motion.inputValue(), 'calm', `${scope}: Off preserves the chosen Motion`);
   await motion.selectOption('paused');
@@ -265,7 +267,7 @@ async function checkPreferences(page, scope) {
   await page.reload();
   await waitForPageReady(page);
   await openAppearance(page);
-  assert.equal(await scene.inputValue(), 'morph');
+  assert.equal(await scene.inputValue(), 'division');
   assert.equal(await motion.inputValue(), 'paused');
   assert.match(await panel.locator('[data-crt-summary]').textContent(), /Amber · On/);
   await page.keyboard.press('Escape');
@@ -299,7 +301,7 @@ async function checkPreferences(page, scope) {
   await motion.selectOption('ambient');
   await page.keyboard.press('Escape');
   await page.waitForFunction(
-    () => document.querySelector('[data-art-bg-canvas]')?.dataset.bgVeil === '0.10'
+    () => document.querySelector('[data-gl-bg-canvas]')?.dataset.bgVeil === '0.10'
   );
   await page.locator('main h1').first().click();
   // A second toggle must perform exactly one action after navigation.
@@ -323,6 +325,10 @@ async function checkPreferences(page, scope) {
   }
 }
 
+/**
+ * Reads the 2D artwork's own pixels, so it measures Sequence → Function. WebGL keeps none to read:
+ * audit:division measures Cell division from screenshots.
+ */
 async function checkTextContrast(page, scope) {
   await page.waitForFunction(
     () => Number(document.querySelector('[data-art-bg-canvas]')?.dataset.bgFrames) > 0
@@ -549,7 +555,7 @@ async function checkDeniedStorage(browser, baseURL, engine, mode = 'blocked') {
     );
     await panel.getByLabel('Background', { exact: true }).selectOption('morph');
     await page.waitForFunction(
-      () => document.querySelector('[data-art-bg-canvas]')?.dataset.bgVeil === '0.10'
+      () => document.querySelector('[data-gl-bg-canvas]')?.dataset.bgVeil === '0.10'
     );
     assert.equal(await panel.getByLabel('Motion', { exact: true }).isDisabled(), false);
     assert.deepEqual(errors, [], `${engine}: storage denial never breaks settings or navigation`);
@@ -598,7 +604,14 @@ try {
           else {
             await checkEssentials(page, width, scope);
             await checkNavigation(page, width, scope);
+            const home = await openAppearance(page);
+            await home.getByLabel('Background', { exact: true }).selectOption('morph');
+            await page.keyboard.press('Escape');
             const contrast = await checkTextContrast(page, scope);
+            await (await openAppearance(page))
+              .getByLabel('Background', { exact: true })
+              .selectOption('division');
+            await page.keyboard.press('Escape');
             if (theme === 'light') await checkPreferences(page, scope);
             assert.ok((await page.goto('/research/'))?.ok());
             await waitForPageReady(page);

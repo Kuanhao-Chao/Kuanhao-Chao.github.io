@@ -6,13 +6,27 @@ import HeroBackground from './HeroBackground.astro';
 import HomeTerminal from './HomeTerminal.astro';
 import { site } from '../data/site';
 import portrait from '../assets/profile/portrait.jpg';
+import { DIVISION_STAGES } from '../lib/divisionModel';
 ---
-<section class="hero" data-background-stage="dna">
-  <HeroBackground />
-  <div class="container hero-inner">
+<section class="hero">
+  {/* The opening screen: who this is on one side, room for the background on the other. */}
+  <div class="hero-first" data-hero-first data-background-stage="dna">
+    <HeroBackground />
     <div class="hero-text">
-      <p class="eyebrow hero-eyebrow">{site.role}</p>
-      <h1 class="hero-title">{site.name}</h1>
+      <div class="hero-id">
+        <Image
+          class="hero-portrait"
+          src={portrait}
+          alt={`Portrait of ${site.name}`}
+          widths={[128, 256]}
+          sizes="6rem"
+          loading="eager"
+        />
+        <div>
+          <p class="eyebrow hero-eyebrow">{site.role}</p>
+          <h1 class="hero-title">{site.name}</h1>
+        </div>
+      </div>
       <p class="hero-lead">{site.tagline}</p>
       <div class="hero-actions">
         <a class="btn btn--accent" href="/research/">
@@ -25,6 +39,22 @@ import portrait from '../assets/profile/portrait.jpg';
           </a>
         </span>
       </div>
+    </div>
+    <div class="hero-stage">
+      <div class="hero-space" data-hero-space></div>
+      <div class="hero-caption" data-background-protected>
+        <p data-division-label>{DIVISION_STAGES[0].label}</p>
+        <button type="button" data-division-pause>
+          <Icon name="pause" size={14} />
+          <Icon name="play" size={14} />
+          <span>Pause</span><span class="visually-hidden">{' '}background</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container hero-inner">
+    <div class="hero-about">
       <div class="hero-bio muted">
         {site.bioParagraphs.map((paragraph) => <p>{paragraph}</p>)}
       </div>
@@ -89,9 +119,6 @@ import portrait from '../assets/profile/portrait.jpg';
       </Socials>
     </div>
 
-    <div class="hero-portrait">
-      <Image src={portrait} alt={site.name} widths={[384, 576]} sizes="(max-width: 880px) 12rem, 18rem" />
-    </div>
   </div>
 </section>
 
@@ -99,29 +126,56 @@ import portrait from '../assets/profile/portrait.jpg';
   .hero {
     position: relative;
     overflow: hidden;
-    padding-top: clamp(2.25rem, 5.5vw, 3.75rem);
     padding-bottom: var(--section-y);
     border-bottom: 1px solid var(--color-rule);
   }
-  .hero-inner {
+  /* The text keeps the page's left margin. The space beside it runs on towards the window edge. */
+  .hero-first {
+    --edge: max(var(--gutter), calc((100vw - var(--container)) / 2 + var(--gutter)));
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 31rem) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1rem, 2vw, 2rem);
+    padding: clamp(1.25rem, 3vw, 2.5rem) calc(var(--edge) / 3) 1rem var(--edge);
+  }
+  /* An empty screen makes sense only when something is drawn in it. */
+  :global(html[data-background-scene]:not([data-background-scene='off'])) .hero-first {
+    min-height: min(calc(100svh - var(--site-header-height)), 54rem);
+  }
+  .hero-text,
+  .hero-stage {
     position: relative;
     z-index: 1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: clamp(2rem, 6vw, 5rem);
-  }
-  .hero-text {
-    max-width: 42rem;
     min-width: 0;
   }
+  .hero-id {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.85rem, 1.6vw, 1.25rem);
+    margin-bottom: 1.1rem;
+  }
+  .hero-id > div {
+    min-width: 0;
+  }
+  .hero-id :global(.hero-portrait) {
+    flex: none;
+    width: clamp(4rem, 7vw, 6rem);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% 20%;
+    border-radius: 50%;
+  }
   .hero-eyebrow {
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.45rem;
+    line-height: 1.35;
+    text-wrap: balance;
   }
   .hero-title {
-    font-size: var(--fs-hero);
+    font-size: clamp(2.1rem, 4.4vw, 3.5rem);
     line-height: var(--lh-tight);
-    margin-bottom: 1.25rem;
+    margin: 0;
   }
   .hero-lead {
     font-size: clamp(1.25rem, 2.2vw, 1.7rem);
@@ -131,6 +185,72 @@ import portrait from '../assets/profile/portrait.jpg';
     max-width: 38ch;
     margin-bottom: 1.25rem;
     text-wrap: balance;
+  }
+  .hero-stage {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-space {
+    flex: 1;
+    min-height: 0;
+  }
+  .hero-caption {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+  }
+  /* Only while cell division is on screen: it names what that scene is showing. */
+  :global(html[data-background-scene='division'][data-division-drawn]) .hero-caption {
+    display: flex;
+  }
+  /* As wide as the longest label, so the button stays put when the label changes. */
+  .hero-caption p {
+    flex: 0 1 17.5rem;
+    margin: 0;
+    text-align: right;
+  }
+  .hero-caption button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    flex: none;
+    min-width: 5.25rem;
+    min-height: 2.75rem;
+    justify-content: center;
+    padding: 0 0.8rem;
+    font: inherit;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color var(--transition), color var(--transition);
+  }
+  .hero-caption button[hidden] {
+    display: none;
+  }
+  .hero-caption button:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+  .hero-caption button[data-paused='true'] :global(svg:first-of-type),
+  .hero-caption button:not([data-paused='true']) :global(svg:last-of-type) {
+    display: none;
+  }
+  .hero-inner {
+    position: relative;
+    z-index: 1;
+    padding-top: clamp(1.5rem, 3vw, 2.5rem);
+  }
+  .hero-about {
+    max-width: 42rem;
+    min-width: 0;
   }
   .hero-bio {
     max-width: var(--measure);
@@ -240,7 +360,7 @@ import portrait from '../assets/profile/portrait.jpg';
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
   }
   /* The two secondary actions travel together and match each other exactly.
      Grid, not flex: this wrapper is shrink-to-fit, so a flex container would size
@@ -295,96 +415,45 @@ import portrait from '../assets/profile/portrait.jpg';
       height: 2.75rem;
     }
   }
-  .hero-portrait {
-    flex: none;
-  }
-  .hero-portrait :global(img) {
-    width: clamp(11rem, 20vw, 18rem);
-    height: auto;
-    aspect-ratio: 4 / 5;
-    object-fit: cover;
-    border-radius: var(--radius-lg);
-    filter: grayscale(12%);
-  }
 
-  @media (min-width: 881px) {
-    .hero {
-      padding-top: clamp(2.5rem, 4.25vw, 3.75rem);
-      padding-bottom: clamp(2.25rem, 4vw, 3.5rem);
-    }
-  }
-
-  /* Phone + tablet: centered profile-card layout with a circular avatar. */
-  @media (max-width: 880px) {
-    /* `minmax(0, 1fr)`, not `1fr`: a bare `1fr` track has an automatic minimum, i.e. the
-       min-content of whatever sits in it. Prose wraps, so that never showed — but the
-       terminal's shortcut row is a scrolling flex strip whose buttons are ~600px end to end,
-       and it stretched the track (measured: `cols=608px` in a 390px viewport) so the open card
-       was cut off at the edge. The hero's own overflow clip hid the evidence: no document
-       overflow, just a card missing its right-hand side. */
-    .hero-inner {
+  /* Narrow and upright: the text first, then the space for the background under it. */
+  @media (max-width: 620px), (max-width: 900px) and (orientation: portrait) {
+    .hero-first {
       grid-template-columns: minmax(0, 1fr);
-      justify-items: center;
-      text-align: center;
-      gap: clamp(1.5rem, 5vw, 2.25rem);
-    }
-    /* …and `width: 100%`, because `justify-items: center` makes the item shrink-to-fit, which
-       is again its min-content when that exceeds the track. */
-    /* Normal block flow preserves DOM/read order and native scroll chaining from the
-       terminal to the page. A nested grid here trapped Chromium's phone wheel gesture
-       at the transcript boundary; the outer minmax track still keeps the card in bounds. */
-    .hero-text {
-      width: 100%;
-      max-width: 38rem;
-      display: block;
-    }
-    .hero-portrait {
-      order: -1;
-    }
-    .hero-portrait :global(img) {
-      width: clamp(9rem, 28vw, 12rem);
-      aspect-ratio: 1 / 1;
-      border-radius: 50%;
-    }
-    .hero-eyebrow {
-      margin-bottom: 0.7rem;
-    }
-    .hero-title {
-      margin-bottom: 0.9rem;
-    }
-    .hero-lead {
-      margin-inline: auto;
-      margin-bottom: 1.25rem;
-    }
-    /* Long bio reads better left-aligned, but keep the block centered. */
-    .hero-bio {
-      width: 100%;
-      text-align: left;
-      margin-inline: auto;
-      margin-top: 0;
-      margin-bottom: 0;
-      font-size: 1rem;
-    }
-    /* Keep the name disclosure directly below the bio, left-aligned. */
-    .hero-name {
-      width: 100%;
-      text-align: left;
-      margin-top: 1.25rem;
-      margin-bottom: 0;
-    }
-    /* After the name disclosure, left-aligned like it (the card inherits the centred text of
-       the profile layout otherwise). */
-    .hero-terminal {
-      width: 100%;
-      text-align: left;
-      margin-top: 1rem;
-      margin-bottom: 0;
+      grid-template-rows: auto minmax(min(17rem, 40svh), 1fr);
+      gap: 0.5rem;
+      padding-inline: var(--gutter);
+      padding-bottom: 0.5rem;
     }
     .hero-actions {
-      justify-content: center;
+      margin-bottom: 0.5rem;
     }
-    .hero :global(.hero-socials) {
-      justify-content: center;
+    .hero-bio {
+      font-size: 1rem;
+    }
+  }
+  /* A phone on its side has under 330px of height left for all of it. */
+  @media (max-height: 480px) and (min-width: 621px) {
+    .hero-first {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      padding-block: 0.75rem 0.25rem;
+    }
+    .hero-id,
+    .hero-lead {
+      margin-bottom: 0.7rem;
+    }
+    .hero-actions {
+      gap: 0.5rem;
+      margin-bottom: 0;
+    }
+  }
+  @media print {
+    .hero-stage {
+      display: none;
+    }
+    .hero-first {
+      display: block;
+      min-height: 0 !important;
     }
   }
 

@@ -1,8 +1,11 @@
 ---
+import { DIVISION_STAGES } from '../lib/divisionModel';
 import { MORPH_STAGES } from '../lib/morphStory';
 import { PROTEIN_SOURCE } from '../data/morphProtein';
 import { RAP1_SOURCE } from '../lib/morphFinale';
 const controlLabels = ['DNA', 'RNA', 'Protein', 'Cell', 'Expression', 'Neural model', 'Motif'];
+// The middle of each stage's hold, as a place in the loop.
+const divisionStop = (index: number) => ((index * 7 + 1.5) / 42).toFixed(4);
 ---
 
 <dialog class="background-dialog" data-background-dialog aria-labelledby="background-demo-title">
@@ -23,12 +26,17 @@ const controlLabels = ['DNA', 'RNA', 'Protein', 'Cell', 'Expression', 'Neural mo
       tabindex="0"
       aria-label="Interactive background demonstration"
       aria-describedby="motif-keyboard-help"></canvas>
+    <canvas
+      data-division-demo-canvas
+      role="img"
+      aria-label="Particles drawing one cell as it divides into two; controls below"
+      hidden></canvas>
   </div>
-  <p id="motif-keyboard-help" class="sr-only">
+  <p id="motif-keyboard-help" class="visually-hidden" data-explorer-scene="morph">
     On the motif form, use Left and Right to explore positions, Home for the first, and End for the
     last. Solid links are outgoing; dashed links are incoming.
   </p>
-  <p class="sr-only" data-motif-announcement aria-live="polite" aria-atomic="true"></p>
+  <p class="visually-hidden" data-motif-announcement aria-live="polite" aria-atomic="true"></p>
   <div class="background-demo-controls">
     <div class="background-demo-actions">
       <button type="button" data-background-play>Pause</button>
@@ -36,7 +44,32 @@ const controlLabels = ['DNA', 'RNA', 'Protein', 'Cell', 'Expression', 'Neural mo
       <button type="button" data-background-reset>Reset</button>
     </div>
     <div data-background-morph-controls hidden>
-      <div class="background-form-buttons" role="group" aria-label="Sequence to Function forms">
+      <div
+        class="background-form-buttons"
+        role="group"
+        aria-label="Stages of cell division"
+        data-explorer-scene="division"
+        hidden
+      >
+        {
+          DIVISION_STAGES.map((stage, index) => (
+            <button
+              type="button"
+              data-division-form={divisionStop(index)}
+              aria-pressed={index === 0 ? 'true' : 'false'}
+              title={stage.label}
+            >
+              {stage.label.split(/[:,]/)[0]}
+            </button>
+          ))
+        }
+      </div>
+      <div
+        class="background-form-buttons"
+        role="group"
+        aria-label="Sequence to Function forms"
+        data-explorer-scene="morph"
+      >
         {
           MORPH_STAGES.map((stage, index) => (
             <button
@@ -62,7 +95,7 @@ const controlLabels = ['DNA', 'RNA', 'Protein', 'Cell', 'Expression', 'Neural mo
           aria-label="Scrub DNA, RNA splicing, folded protein, cell, splice-aware expression, neural model and Rap1 DNA motif"
         />
       </label>
-      <label class="background-label-toggle">
+      <label class="background-label-toggle" data-explorer-scene="morph">
         <input type="checkbox" data-background-labels /> Show structures
       </label>
       <button type="button" data-background-stir>Stir particles</button>
@@ -70,7 +103,13 @@ const controlLabels = ['DNA', 'RNA', 'Protein', 'Cell', 'Expression', 'Neural mo
   </div>
   <p class="background-demo-status" data-background-demo-status role="status" aria-live="polite">
   </p>
-  <p class="background-demo-key" data-background-morph-legend hidden>
+  <p class="background-demo-key" data-explorer-scene="division" hidden>
+    An illustration of mitosis with invented timing and sizes. It has eight chromosomes, as in a fruit
+    fly cell; a human cell has 46. Green is the cell membrane, teal the mitochondria, blue the nuclear
+    envelope and the spindle, and gold and rose tell neighbouring chromosomes apart. Each daughter
+    starts with half the volume and grows back before the loop repeats.
+  </p>
+  <p class="background-demo-key" data-background-morph-legend data-explorer-scene="morph">
     DNA → RNA splicing → folded protein → cell → splice-aware expression → neural model → DNA motif.
     Motif: <a href={RAP1_SOURCE.url} target="_blank" rel="noopener noreferrer"
       >{RAP1_SOURCE.name} {RAP1_SOURCE.id}</a
@@ -153,9 +192,9 @@ const controlLabels = ['DNA', 'RNA', 'Protein', 'Cell', 'Expression', 'Neural mo
     flex-wrap: wrap;
     gap: 0.6rem;
   }
-  .background-demo-controls > div[hidden],
+  /* The scenes share this dialog, and each hides what belongs to the other. */
   [hidden] {
-    display: none;
+    display: none !important;
   }
   .background-form-buttons {
     display: flex;

@@ -148,7 +148,7 @@ describe('the veiled cards', () => {
     // One marker in markup (the CSS comment above it mentions the word, which is not a marker).
     expect(home.match(/<[a-z]+[^>]*\sdata-veiled[\s>]/g)).toHaveLength(1);
   });
-  it('fill translucently only in the Sequence → Function scene, never in Cells or Off', () => {
+  it('fill translucently only in the scenes drawn behind text, never in Cells or Off', () => {
     for (const [name, source] of [
       ['ResearchCard', research],
       ['NewsEntry', news],
@@ -158,12 +158,12 @@ describe('the veiled cards', () => {
       expect(rules.length, `${name} uses the veil fill`).toBeGreaterThan(0);
       for (const [, selector] of rules)
         expect(selector, `${name}: ${selector.trim()}`).toContain(
-          "html[data-background-scene='morph']"
+          "html:is([data-background-scene='division'], [data-background-scene='morph'])"
         );
     }
   });
   it('moves the grid hairlines onto the cards so a translucent card shows no grey slab', () => {
-    const scoped = home.slice(home.indexOf('Sequence → Function: the research and software grids'));
+    const scoped = home.slice(home.indexOf('Sequence → Function: the research and'));
     // The container stops painting the line colour; each card outlines itself instead.
     expect(scoped).toMatch(/\.home-research,[^{]*\.home-tools\s*\{[^}]*background:\s*transparent/);
     expect(scoped).toMatch(

@@ -119,7 +119,7 @@ const searchText = `${d.title} ${entry.body ?? ''} ${d.location ?? ''}`.toLowerC
     border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-rule));
   }
   /* The veil: see ResearchCard.astro. Only the homepage uses this variant. */
-  :global(html[data-background-scene='morph']) .news--card {
+  :global(html:is([data-background-scene='division'], [data-background-scene='morph'])) .news--card {
     background: color-mix(in srgb, var(--color-surface) var(--veil-fill), transparent);
   }
   .news--card .news-meta {
