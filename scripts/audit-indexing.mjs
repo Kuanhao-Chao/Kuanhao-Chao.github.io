@@ -8,7 +8,8 @@ import {
   profileDateModifiedFor,
   profileModifiedAt,
 } from '../src/data/indexingDates.mjs';
-import { publicReportSlugs, publicReportPaths } from '../src/data/indexingPolicy.mjs';
+import { noindexPaths, publicReportSlugs, publicReportPaths } from '../src/data/indexingPolicy.mjs';
+import { mathmlArityErrors } from '../src/lib/mathmlArity.mjs';
 import { pubSlug } from '../src/lib/slug.ts';
 import { readCollectionFrontmatter } from './lib/content-frontmatter.mjs';
 import { allowsCrawl, inspectHtml, robotsRules } from './lib/indexing-html.mjs';
@@ -338,11 +339,6 @@ async function auditRobots() {
     '/reports/full-snv-scoring-technical-report/full-snv-scoring-technical-report.pdf',
     '/downloads/full-snv-concordance-20260910-r2/figures/main01_progress.pdf',
     '/downloads/full-snv-concordance-20260909.zip',
-    '/photos/',
-    '/logo-options/',
-    '/housewarming/',
-    '/thesis-defense/',
-    '/wedding/',
   ]) {
     if (allowsCrawl(path, rules)) errors.push(`Restricted or non-Scholar PDF path is crawlable at ${path}`);
   }
@@ -634,13 +630,17 @@ async function auditPageInventory(urls, rules, reports) {
   for (const file of files) {
     const path = file.slice(DIST.length).replace(/\/index\.html$/, '/');
     const url = `${SITE}${path}`;
-    const html = inspectHtml(await readFile(file, 'utf8'));
+    const source = await readFile(file, 'utf8');
+    const html = inspectHtml(source);
+    // Not an indexing rule, but this is the one gate that already reads every built page. Firefox
+    // drops malformed MathML, which screen readers rely on (see src/lib/mathmlArity.mjs).
+    for (const error of new Set(mathmlArityErrors(source))) errors.push(`${path}: ${error}`);
     pages.set(url, html);
     const { noindex, refresh, canonicals } = html;
     if (!noindex && refresh === undefined && !urls.has(url)) {
       errors.push(`Indexable built HTML is missing from the sitemap: ${url}`);
     }
-    if (/^\/(?:downloads|search)\//.test(path) &&
+    if ((/^\/(?:downloads|search)\//.test(path) || noindexPaths.includes(path)) &&
         (!noindex || !allowsCrawl(path, rules))) {
       errors.push(`Excluded public HTML must be crawlable and emit noindex: ${url}`);
     }

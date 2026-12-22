@@ -24,6 +24,7 @@ import {
   type TransformerFlops,
   type KvCacheMemory,
 } from '../lib/transformerCore';
+import { setLabel } from '../lib/domLabel';
 
 declare global {
   interface Window {
@@ -881,7 +882,7 @@ export class TransformerStudioController {
   private renderPlaybackButtons() {
     const playBtn = this.container.querySelector<HTMLElement>('[data-transformer-play]');
     if (playBtn) {
-      playBtn.textContent = this.state.isPlaying ? 'Pause' : 'Play';
+      setLabel(playBtn, this.state.isPlaying ? 'Pause' : 'Play');
       playBtn.setAttribute('aria-pressed', this.state.isPlaying ? 'true' : 'false');
     }
   }

@@ -1,5 +1,6 @@
 ---
 import katex from 'katex';
+import { fixMathmlArity } from '../lib/mathmlArity.mjs';
 
 interface Props {
   tex: string;
@@ -9,11 +10,13 @@ interface Props {
 
 const { tex, display = false, class: className = '' } = Astro.props;
 
-const html = katex.renderToString(tex, {
-  displayMode: display,
-  throwOnError: false,
-  strict: false,
-});
+const html = fixMathmlArity(
+  katex.renderToString(tex, {
+    displayMode: display,
+    throwOnError: false,
+    strict: false,
+  })
+);
 ---
 
 {

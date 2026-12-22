@@ -163,7 +163,7 @@ const PRESET_LOCI = [
   }
 
   .home-gb-tabs-label {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -234,7 +234,7 @@ const PRESET_LOCI = [
   }
 
   .home-gb-readout-sub {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     color: var(--color-muted);
   }
 
@@ -265,7 +265,7 @@ const PRESET_LOCI = [
   }
 
   .home-gb-btn--reset {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     padding: 0.22rem 0.45rem;
   }
 
@@ -286,9 +286,10 @@ const PRESET_LOCI = [
 
   .home-gb-track {
     width: 100%;
+    height: 217px; /* what the script sets for the lanes above; reserved so nothing jumps */
     display: block;
     cursor: grab;
-    touch-action: none;
+    touch-action: pan-y pinch-zoom; /* `none` trapped a visitor scrolling past on a phone */
   }
 
   .home-gb-track:active {
@@ -317,7 +318,7 @@ const PRESET_LOCI = [
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--color-muted);
   }
 

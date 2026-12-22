@@ -22,7 +22,7 @@
 .lvz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .lvz-title { font-family: var(--font-display); font-weight: var(--fw-semibold); font-size: 1.05rem; margin: 0; }
 .lvz-tag { font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: var(--tracking-meta); color: var(--color-muted); white-space: nowrap; }
-.lvz-caption { min-height: 4.2em; margin: 0.55rem 0 0.7rem; font-size: var(--fs-small); line-height: var(--lh-snug); }
+.lvz-caption { max-width: var(--measure); min-height: 4.2em; margin: 0.55rem 0 0.7rem; font-size: var(--fs-small); line-height: var(--lh-snug); }
 .lvz-step[hidden] { display: none; }
 .lvz-step:not([hidden]) { animation: lvz-step-in 180ms ease-out; }
 .lvz-steptitle { font-size: var(--fs-small); font-weight: var(--fw-semibold); margin: 0 0 0.5rem; display: flex; align-items: center; gap: 0.5rem; }

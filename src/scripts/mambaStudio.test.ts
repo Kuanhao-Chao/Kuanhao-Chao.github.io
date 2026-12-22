@@ -116,6 +116,7 @@ describe('Mamba Studio: DOM Controller & Lifecycle', () => {
         }
       },
       textContent: '',
+      childNodes: [],
       title: '',
       value: '',
       type: tag === 'button' ? 'button' : tag === 'input' ? 'range' : '',

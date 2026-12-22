@@ -3,6 +3,8 @@
 // caption, and a "i / n" readout. Components supply `total`, an `onShow(i)` renderer, and a `caption(i)`.
 // View-Transitions safe: per-root `dataset.wgiBound` guard; callers re-run on `astro:page-load`.
 
+import { setLabel } from '../lib/domLabel';
+
 export interface StepperOpts {
   total: number;
   onShow: (i: number) => void;
@@ -42,8 +44,8 @@ export function mountStepper(root: HTMLElement, opts: StepperOpts): StepperApi |
     playButton.setAttribute('aria-label', on ? 'Pause animation' : 'Play animation');
     const icon = playButton.querySelector<HTMLElement>('[data-wgi-play-icon]');
     const label = playButton.querySelector<HTMLElement>('[data-wgi-play-label]');
-    if (icon) icon.textContent = on ? 'Ⅱ' : '▶';
-    if (label) label.textContent = on ? 'Pause' : 'Play';
+    setLabel(icon, on ? 'Ⅱ' : '▶');
+    setLabel(label, on ? 'Pause' : 'Play');
   };
 
   function show(i: number) {

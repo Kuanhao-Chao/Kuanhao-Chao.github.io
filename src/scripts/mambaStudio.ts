@@ -24,6 +24,7 @@ import {
   type MambaFlops,
   type MambaBenchmark,
 } from '../lib/mambaCore';
+import { setLabel } from '../lib/domLabel';
 
 declare global {
   interface Window {
@@ -833,7 +834,7 @@ export class MambaStudioController {
     playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
     playBtn.dataset.playing = isPlaying ? 'true' : 'false';
     const icon = isPlaying ? '❚❚' : '▶';
-    playBtn.textContent = `${icon} ${isPlaying ? 'Pause' : 'Play'}`;
+    setLabel(playBtn, `${icon} ${isPlaying ? 'Pause' : 'Play'}`);
   }
 
   private renderStep() {

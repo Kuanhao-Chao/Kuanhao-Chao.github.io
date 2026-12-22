@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import { rehypeMathmlArity } from './src/lib/mathmlArity.mjs';
 import { pageLastModified } from './src/data/indexingDates.mjs';
 import { isSitemapPath } from './src/data/indexingPolicy.mjs';
 import { legacyRedirects } from './src/legacy-redirects.mjs';
@@ -37,7 +38,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [rehypeKatex],
+      rehypePlugins: [rehypeKatex, rehypeMathmlArity],
     }),
   },
   integrations: [

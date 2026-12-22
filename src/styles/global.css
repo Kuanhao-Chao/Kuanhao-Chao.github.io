@@ -4,6 +4,15 @@
 
 @import './tokens.css';
 
+/* The dagger in author lists is outside Inter's main file, so one character downloaded the 83 KB
+   extended file. Every system has it. Without a local match the browser moves on to Inter. */
+@font-face {
+  font-family: 'Local Dagger';
+  src: local('Helvetica Neue'), local('Segoe UI'), local('Roboto'), local('Arial'),
+    local('Liberation Sans'), local('DejaVu Sans');
+  unicode-range: U+2020;
+}
+
 /* ── Reset ───────────────────────────────────────────────────── */
 *,
 *::before,

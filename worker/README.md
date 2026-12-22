@@ -2,7 +2,13 @@
 
 The free chatbot behind `ask` in the [/terminal/](https://khchao.com/terminal/) shell.
 
-Runs **Qwen3 30B A3B** (`@cf/qwen/qwen3-30b-a3b-fp8`) on Cloudflare Workers AI.
+Runs Gemma 4 26B A4B (`@cf/google/gemma-4-26b-a4b-it`) on Cloudflare Workers AI, with GLM 4.7 Flash
+(`@cf/zai-org/glm-4.7-flash`) as the second choice if the first call is refused.
+
+It ran Qwen3 30B A3B until Cloudflare retired that model on 2026-11-20. The endpoint answered 503
+from then on, and the terminal used its offline answers. Check the
+[model catalogue](https://developers.cloudflare.com/workers-ai/models/) now and then: a retired
+model gives no other warning.
 
 ## Why it lives in this repo
 
@@ -15,20 +21,18 @@ planted `sk-…` in this directory fails the build.
 
 ## Cost
 
-Free. The Workers **Free** plan includes 10,000 Neurons/day. **Measured against the deployed
-Worker**, a question costs **5.1 neurons** (short answer) to **10.3** (a long one, ~60 words) —
-the streamed frames report `usage.neurons` directly, so this is metered, not estimated. That is
-roughly **1,000–2,000 questions a day at no charge**.
-
-> An earlier version of this file estimated ~40 neurons and ~250 questions/day from the published
-> per-token prices. Real usage is about eight times cheaper; the figures above replace it.
+Free. The Workers **Free** plan includes 10,000 Neurons/day. The old Qwen model was measured at 5.1
+neurons for a short answer and 10.3 for a long one. Gemma's published rate is about twice Qwen's for
+input (9,091 against 4,625 neurons per million tokens) and slightly lower for output (27,273 against
+30,475), so expect roughly 10 to 20 neurons a question, or 500 to 1,000 questions a day. That is an
+estimate until someone reads `usage.neurons` off the deployed Worker.
 
 Exceeding the allowance fails the request rather than billing you; the terminal then falls back to
 its offline answer, so the worst case is a slightly worse answer, never a surprise invoice.
 
-Also measured: **351 ms to first byte**, 876 ms for a complete long answer, `finish_reason: stop`
-(nothing truncated at `max_tokens: 500`), and `/no_think` working — the reasoning channel carried
-two characters.
+With Qwen, the first byte took 351 ms and a complete long answer 876 ms. Reasoning is switched off
+with `chat_template_kwargs: { enable_thinking: false }`. Both models reason by default, and the
+500-token limit would run out before the answer started.
 
 ### What happens when the allowance runs out
 
@@ -59,6 +63,15 @@ is simply how `ask` works, and there is no fault to report.
 cd worker
 npx wrangler login     # once
 npx wrangler deploy
+```
+
+After changing the model, check that it answers and that it still refuses off-topic questions:
+
+```sh
+ask() { curl -sN https://khchao-ask.khchao.workers.dev -H 'origin: https://khchao.com' \
+  -H 'content-type: application/json' -d "{\"question\":\"$1\",\"context\":\"$2\"}"; }
+ask 'What is LiftOn?' 'LiftOn is a genome annotation tool by Kuan-Hao Chao.'
+ask 'What is the capital of France?' ''   # must refuse
 ```
 
 Wrangler prints the deployed URL. It is **live** at `https://khchao-ask.khchao.workers.dev`, wired

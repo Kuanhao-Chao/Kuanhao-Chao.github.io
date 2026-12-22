@@ -6,6 +6,7 @@ import {
   buildContext,
   cleanProse,
   dnaFrame,
+  frameText,
   stripThinking,
   wrapText,
   NEEDS_INDEX,
@@ -536,6 +537,25 @@ describe('wrapText', () => {
   it('leaves a word longer than the budget intact rather than splitting a token', () => {
     const long = 'supercalifragilisticexpialidocious';
     expect(wrapText(long, 10)).toEqual([long]);
+  });
+});
+
+describe('frameText', () => {
+  it('reads both frame shapes, and counts a frame that carries both only once', () => {
+    expect(frameText({ response: 'Hi' })).toBe('Hi');
+    expect(frameText({ choices: [{ delta: { content: 'Hi' } }] })).toBe('Hi');
+    expect(frameText({ response: 'Hi', choices: [{ delta: { content: 'Hi' } }] })).toBe('Hi');
+  });
+  it('ignores reasoning, usage and malformed frames', () => {
+    for (const frame of [
+      { choices: [{ delta: { reasoning_content: 'hmm' } }] },
+      { choices: [{ delta: { reasoning: 'hmm', content: null } }] },
+      { choices: [], usage: { neurons: 5 } },
+      { response: 7 },
+      null,
+      'text',
+    ])
+      expect(frameText(frame)).toBe('');
   });
 });
 

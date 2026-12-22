@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allowsCrawl, robotsRules } from '../../scripts/lib/indexing-html.mjs';
 import { GET as getRobotsTxt } from '../pages/robots.txt.js';
+import { isSitemapPath, noindexPaths } from '../data/indexingPolicy.mjs';
 
 describe('robots.txt crawl policy', () => {
   async function loadRules() {
@@ -30,17 +31,26 @@ describe('robots.txt crawl policy', () => {
     expect(allowsCrawl('/reports/unlisted-report/', rules)).toBe(false);
   });
 
-  it('allows downloads HTML to expose noindex while blocking figure PDFs, zips, and private paths', async () => {
+  it('allows downloads HTML to expose noindex while blocking figure PDFs and zips', async () => {
     const rules = await loadRules();
     expect(allowsCrawl('/downloads/full-snv-concordance-20260909.html', rules)).toBe(true);
     expect(
       allowsCrawl('/downloads/full-snv-concordance-20260910-r2/figures/main01_progress.pdf', rules)
     ).toBe(false);
     expect(allowsCrawl('/downloads/full-snv-concordance-20260909.zip', rules)).toBe(false);
-    expect(allowsCrawl('/housewarming/', rules)).toBe(false);
-    expect(allowsCrawl('/thesis-defense/', rules)).toBe(false);
-    expect(allowsCrawl('/wedding/', rules)).toBe(false);
-    expect(allowsCrawl('/photos/', rules)).toBe(false);
-    expect(allowsCrawl('/logo-options/', rules)).toBe(false);
+  });
+
+  it('lets crawlers read noindex on personal pages, and never names those pages', async () => {
+    const res = await getRobotsTxt({
+      site: new URL('https://khchao.com'),
+    } as Parameters<typeof getRobotsTxt>[0]);
+    const text = await res.text();
+    const rules = robotsRules(text);
+    expect(noindexPaths).toHaveLength(5);
+    for (const path of noindexPaths) {
+      expect(allowsCrawl(path, rules), path).toBe(true);
+      expect(text).not.toContain(path.replaceAll('/', ''));
+      expect(isSitemapPath(path), path).toBe(false);
+    }
   });
 });

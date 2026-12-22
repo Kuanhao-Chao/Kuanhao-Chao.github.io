@@ -80,6 +80,16 @@
 .gb-page .gb-panel input[type='checkbox'] { accent-color: var(--color-accent); }
 .gb-page .gb-panel input[type='range'] { accent-color: var(--color-accent); }
 .gb-page .gb-panel__note { font-size: 0.72rem; line-height: 1.6; }
+/* Heights the script sets once the data is in (IDEO_H, MINIMAP_H and the default lanes). An unsized
+   canvas is as tall as half its width, so without these everything below the header jumped as the
+   genome loaded: layout shift 0.21 on a phone and 0.46 on a desktop. The script's inline height
+   wins, so other lane sets are unaffected. */
+.gb-page .gb-ideo { height: 26px; }
+.gb-page .gb-mini { height: 30px; }
+.gb-page .gb-track { height: 283px; }
+/* The link's text and the lane list also arrive with the data. */
+.gb-page .gb-deep { min-height: 26px; }
+.gb-page [data-gb-panel]:empty + .gb-panel__note { visibility: hidden; }
 .gb-page .gb-track { touch-action: pan-y pinch-zoom; }
 .gb-page .gb-mini, .gb-page .gb-ideo { touch-action: pan-y pinch-zoom; }
 .gb-page .gb-motif { position: static; width: 100%; max-width: none; margin-top: 12px; box-shadow: none; border: 1px solid var(--color-accent); background: var(--color-bg); }

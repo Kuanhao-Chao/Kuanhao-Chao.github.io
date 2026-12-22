@@ -1,7 +1,7 @@
 /**
  * khchao-ask — the free chatbot behind `ask` in the /terminal/ shell.
  *
- * Runs Qwen3 30B A3B on Cloudflare Workers AI. There is **no API key**: the `AI`
+ * Runs Gemma 4 26B A4B on Cloudflare Workers AI. There is **no API key**: the `AI`
  * binding is ambient, so nothing secret exists in this repo to leak. On the Workers
  * *Free* plan the daily Neuron allowance is a hard ceiling rather than a bill — the
  * worst case is a failed request, not an invoice.
@@ -9,7 +9,13 @@
  * Deploy:  cd worker && npx wrangler deploy
  */
 
-const MODEL = '@cf/qwen/qwen3-30b-a3b-fp8';
+/**
+ * Tried in order. Cloudflare retires models: the first one here, Qwen3 30B, was withdrawn on
+ * 2026-11-20 and `ask` answered 503 until somebody noticed. A second model from another vendor
+ * keeps it working through the next retirement. A request only fails over when the call itself is
+ * refused, before anything has streamed.
+ */
+const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash'];
 
 const ALLOWED_ORIGINS = new Set([
   'https://khchao.com',
@@ -28,7 +34,7 @@ const MAX_TOKENS = 500;
  * It used to be the last of four bullets ("Decline anything unrelated ... in one short
  * sentence") and the model simply ignored it: asked "what is the capital of France?"
  * through the site's own terminal, it answered "The capital of France is Paris."
- * `/no_think` removes the deliberation that might otherwise have caught the conflict,
+ * Reasoning is off, which removes the deliberation that might have caught the conflict,
  * so a soft rule buried at the bottom of a list does not survive. Stating the
  * constraint first, giving it precedence explicitly, and supplying the exact words to
  * refuse with is what makes it stick.
@@ -61,7 +67,12 @@ interface Env {
   AI: {
     run: (
       model: string,
-      input: { messages: { role: string; content: string }[]; max_tokens?: number; stream?: boolean }
+      input: {
+        messages: { role: string; content: string }[];
+        max_completion_tokens?: number;
+        chat_template_kwargs?: { enable_thinking?: boolean };
+        stream?: boolean;
+      }
     ) => Promise<ReadableStream>;
   };
   ASK_LIMIT: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
@@ -112,25 +123,34 @@ export default {
       { role: 'system', content: SYSTEM },
       {
         role: 'user',
-        // `/no_think` suppresses Qwen3's reasoning block; the client strips any
-        // residual <think>…</think> as a belt-and-braces second line of defence.
-        content: `CONTEXT:\n${context.slice(0, MAX_CONTEXT)}\n\nQUESTION: ${question} /no_think`,
+        content: `CONTEXT:\n${context.slice(0, MAX_CONTEXT)}\n\nQUESTION: ${question}`,
       },
     ];
 
-    try {
-      const stream = await env.AI.run(MODEL, { messages, max_tokens: MAX_TOKENS, stream: true });
-      return new Response(stream, {
-        headers: {
-          'content-type': 'text/event-stream',
-          'cache-control': 'no-store',
-          ...corsFor(origin),
-        },
-      });
-    } catch (error) {
-      // Most likely the daily Neuron allowance. Say so honestly; the terminal falls
-      // back to its own offline answer either way.
-      return fail(503, `model unavailable: ${(error as Error).message ?? 'unknown'}`, origin);
+    let reason = 'unknown';
+    for (const model of MODELS) {
+      try {
+        const stream = await env.AI.run(model, {
+          messages,
+          max_completion_tokens: MAX_TOKENS,
+          // Reasoning is on by default for both models and would spend the whole token budget
+          // before the answer starts. The client also drops any reasoning that still arrives.
+          chat_template_kwargs: { enable_thinking: false },
+          stream: true,
+        });
+        return new Response(stream, {
+          headers: {
+            'content-type': 'text/event-stream',
+            'cache-control': 'no-store',
+            ...corsFor(origin),
+          },
+        });
+      } catch (error) {
+        reason = (error as Error).message ?? reason;
+      }
     }
+    // Most likely the daily Neuron allowance, or both models retired. Say so honestly; the
+    // terminal falls back to its own offline answer either way.
+    return fail(503, `model unavailable: ${reason}`, origin);
   },
 };

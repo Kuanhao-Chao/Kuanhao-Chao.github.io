@@ -482,7 +482,22 @@ export function wrapText(text: string, width = 76): string[] {
   return out;
 }
 
-/** Qwen3 emits a reasoning block unless suppressed; never show it to the visitor. */
+/**
+ * The answer text in one streamed frame. Workers AI has two shapes: older models put it on a
+ * top-level `response`, newer ones only on `choices[0].delta.content`, and some send both. A frame
+ * that carries reasoning has neither, so thinking is skipped without being parsed.
+ */
+export function frameText(frame: unknown): string {
+  const f = frame as {
+    response?: unknown;
+    choices?: { delta?: { content?: unknown } }[];
+  } | null;
+  if (typeof f?.response === 'string' && f.response) return f.response;
+  const content = f?.choices?.[0]?.delta?.content;
+  return typeof content === 'string' ? content : '';
+}
+
+/** Some models write their reasoning into the answer as a block; never show it to the visitor. */
 export function stripThinking(text: string): string {
   return text
     .replace(/<think>[\s\S]*?<\/think>/gi, '')

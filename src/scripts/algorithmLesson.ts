@@ -1,5 +1,6 @@
 import { runAlgorithmLesson } from '../lib/algorithmLessonRuns';
 import { graphConnection } from '../lib/algorithmLessons/common';
+import { setLabel } from '../lib/domLabel';
 import { LessonPlayback } from '../lib/lessonPlayback';
 import type {
   LessonRun,
@@ -359,7 +360,7 @@ function init(root: HTMLElement) {
     }
   }
   function transport() {
-    play.textContent = playback.playing ? 'Pause' : 'Play';
+    setLabel(play, playback.playing ? 'Pause' : 'Play');
     play.disabled = !playback.valid;
     q<HTMLButtonElement>('[data-lesson-previous]').disabled =
       !playback.valid || playback.index === 0;

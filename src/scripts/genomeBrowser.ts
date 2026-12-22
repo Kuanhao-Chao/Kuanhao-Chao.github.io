@@ -3362,6 +3362,12 @@ export function initGenomeBrowser(host: HTMLElement): void {
   function showMotif(name: string, start: number, end: number): void {
     const box = $('[data-gb-motif]');
     if (!box) return;
+    // An embedded browser starts loading its motifs on first use, so a quick tap can get here
+    // first. Without this the card would say the factor has no known motif.
+    if (!motifs && !supplementalSettled) {
+      void loadSupplemental().then(() => { if (!disposed) showMotif(name, start, end); });
+      return;
+    }
     const entry = motifs?.factors[name];
     box.textContent = '';
     box.removeAttribute('hidden');
@@ -4919,20 +4925,31 @@ export function initGenomeBrowser(host: HTMLElement): void {
       });
     });
 
-    loadSupplemental();
+    // The full page is a search tool, so its gene index loads with it. An embedded browser (the
+    // homepage) has no search box: there the index and the motifs only fill in a gene or motif
+    // card, so they wait for a sign that someone is using it. They were 120 KB of the homepage's
+    // first load for every visitor.
+    if (host.dataset.gbMinimal !== '1') void loadSupplemental();
+    else
+      for (const type of ['pointerenter', 'pointerdown', 'focusin'] as const)
+        host.addEventListener(type, () => void loadSupplemental(), { once: true, passive: true });
   }
 
-  function loadSupplemental(): void {
-    if (!searchIndex) void fetchResource<SearchIndex>(`${DATA}/search.json`).then((s) => {
-      if (disposed) return;
-      searchIndex = s;
-      host.dataset.gbSearch = String(s?.genes.length ?? 0);
-    });
-    if (!motifs) void fetchResource<MotifFile>(`${DATA}/motifs.json`).then((m) => {
-      if (disposed) return;
-      motifs = m;
-      host.dataset.gbMotifs = String(Object.keys(m?.factors ?? {}).length);
-    });
+  let supplementalSettled = false;
+  async function loadSupplemental(): Promise<void> {
+    await Promise.all([
+      searchIndex ? null : fetchResource<SearchIndex>(`${DATA}/search.json`).then((s) => {
+        if (disposed) return;
+        searchIndex = s;
+        host.dataset.gbSearch = String(s?.genes.length ?? 0);
+      }),
+      motifs ? null : fetchResource<MotifFile>(`${DATA}/motifs.json`).then((m) => {
+        if (disposed) return;
+        motifs = m;
+        host.dataset.gbMotifs = String(Object.keys(m?.factors ?? {}).length);
+      }),
+    ]);
+    supplementalSettled = true;
   }
   const startBoot = () => void boot().catch((e) => {
     resources.failures.set(`${DATA}/index.json`, String(e)); updateResourceStatus();
@@ -4940,7 +4957,7 @@ export function initGenomeBrowser(host: HTMLElement): void {
   $('[data-gb-retry]')?.addEventListener('click', () => {
     resources.retry();
     if (!index) startBoot();
-    else { loadSupplemental(); schedule(); }
+    else { void loadSupplemental(); schedule(); }
   });
   startBoot();
 

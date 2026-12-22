@@ -29,6 +29,7 @@ import {
   prompt,
   shortCwd,
   stageLine,
+  frameText,
   stripThinking,
   suggest,
   wrapText,
@@ -71,7 +72,7 @@ const THROTTLE_COOLDOWN_MS = 60_000;
 /**
  * Deadlines: one to the first body chunk, one for the whole stream.
  *
- * 8s is a ceiling on a *legitimate* first token — Qwen3 30B usually starts in one to
+ * 8s is a ceiling on a *legitimate* first token — a model usually starts in one to
  * three seconds, and a cold start adds a little — not a guess at how long a visitor
  * will sit still. Anything past it is a stall, and the old single 20s abort made a
  * stalled endpoint feel like a hung page.
@@ -601,17 +602,9 @@ export function initTerminal(
           const payload = line.slice(5).trim();
           if (!payload || payload === '[DONE]') continue;
           try {
-            /*
-             * Workers AI frames are OpenAI chat-completion shaped — `choices[].delta`,
-             * a `usage` block, and an anti-buffering padding field — with the answer
-             * text *also* mirrored onto a top-level `response`. Reading `response` is
-             * both the simplest and the safest cut: Qwen3's reasoning arrives on its
-             * own `delta.reasoning` channel whose frames carry no `response` at all,
-             * so thinking is skipped here without any parsing of its own.
-             */
-            const frame = JSON.parse(payload) as { response?: string };
-            if (frame.response) {
-              text += frame.response;
+            const added = frameText(JSON.parse(payload));
+            if (added) {
+              text += added;
               paint();
             }
           } catch {

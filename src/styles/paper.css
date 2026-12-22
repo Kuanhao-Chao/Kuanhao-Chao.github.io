@@ -246,6 +246,7 @@
 }
 
 .paper-card-summary {
+  max-width: var(--measure);
   margin: 0 0 0.75rem 0;
   font-size: var(--fs-small, 0.9375rem);
   color: var(--color-muted);
@@ -253,6 +254,7 @@
 }
 
 .paper-card-highlights {
+  max-width: var(--measure);
   margin: 0 0 0.75rem 0;
   padding-left: 1.25rem;
   font-size: var(--fs-small, 0.9375rem);

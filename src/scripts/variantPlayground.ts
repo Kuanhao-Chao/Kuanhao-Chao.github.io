@@ -104,6 +104,7 @@ import {
   decodePackedPlane,
   decodePackedRows,
 } from '../lib/shorkieModel';
+import { setLabel } from '../lib/domLabel';
 
 
 interface Motif {
@@ -4439,7 +4440,7 @@ export function initVariantPlayground(root: ParentNode = document) {
     const v = Number(scrubInput.value) / 1000;
     if (flow?.isPlaying()) {
       flow.setPlaying(false);
-      if (playBtn) { playBtn.textContent = '▶ Play'; playBtn.setAttribute('aria-pressed', 'false'); }
+      if (playBtn) { setLabel(playBtn, '▶ Play'); playBtn.setAttribute('aria-pressed', 'false'); }
     }
     flow?.setScrub(v);
   });
@@ -4449,7 +4450,7 @@ export function initVariantPlayground(root: ParentNode = document) {
     const next = !flow.isPlaying();
     flow.setPlaying(next);
     const on = flow.isPlaying();
-    playBtn.textContent = on ? '❙❙ Pause' : '▶ Play';
+    setLabel(playBtn, on ? '❙❙ Pause' : '▶ Play');
     playBtn.setAttribute('aria-pressed', String(on));
     // Reduced motion refuses to sweep and jumps to the finished state; the slider must follow.
     if (next && !on && scrubInput) scrubInput.value = '1000';

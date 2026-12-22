@@ -95,6 +95,7 @@ const searchText = `${d.title} ${entry.body ?? ''} ${d.location ?? ''}`.toLowerC
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
   .news-text {
+    max-width: var(--measure);
     font-size: var(--fs-body);
   }
   .news-text :global(p) {
