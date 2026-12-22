@@ -3229,6 +3229,19 @@ they all import.
   before the copy was removed. A drifted shuffle is invisible — it still returns a plausible
   sequence, just one that preserves the wrong thing.
 
+### Share pictures (`scripts/gen-og-cards.mjs`)
+
+- **The sixteen game pages had none**, so a link to one showed whatever the platform picked. They
+  have their own cards now, each drawing that game's real logo: `gameLogo(name)` reads the SVG out
+  of `src/components/games/<Name>Logo.astro` rather than redrawing it, so a card cannot disagree
+  with the page it points at.
+- **The old `wrapLines` dropped whatever did not fit and said nothing.** Nearly every card ended
+  mid-phrase — the CV card finished at "(Alphabet) ·" — and no check could see it, because a card is
+  a picture. It now fits as many lines as there is room for, breaks on words, and *reports* what it
+  had to cut. One title is still shortened (CHESS 3), which the run prints.
+- Regenerating is cheap and all 58 existing cards were rewritten with the fix, so a diff on
+  `public/og/` after a copy change is expected rather than suspicious.
+
 ### Contrast, tap targets and heading levels
 
 December 2026, measured with a scanner that composites every ancestor's background and opacity

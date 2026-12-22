@@ -5,7 +5,7 @@
 // Writes into public/og/**/*.jpg (committed; CI does not run this script).
 
 import sharp from 'sharp';
-import { mkdirSync, existsSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCollectionFrontmatter } from './lib/content-frontmatter.mjs';
@@ -38,30 +38,21 @@ function escapeXml(str) {
     .replaceAll("'", '&apos;');
 }
 
-function wrapLines(text, maxChars, maxLines = 3) {
-  const words = String(text).replace(/\s+/g, ' ').trim().split(' ');
-  const lines = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxChars) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length === maxLines - 1) break;
-    }
+const cutShort = [];
+
+/** Break text into lines, ending with "…" only when it needs more than `maxLines`. */
+function wrapLines(text, maxChars, maxLines = Infinity) {
+  const lines = [''];
+  for (const word of String(text).trim().split(/\s+/)) {
+    const line = `${lines.at(-1)} ${word}`.trim();
+    if (line.length <= maxChars || !lines.at(-1)) lines[lines.length - 1] = line;
+    else lines.push(word);
   }
-  const remainingStart = lines.join(' ').length + (lines.length ? 1 : 0);
-  const rest = String(text).replace(/\s+/g, ' ').trim().slice(remainingStart);
-  if (lines.length === maxLines - 1 && rest.length > maxChars) {
-    const cut = rest.slice(0, maxChars - 1);
-    const sp = cut.lastIndexOf(' ');
-    lines.push(`${(sp > 10 ? cut.slice(0, sp) : cut).replace(/[,;:\-—.\s]+$/, '')}…`);
-  } else if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  return lines.slice(0, maxLines);
+  if (lines.length <= maxLines) return lines;
+  cutShort.push(text);
+  let last = lines[maxLines - 1];
+  if (last.length >= maxChars) last = last.slice(0, last.lastIndexOf(' '));
+  return [...lines.slice(0, maxLines - 1), `${last.replace(/[,;:\-—.\s]+$/, '')}…`];
 }
 
 // Pre-render compact circular author avatar for the footer badge.
@@ -75,24 +66,28 @@ const avatarBuf = await sharp(PORTRAIT)
   .png()
   .toBuffer();
 
-async function renderCard({ outPath, eyebrow, title, subtitle, badge, logoPath }) {
+async function renderCard({ outPath, eyebrow, title, subtitle, badge, logo }) {
   const fullPath = join(PUBLIC_OG, outPath);
   mkdirSync(dirname(fullPath), { recursive: true });
 
-  const hasLogo = Boolean(logoPath && existsSync(logoPath));
-  const titleMaxChars = hasLogo ? 24 : 31;
-  const titleLines = wrapLines(title, titleMaxChars, 3);
-  const titleSize = titleLines.length >= 3 ? 46 : titleLines.length === 2 ? 54 : 60;
+  const hasLogo = Buffer.isBuffer(logo) || existsSync(logo ?? '');
+  let titleLines = wrapLines(title, hasLogo ? 24 : 31);
+  let titleSize = titleLines.length >= 3 ? 46 : titleLines.length === 2 ? 54 : 60;
+  if (titleLines.length > 3) {
+    titleLines = wrapLines(title, hasLogo ? 34 : 40, 4);
+    titleSize = 36;
+  }
   const titleLineHeight = Math.round(titleSize * 1.18);
-  const titleStartY = 205;
+  const titleStartY = 212;
 
   const subStartY = titleStartY + titleLines.length * titleLineHeight + 24;
-  const subLines = wrapLines(subtitle, hasLogo ? 44 : 62, 2);
+  // As many lines as fit above the footer band.
+  const subLines = wrapLines(subtitle, hasLogo ? 58 : 62, Math.floor((470 - subStartY) / 32) + 1);
 
   const composites = [];
 
   if (hasLogo) {
-    const logoResized = await sharp(logoPath)
+    const logoResized = await sharp(logo)
       .resize(260, 180, { fit: 'inside', withoutEnlargement: true })
       .png()
       .toBuffer();
@@ -123,7 +118,7 @@ async function renderCard({ outPath, eyebrow, title, subtitle, badge, logoPath }
       </g>`;
 
   const badgeSvg = badge
-    ? `<rect x="82" y="84" width="${Math.min(460, Math.max(150, badge.length * 13 + 38))}" height="38" rx="19" fill="${C.accentSoft}"/>
+    ? `<rect x="82" y="84" width="${Math.max(150, badge.length * 13 + 38)}" height="38" rx="19" fill="${C.accentSoft}"/>
        <text x="102" y="109" font-size="18" font-weight="700" letter-spacing="1.8" fill="${C.accent}">${escapeXml(badge.toUpperCase())}</text>`
     : `<text x="82" y="112" font-size="21" font-weight="700" letter-spacing="3.2" fill="${C.accent}">${escapeXml(eyebrow.toUpperCase())}</text>`;
 
@@ -166,6 +161,37 @@ async function renderCard({ outPath, eyebrow, title, subtitle, badge, logoPath }
     ])
     .jpeg({ quality: 84, mozjpeg: true })
     .toFile(fullPath);
+}
+
+/** Mix two #rrggbb colors the way CSS `color-mix(in srgb, a share%, b)` does. */
+const mix = (a, share, b) =>
+  `#${[1, 3, 5]
+    .map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (100 - share)) / 100))
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')}`;
+
+/** A game's logo as a standalone SVG, from the component its page draws (light theme colors). */
+function gameLogo(name) {
+  const read = (file) => readFileSync(join(ROOT, 'src/components/games', `${file}.astro`), 'utf8');
+  const logo = read(`${name}Logo`);
+  const accent = logo.match(/accent="(#[0-9a-f]{6})"/i)[1];
+  const frame = read('GameIconFrame').match(/<title>[\s\S]*<\/svg>/)[0].replace('<title>{label}</title>', '');
+  // The mixes are GameIconFrame's own.
+  const colors = {
+    accent,
+    deep: mix(accent, 58, '#17252c'),
+    mid: mix(accent, 72, '#ffffff'),
+    light: mix(accent, 20, '#ffffff'),
+    plate: mix(accent, 12, '#ffffff'),
+    border: mix(accent, 24, '#e5e4df'),
+  };
+  const drawing = logo.match(/<GameIconFrame[^>]*>([\s\S]*)<\/GameIconFrame>/)[1];
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="180" height="180">${frame.replace('<slot />', drawing)}`.replace(
+      /var\(--gi-(\w+)\)/g,
+      (_, key) => colors[key]
+    )
+  );
 }
 
 const cards = [
@@ -269,7 +295,7 @@ const cards = [
     title: 'Shorkie Lab — Expression & Constraint',
     subtitle: 'Run Shorkie and Shorkie_LM directly in WebAssembly ONNX to interpret yeast regulatory code.',
     badge: 'Shorkie Lab',
-    logoPath: join(LOGO_DIR, 'shorkie.png'),
+    logo: join(LOGO_DIR, 'shorkie.png'),
   },
   {
     outPath: 'labs/shorkie.jpg',
@@ -277,7 +303,7 @@ const cards = [
     title: 'Shorkie: Edit DNA & Inspect Layer Activations',
     subtitle: '14M-parameter fungal sequence-to-function model running live in the browser with RNA-seq tracks.',
     badge: 'ONNX Web',
-    logoPath: join(LOGO_DIR, 'shorkie.png'),
+    logo: join(LOGO_DIR, 'shorkie.png'),
   },
   {
     outPath: 'labs/genome.jpg',
@@ -285,7 +311,7 @@ const cards = [
     title: 'Yeast Genome Browser under Shorkie & Shorkie_LM',
     subtitle: 'Compare predicted expression, masked LM sequence constraint, phastCons conservation, and genes.',
     badge: 'Genome Browser',
-    logoPath: join(LOGO_DIR, 'shorkie.png'),
+    logo: join(LOGO_DIR, 'shorkie.png'),
   },
   {
     outPath: 'labs/shorkie-lm.jpg',
@@ -293,7 +319,7 @@ const cards = [
     title: 'Shorkie_LM: Base-Pair Sequence Constraint',
     subtitle: 'Inspect four-way nucleotide probability distributions across 16,384-bp yeast regulatory windows.',
     badge: 'Shorkie_LM',
-    logoPath: join(LOGO_DIR, 'shorkie.png'),
+    logo: join(LOGO_DIR, 'shorkie.png'),
   },
   {
     outPath: 'labs/attention.jpg',
@@ -301,7 +327,7 @@ const cards = [
     title: 'DNA Attention & Receptive Field Studio',
     subtitle: 'Multi-head self-attention heatmaps, enhancer-to-TSS dependency tracing, and receptive field ladders.',
     badge: 'Shorkie Lab',
-    logoPath: join(LOGO_DIR, 'shorkie.png'),
+    logo: join(LOGO_DIR, 'shorkie.png'),
   },
   {
     outPath: 'labs/nn-lab.jpg',
@@ -391,6 +417,34 @@ const cards = [
   },
 ];
 
+// Games
+const game = (slug, logo, eyebrow, title, subtitle, badge = 'Games') =>
+  cards.push({
+    outPath: `games/${slug}.jpg`,
+    eyebrow,
+    title,
+    subtitle,
+    badge,
+    logo: logo.endsWith('.png') ? join(ROOT, 'public/apps', logo) : gameLogo(logo),
+  });
+game('2048', 'Game2048', 'Number puzzle', '2048', 'Slide matching tiles together and build toward 2048, on three board sizes with full undo.');
+game('tetris', 'Tetris', 'Falling blocks', 'Tetris', 'With hold, a ghost piece, and keyboard, touch or gesture controls.');
+game('minesweeper', 'Minesweeper', 'Logic puzzle', 'Minesweeper', 'Clear the minefield from number clues. The first click is always safe.');
+game('chinese-chess', 'ChineseChess', 'Board game', 'Chinese Chess (Xiangqi)', 'Play a friend or the computer, with every move checked and written down.');
+game('snake', 'Snake', 'Arcade', 'Snake', 'A nucleotide serpent collects DNA bases in six pixel-art gardens.');
+game('dino-run', 'DinoRun', 'Runner', 'Dino Run', 'Run along a genomic track, jump over mutations and duck under splice arches.');
+game('genome-jumper', 'GenomeJumper', 'Endless jumper', 'Genome Jumper', 'Climb chromatin platforms and collect ribonucleotides as you go.');
+game('jetpack-joyride', 'JetpackJoyride', 'Arcade', 'Jetpack Joyride', 'Fly through six pixel-art routes, dodge the hazards and collect bases.');
+game('100-floor-descent', 'FloorDescent', 'Platform game', '100-Floor Descent', 'Drop from platform to platform down a cave, in English or Traditional Chinese.');
+game('crispr-commander', 'CrisprCommander', 'Molecular arcade', 'CRISPR Commander', 'Match the PAM, choose Cas9 or Cas12a, and cut viral DNA to protect the cell.');
+game('phage-defense', 'PhageDefense', 'Tower defense', 'Phage Defense', 'Place molecular defenses, manage ATP, and protect a bacterium through fifteen waves.');
+game('proofreader', 'Proofreader', '3D shooter', 'Proofreader', 'Six genome-maintenance missions through 3D biotech laboratories.');
+game('proofreader-classic', 'ProofreaderClassic', 'Pixel-art shooter', 'Proofreader Classic', 'The edition from before 3D: six sectors, or one endless run.');
+game('bay-route', 'BayRoute', 'Pathfinding lab', 'BayRoute', 'Compare Dijkstra, A*, BFS and other route-finding algorithms on worked examples and city roads.', 'Learning tool');
+const lantern = 'little-light-below/icon.png';
+game('little-light-below-support', lantern, 'Help and support', 'Little Light Below', 'Controls, saved games and contact details for the cave adventure 光落深境.');
+game('little-light-below-privacy', lantern, 'Privacy policy', 'Little Light Below', 'The cave adventure 光落深境 works offline, with no accounts and no tracking.');
+
 // Live posts
 const postLogoMap = {
   lifton: 'lifton.png',
@@ -407,7 +461,7 @@ for (const { slug, data } of readCollectionFrontmatter('posts').filter(({ data }
     title: data.title,
     subtitle: data.description,
     badge: 'Blog Post',
-    logoPath: logoFile ? join(LOGO_DIR, logoFile) : undefined,
+    logo: logoFile ? join(LOGO_DIR, logoFile) : undefined,
   });
 }
 
@@ -440,4 +494,5 @@ for (const card of cards) {
   await renderCard(card);
 }
 
+if (cutShort.length) console.log(`Cut short:\n  ${cutShort.join('\n  ')}`);
 console.log(`Generated ${cards.length} 1200x630 OG cards in public/og/`);
