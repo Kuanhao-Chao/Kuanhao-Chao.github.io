@@ -3329,6 +3329,11 @@ this work, which is the only proof that any of them bites.
   `/news/` and `/fun-lab/` spent 2.0 s with their text invisible. `reveal()` now marks everything
   intersecting the first screen visible *before* arming the observers, so a failed or slow script
   leaves a readable page rather than an empty one.
+- **A settled page cannot show you that it was blank.** The first version of that check read the
+  page after it had quietened, where the observers have revealed everything however it got there —
+  it passed with the fix deliberately removed. `audit:load` now holds every `/_astro/*.js` response
+  back and reads the paint the reader actually gets, which fails on three pages of the build this
+  replaced. Measure the moment that was broken, not the one after it.
 - **The dust shapes are built in a module worker** (`src/workers/dustShapes.worker.ts`), with the
   main-thread build kept as the fallback, so the worker carries its own copy of the arithmetic. That
   is why `audit:hero` has two budgets — the page's 20 KB and the worker's 10 KB — rather than one: a

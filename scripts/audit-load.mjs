@@ -97,7 +97,33 @@ async function load(context, path) {
   return { page, requests, errors, scriptBytes: () => scriptBytes };
 }
 
-/** Text already on the first screen must be readable with or without the reveal script. */
+/**
+ * Text already on the first screen must be readable before the scripts arrive, not after.
+ *
+ * Sampling a settled page cannot see this: by then the reveal observers have run and everything is
+ * visible however it got there. The failure being guarded is the two seconds /talks/ spent blank on
+ * a phone, so the scripts are held back and the page is read while they are still in flight -- a
+ * paint the reader really gets. Verified both ways: the pre-December-2026 build, whose pre-paint
+ * script put every section away, fails this on four pages.
+ */
+async function firstScreenBeforeScripts(context, path) {
+  const page = await context.newPage();
+  await page.route('**/_astro/*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    await route.continue();
+  });
+  try {
+    await page.goto(path, { waitUntil: 'commit' });
+    // Long enough for the first paint and the stylesheet, far short of the held-back scripts.
+    await page.waitForTimeout(900);
+    return await firstScreenText(page);
+  } finally {
+    await page.unroute('**/_astro/*.js');
+    await page.close();
+  }
+}
+
+/** Every piece of text on the first screen, with the opacity it is actually painted at. */
 async function firstScreenText(page) {
   return page.evaluate(() => {
     const hidden = [];
@@ -130,12 +156,13 @@ async function auditPage(context, profile, spec) {
       const hit = requests.find((path) => pattern.test(path));
       check(`${scope} defers ${name}`, !hit, `fetched ${hit} on arrival`);
     }
-    const hidden = await firstScreenText(page);
+    const settled = await firstScreenText(page);
+    const early = await firstScreenBeforeScripts(context, spec.path);
     check(
       `${scope} shows its first screen`,
-      hidden.length === 0,
-      `text waiting to be revealed: ${hidden.slice(0, 3).join('; ')}`,
-      `${hidden.length === 0 ? 'nothing' : ''} hidden`
+      settled.length === 0 && early.length === 0,
+      `text waiting to be revealed: ${[...early, ...settled].slice(0, 3).join('; ')}`,
+      `${early.length + settled.length === 0 ? 'nothing hidden, with the scripts held back or run' : ''}`
     );
     const { elements, height } = await page.evaluate(() => ({
       elements: document.querySelectorAll('*').length,
