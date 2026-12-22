@@ -199,8 +199,8 @@
   font-weight: 700;
   padding: 0.18rem 0.5rem;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: color-mix(in srgb, var(--color-accent) 85%, var(--color-ink));
   font-family: var(--font-mono, monospace);
   border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
 }
@@ -557,7 +557,7 @@
   border-bottom-color: color-mix(in srgb, #8b5cf6 15%, var(--color-rule));
 }
 .paper-callout.callout-math .paper-callout-title {
-  color: #8b5cf6;
+  color: color-mix(in srgb, #8b5cf6 65%, var(--color-ink));
 }
 
 .paper-callout.callout-warning {
@@ -568,7 +568,7 @@
   border-bottom-color: color-mix(in srgb, #ef4444 15%, var(--color-rule));
 }
 .paper-callout.callout-warning .paper-callout-title {
-  color: #ef4444;
+  color: color-mix(in srgb, #ef4444 65%, var(--color-ink));
 }
 
 .paper-callout.callout-biology {
@@ -578,8 +578,9 @@
   border-right-color: color-mix(in srgb, #10b981 15%, var(--color-rule));
   border-bottom-color: color-mix(in srgb, #10b981 15%, var(--color-rule));
 }
+/* The hue mixed with the text color: legible on the tint in every theme. */
 .paper-callout.callout-biology .paper-callout-title {
-  color: #10b981;
+  color: color-mix(in srgb, #10b981 50%, var(--color-ink));
 }
 
 /* KaTeX Formula Display & Containers.

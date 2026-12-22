@@ -357,6 +357,9 @@ a.term-dot:focus-visible {
 
 .term-bar-open,
 .term-foot-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   flex: none;
   color: var(--term-accent);
   font-size: 0.86em;

@@ -41,7 +41,7 @@ const searchText = `${d.title} ${d.description} ${d.tags.join(' ')}`.toLowerCase
         {monthDay(d.date)}
       </time>
       <div class="post-body">
-        <h3 class="post-title"><a href={href}>{d.title}</a></h3>
+        <h2 class="post-title"><a href={href}>{d.title}</a></h2>
         <p class="post-line">
           <span class:list={['post-tag', `post-tag--${d.category}`]}>{categoryLabel}</span>
           <span class="post-read">{minutes} min read</span>
@@ -79,11 +79,16 @@ const searchText = `${d.title} ${d.description} ${d.tags.join(' ')}`.toLowerCase
 
   /* ---- Shared between the row and the compact teaser ---- */
   .post-title {
+    margin: 0;
     font-size: var(--fs-item-title);
     font-weight: var(--fw-semibold);
     line-height: 1.35;
+    letter-spacing: 0;
   }
+  /* Vertical padding on an inline link grows what a finger can hit to 24px without moving
+     anything on the page. */
   .post-title a {
+    padding-block: 0.1rem;
     color: var(--color-ink);
   }
   .post-title a:hover {

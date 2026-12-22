@@ -604,9 +604,9 @@ const sections = [
     background: var(--color-ink);
     color: var(--color-bg);
   }
+  /* No dimming: the smaller size is the hierarchy, and this sits on the dark tab too. */
   .cv-tab-pages {
     font-size: 0.8125rem;
-    opacity: 0.72;
     font-variant-numeric: tabular-nums;
   }
   .cv-downloads {
@@ -782,7 +782,10 @@ const sections = [
     gap: 0.3rem 0.9rem;
     font-size: var(--fs-meta);
   }
+  /* Vertical padding on an inline link grows what a finger can hit to 24px without moving
+     anything on the page. */
   .cv-res-links a {
+    padding-block: 0.12rem;
     color: var(--color-accent);
     font-weight: var(--fw-medium);
   }

@@ -3229,6 +3229,30 @@ they all import.
   before the copy was removed. A drifted shuffle is invisible — it still returns a plausible
   sequence, just one that preserves the wrong thing.
 
+### Contrast, tap targets and heading levels
+
+December 2026, measured with a scanner that composites every ancestor's background and opacity
+rather than reading one declaration:
+
+- **A hue that works as a border or a fill is usually too light as text.** Every faint item found was
+  an accent colour used directly as `color`: the paper callout titles, the venue badges, the fun-lab
+  tags and buttons, the playground's step numbers and `.is-high` cells. The fix is the same each
+  time — `color-mix(in srgb, <hue> 60-70%, var(--color-ink))` keeps the hue and lands above 4.5:1 in
+  every theme, and only the *text* changes, never the fill or the border beside it.
+- **Dimming a whole block dims its heading too.** The OpenSpliceAI ISM figure stepped through its
+  panels with `opacity: 0.55`, which took the labels with it. The step now tints the panel's
+  background and dims the *picture* alone (`--dim` on the `<img>`), so every label stays readable at
+  every step.
+- **Vertical padding on an inline link grows what a finger can hit without moving the page.** It does
+  not change the line box, so `.cv-res-links a`, `.post-title a`, `.pub-title a` and the background
+  links on the homepage reach 24 px with no visible change at all. Where the link is a flex child
+  (the terminal's "full screen" chip, the lab's `.vp-sub` links) it needs `min-height: 24px` and
+  `inline-flex` instead.
+- **The list pages carry only an `<h1>`, so their rows must be `<h2>`.** `/posts/` and `/talks/` used
+  `<h3>` and skipped a level; the homepage's compact rows sit under a section `<h2>` and stay
+  `<h3>`. The size comes from `.post-title` / `.talk-title`, not from the tag, so nothing moved.
+  `/publications/` was already right: it has a `.visually-hidden` `<h2>` above its list.
+
 ### What a page loads before anyone touches it
 
 December 2026. The homepage shipped 769 KB and 584 ms of blocked time because every heavy module
