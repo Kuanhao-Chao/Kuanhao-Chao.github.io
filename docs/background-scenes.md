@@ -6,7 +6,7 @@ October 2026 update: the default final form is now the published Rap1 sequence l
 
 Open **Appearance** (the theme icon in the header), then **Background**:
 
-- **Diffusion** is the default since December 2026. Fine dust beside the homepage portrait settles into a double helix, a cell, a neural network and a signal track, in a 36-second loop. It belongs to the opening screen and scrolls away with it. Every other page stays plain. See [Diffusion](#diffusion).
+- **Diffusion** is the default since December 2026. Fine dust beside the homepage portrait settles into a double helix, a chromosome, a cell, a neural network and a signal track, in a 45-second loop. It belongs to the opening screen and scrolls away with it. Every other page stays plain. See [Diffusion](#diffusion).
 - **Sequence → Function** was the default from October to December 2026. It follows DNA → RNA splicing → folded protein → cell → splice-aware expression → neural model → Rap1 DNA motif (or the remembered attention alternate). Homepage scrolling guides the seven-form story, with slow motion within settled forms; ordinary content pages show a quiet cell. Its explorer offers animated form buttons, a keyboard-operable scrubber, structure labels, pointer nudges, playback, single step, and reset. It was called Genome → Cell until October 2026; its stored scene id is still `morph`.
 - **Cells** is the living-cell simulation and the homepage DNA ribbon, as before: select it and it stays selected.
 - **Off** hides decorative backgrounds, including the hero ribbon. It is an accessibility control, not an animation.
@@ -56,14 +56,23 @@ Only one ambient renderer runs. Diffusion isn't one of them: it lives in the her
 
 ### What it shows
 
-| Seconds | Shape          | What moves while it rests                                        |
-| ------- | -------------- | ---------------------------------------------------------------- |
-| 0       | Double helix   | It turns about its axis, right-handed                            |
-| 9       | Cell           | The membrane goes round and specks travel out from the nucleus   |
-| 18      | Neural network | One copper pulse crosses it from lower left to upper right       |
-| 27      | Signal track   | Peaks rise and fall slowly, and the tallest tip is copper        |
+| Seconds | Shape          | What moves while it rests                                              |
+| ------- | -------------- | ---------------------------------------------------------------------- |
+| 0       | Double helix   | It turns about its axis, right-handed                                  |
+| 9       | Chromosome     | Its loops sway, it turns a few degrees, and dust runs along the thread |
+| 18      | Cell           | Dust streams round the nucleus and copper specks travel out from it    |
+| 27      | Neural network | One copper pulse crosses it from upper right to lower left             |
+| 36      | Signal track   | Peaks rise and fall slowly, and the tallest tip is copper              |
 
-Each shape rests for 5 seconds and takes 4 to become the next. The dust is the same throughout: 30,720 grains on a computer and 11,264 on a phone. The shapes are drawings. The helix is right-handed and both tracks share their peaks, but sizes and timing are chosen for the page, and the tracks are not data.
+Each shape rests for 5 seconds and takes 4 to become the next. The dust is the same throughout: 30,720 grains on a computer and 11,264 on a phone. The shapes are drawings. The helix is right-handed, the DNA goes round each bead (nucleosome) about 1.65 times to the left, the chromosome's halves are copies, and both tracks share their peaks. Sizes and timing are chosen for the page, and the tracks are not data.
+
+The first three changes tell one story, and each has its own order in `pointAt`:
+
+- **Helix to chromosome:** the lower left end leaves first and winds into beads. The upper right end folds into the X last.
+- **Chromosome to cell:** the view zooms out. The thread and beads run back behind the photo, and the X loosens into the nucleus. The rest of the cell closes in from outside. The X is never drawn inside a finished nucleus, because chromosomes loosen as the nuclear edge forms.
+- **Cell to network:** the cell's edge loosens first. Its nucleus and other parts tighten into the upper right nodes, which is where the copper pulse then starts.
+
+Part of the cell sits behind the photo. `placesOf` looks for the largest cell that keeps its nucleus in full view and at least 65% of its edge on the page, and for the largest chromosome that is in full view.
 
 The scene has to stay quieter than the words next to it. At rest it covers at most 2.5% of the first screen, changes at most 4% of it a second, fills at most 35% of the space round the photo, and never touches text. `audit:hero` measures all four.
 
@@ -71,6 +80,8 @@ The scene has to stay quieter than the words next to it. At rest it covers at mo
 
 - **Grains belong to rows.** In every shape a row follows one curve, stored in two poses that the shape eases between. `buildShapes` writes the curves into a texture and the vertex shader moves the grains along them.
 - **The shader repeats `pointAt`.** Change the two together. `drawStill` calls `pointAt` itself.
+- **A row marked `closed` has to be a true loop**, with the same place at both ends, because nothing fades there.
+- **In the zoom, a grain changes places halfway**, when both its shapes are unseen. Move that moment and grains blink; the unit test catches it.
 - **A grain that reaches the end of its row starts again unseen.** During a change it belongs to two rows, so both have to fade it (`restart`). When only one did, a few grains a frame jumped across the page. The unit test that follows single grains through the whole loop found that.
 - **`HeroArt.astro` passes the boxes of the words**, and the shader thins the dust near them. The photo isn't one of them, because it is opaque and in front.
 - **Paused and reduced motion hold the shape on screen**, which is the helix on a fresh page. Calm runs at 0.6 speed and is paler. Drawing stops when the tab is hidden or the hero is off screen.
@@ -86,9 +97,9 @@ The Pause button under the photo is a shortcut for Motion in Appearance. It goes
 - **WebGL has no pixels to read back** after a frame. The audit compares screenshots with the canvas shown and hidden.
 - **Freeze the clock between those screenshots** (`clock.pauseAt`), since an installed Playwright clock keeps running.
 - **Frames are not motion.** A still picture is redrawn for a resize or a theme, so the audit waits for the loop's own clock (`data-seconds`) to advance.
-- **`khc:dust` jumps to a moment of the loop**: 0 to 3 are the four shapes, and 1.78 is the middle of the change after the cell.
+- **`khc:dust` jumps to a moment of the loop**: 0 to 4 are the five shapes, and 1.78 is the middle of the change after the chromosome.
 
-Measured in December 2026 on an M1 Pro in headless Chromium: 1.3 ms a frame at 1440×900 and double density, and 10.3 KB of compressed code. Phones themselves were not measured.
+Measured in December 2026 on an M1 Pro in headless Chromium: 1.6 ms a frame at 1440×900 and double density, and 14.9 KB of compressed code. Working out the shapes takes about 50 ms when the page opens or its size changes. Phones themselves were not measured.
 
 ## Reading comfort and performance
 

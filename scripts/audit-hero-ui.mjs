@@ -26,12 +26,14 @@ console.log(`[hero-ui] Screenshots: ${artifacts}`);
 // Written out here, not imported, so a change to the page's own numbers has to be made twice.
 const REST = 5;
 const CHANGE = 4;
-const SHAPES = ['helix', 'cell', 'network', 'signal'];
+const SHAPES = ['helix', 'chromosome', 'cell', 'network', 'signal'];
 const FLAG = 'diffusion-1';
 /** Shares of the first screen, in percent. */
 const LIMIT = { cover: 2.5, rest: 4, change: 5, fill: 35 };
-/** Shapes that keep to one path have to leave two of the four corners round the photo quiet. */
-const QUIET = ['helix', 'network'];
+/** Every shape but the signal has to leave two of the four corners round the photo quiet. */
+const QUIET = ['helix', 'chromosome', 'cell', 'network'];
+/** The cell was once so large and pale that it was hard to tell what it was. Its lines have to stay nearly as dark as the helix's. */
+const CELL_INK = 0.9;
 /** The least distance between dust and text, in pixels. */
 const CLEAR = { desktop: 24, phone: 6 };
 const CANVAS = '[data-hero-dust]';
@@ -129,16 +131,18 @@ const share = (a, b) => {
   return (300 * n) / a.data.length;
 };
 
-/** What the dust covers, how close it comes to text, and how much of the space round the photo it fills. */
+/** What the dust covers, how dark its darkest tenth is, how close it comes to text, and how much of the space round the photo it fills. */
 function measure(drawn, empty, { text, photo, left }) {
   const { width, height } = drawn;
   const on = new Uint8Array(width * height);
   let covered = 0;
   let onText = 0;
   let nearest = Infinity;
+  const strength = new Uint32Array(256);
   for (let i = 0; i < on.length; i++) {
     if (!differ(drawn.data, empty.data, i * 3)) continue;
     on[i] = 1;
+    strength[Math.max(...[0, 1, 2].map((c) => Math.abs(drawn.data[i * 3 + c] - empty.data[i * 3 + c])))]++;
     covered++;
     const [x, y] = [i % width, Math.floor(i / width)];
     for (const [l, t, r, b] of text) {
@@ -160,7 +164,10 @@ function measure(drawn, empty, { text, photo, left }) {
       if (n > cell * cell * 0.03) used[corner]++;
     }
   const sum = (v) => v.reduce((a, b) => a + b, 0);
+  let ink = 255;
+  for (let above = 0; ink > 0 && (above += strength[ink]) < covered / 10; ) ink--;
   return {
+    ink,
     cover: (100 * covered) / on.length,
     onText,
     nearest,
@@ -194,6 +201,7 @@ async function drawing(browser, engine, profile, theme) {
     await show(false);
     const empty = await pixels(page);
     await show(true);
+    const ink = {};
     for (const [i, shape] of SHAPES.entries()) {
       await check(`${scope}: ${shape} at rest`, async () => {
         await goTo(page, i);
@@ -203,18 +211,20 @@ async function drawing(browser, engine, profile, theme) {
         const moved = share(drawn, await pixels(page));
         await writeFile(join(artifacts, `${scope.replaceAll('/', '-')}-${shape}.png`), drawn.png);
         const m = measure(drawn, empty, boxes);
-        const note = `covers ${m.cover.toFixed(2)}%, changes ${moved.toFixed(2)}%/s, ${Math.round(m.nearest)}px from text, fills ${Math.round(m.fill)}%, corners ${m.corners.map(Math.round).join('/')}`;
+        const note = `covers ${m.cover.toFixed(2)}%, changes ${moved.toFixed(2)}%/s, ${Math.round(m.nearest)}px from text, fills ${Math.round(m.fill)}%, corners ${m.corners.map(Math.round).join('/')}, ink ${m.ink}`;
+        ink[shape] = m.ink;
         assert.ok(m.cover > 0.25, `nothing to see: ${note}`);
         assert.ok(m.cover <= LIMIT.cover && moved <= LIMIT.rest, note);
         assert.equal(m.onText, 0, `dust on text: ${note}`);
         assert.ok(m.nearest >= CLEAR[profile], `too close to text: ${note}`);
+        if (shape === 'cell') assert.ok(m.ink >= CELL_INK * ink.helix, `paler than the helix (${ink.helix}): ${note}`);
         if (profile === 'desktop') {
           assert.ok(m.fill <= LIMIT.fill, note);
           if (QUIET.includes(shape)) assert.ok(m.corners.filter((c) => c < 12).length >= 2, note);
         }
         return note;
       });
-      await check(`${scope}: ${shape} to ${SHAPES[(i + 1) % 4]}`, async () => {
+      await check(`${scope}: ${shape} to ${SHAPES[(i + 1) % SHAPES.length]}`, async () => {
         await goTo(page, i + (REST + CHANGE / 2 - 0.5) / (REST + CHANGE));
         await page.clock.runFor(50);
         const drawn = await pixels(page);
@@ -481,7 +491,7 @@ async function cost() {
       const run = (n) => {
         const start = performance.now();
         for (let i = 0; i < n; i++) {
-          hero.dispatchEvent(new CustomEvent('khc:dust', { detail: 1.78 }));
+          hero.dispatchEvent(new CustomEvent('khc:dust', { detail: 0.78 })); // The busiest change.
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
         }
         return (performance.now() - start) / n;

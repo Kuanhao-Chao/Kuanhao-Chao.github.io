@@ -1,7 +1,7 @@
 ---
 /**
- * Diffusion: the dust beside the portrait, which settles into a helix, a cell, a network and a signal
- * track. It belongs to the homepage's opening screen and scrolls away with it. `background.ts` owns
+ * Diffusion: the dust beside the portrait, which settles into a helix, a chromosome, a cell, a network
+ * and a signal track. It belongs to the homepage's opening screen and scrolls away with it. `background.ts` owns
  * the visitor's choice of scene and motion; this follows it.
  */
 ---
@@ -156,7 +156,7 @@
       },
       { ...on, passive: true }
     );
-    // Rests at one shape for the audits, which cannot wait for the loop: detail 0 to 3.
+    // Rests at one shape for the audits, which cannot wait for the loop: detail 0 to 4.
     hero.addEventListener('khc:dust', (e) => art?.show((e as CustomEvent<number>).detail), on);
     document.addEventListener(
       'astro:before-swap',
