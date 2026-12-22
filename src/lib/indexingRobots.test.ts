@@ -46,7 +46,9 @@ describe('robots.txt crawl policy', () => {
     } as Parameters<typeof getRobotsTxt>[0]);
     const text = await res.text();
     const rules = robotsRules(text);
-    expect(noindexPaths).toHaveLength(5);
+    // The count is pinned so that adding a page to the list is a deliberate act: the wedding page
+    // was one of five until December 2026, when it was withdrawn.
+    expect(noindexPaths).toHaveLength(4);
     for (const path of noindexPaths) {
       expect(allowsCrawl(path, rules), path).toBe(true);
       expect(text).not.toContain(path.replaceAll('/', ''));
