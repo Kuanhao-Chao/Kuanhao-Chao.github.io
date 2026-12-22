@@ -3229,6 +3229,20 @@ they all import.
   before the copy was removed. A drifted shuffle is invisible — it still returns a plausible
   sequence, just one that preserves the wrong thing.
 
+### Paper summaries and the rest of the site (`src/data/paperLinks.ts`)
+
+The eighteen `/papers/` summaries had no inbound links, so nothing on the site pointed at them and
+nothing they covered pointed back. `PAPER_LINKS` is one list of paper id -> site paths, read in both
+directions by `RelatedReading.astro`, which the paper pages, the publication and post slug routes
+and `DeepDiveLesson.astro` all render. Three things it enforces, because a one-way list rots:
+
+- **The component throws at build time on a path that is not published**, rather than rendering a
+  dead link. `relatedPaths(path)` is the reverse index, built once from the same object.
+- **Every paper is linked from at least two other pages**, asserted in `paperLinks.test.ts`. A paper
+  with one friend is how the old orphan state starts again.
+- The pairs are matched by topic and checked by hand: few pages on this site name these papers, so
+  there is nothing to derive them from.
+
 ### Share pictures (`scripts/gen-og-cards.mjs`)
 
 - **The sixteen game pages had none**, so a link to one showed whatever the platform picked. They

@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
 import Katex from '../../components/Katex.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
 import '../../styles/paper.css';
 import 'katex/dist/katex.min.css';
 import { getPaperPageSeo } from '../../lib/seo';
@@ -267,5 +268,6 @@ const readingTime = "26 min read";
         </p>
       </div>
     </section>
+    <RelatedReading path="/papers/nucleotide-transformer-v3/" />
   </article>
 </BaseLayout>

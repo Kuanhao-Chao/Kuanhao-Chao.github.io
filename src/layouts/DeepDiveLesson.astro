@@ -2,6 +2,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
 import Icon from '../components/Icon.astro';
+import RelatedReading from '../components/RelatedReading.astro';
 import InterviewStudyBar from '../components/deepdive/InterviewStudyBar.astro';
 import { site } from '../data/site';
 import { getDeepDiveSeo } from '../lib/seo';
@@ -398,6 +399,8 @@ const extraLd = [
         </aside>
       )
     }
+
+    <RelatedReading path={`/deep_dives/${entry.id}/`} />
 
     {
       isHub && moduleMap.length > 0 && (

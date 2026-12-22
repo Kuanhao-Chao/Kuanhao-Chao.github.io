@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import EntryLayout from '../../layouts/EntryLayout.astro';
 import Prose from '../../components/Prose.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
 import CitationTools from '../../components/CitationTools.astro';
 import { pubSlug } from '../../lib/slug';
 import { resolveRelatedPosts } from '../../lib/relatedPosts';
@@ -142,6 +143,8 @@ const webPageLd = {
       </details>
     )
   }
+
+  <RelatedReading path={slugPath} />
 </EntryLayout>
 
 <style>

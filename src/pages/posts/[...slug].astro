@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import EntryLayout from '../../layouts/EntryLayout.astro';
 import Prose from '../../components/Prose.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
 import { fullDate, readingTime } from '../../lib/format';
 import { makeScholarMeta, referenceLabel, referenceLd, referenceUrl } from '../../lib/scholar';
 import { site } from '../../data/site';
@@ -168,6 +169,8 @@ const breadcrumbs = [
       </ul>
     )
   }
+
+  <RelatedReading path={`/posts/${entry.id}/`} />
 </EntryLayout>
 
 <style>

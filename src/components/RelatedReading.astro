@@ -1,0 +1,91 @@
+---
+/**
+ * Links between a paper summary and the publications, posts and lessons on the same subject.
+ * The pairs live in src/data/paperLinks.ts; this shows whichever side `path` is not.
+ */
+import { getCollection } from 'astro:content';
+import { PAPERS } from '../data/papers';
+import { relatedPaths } from '../data/paperLinks';
+import { hasPublicationDetail } from '../lib/publicationMetadata';
+import { pubSlug } from '../lib/slug';
+
+interface Props {
+  path: string;
+}
+const { path } = Astro.props;
+const paths = relatedPaths(path);
+const onPaper = path.startsWith('/papers/');
+
+type Page = { title: string; note: string };
+const pages = new Map<string, Page>();
+if (paths.length && onPaper) {
+  for (const { id, data } of await getCollection('publications', (e) => hasPublicationDetail(e.data)))
+    pages.set(`/publications/${pubSlug(id)}/`, { title: data.title, note: 'My publication' });
+  for (const { id, data } of await getCollection('posts', (e) => !e.data.draft))
+    pages.set(`/posts/${id}/`, { title: data.title, note: 'My post' });
+  for (const { id, data } of await getCollection('deepDives', (e) => !e.data.draft))
+    pages.set(`/deep_dives/${id}/`, { title: data.title, note: 'Lesson' });
+} else {
+  for (const paper of PAPERS) pages.set(paper.href, { title: paper.title, note: paper.tag });
+}
+
+const links = paths.map((href) => {
+  const page = pages.get(href);
+  if (!page) throw new Error(`paperLinks.ts links ${path} with ${href}, which is not a published page`);
+  return { href, ...page };
+});
+---
+
+{
+  links.length > 0 && (
+    <aside class="related" aria-labelledby="related-reading">
+      <h2 id="related-reading">{onPaper ? 'Related on this site' : 'Related paper summaries'}</h2>
+      <ul>
+        {links.map(({ href, title, note }) => (
+          <li>
+            <a href={href}>{title}</a>
+            <span>{note}</span>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  )
+}
+
+<style>
+  .related {
+    max-width: var(--measure);
+    margin-block: var(--space-10);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-rule);
+  }
+  .related h2 {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    border: 0;
+    font-size: var(--fs-h3);
+  }
+  .related ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .related li {
+    margin: 0;
+    padding: var(--space-2) 0;
+  }
+  .related a {
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .related span {
+    display: block;
+    color: var(--color-muted);
+    font-size: var(--fs-small);
+  }
+  @media print {
+    .related {
+      display: none;
+    }
+  }
+</style>
