@@ -1,0 +1,179 @@
+---
+/**
+ * Diffusion: the dust beside the portrait, which settles into a helix, a cell, a network and a signal
+ * track. It belongs to the homepage's opening screen and scrolls away with it. `background.ts` owns
+ * the visitor's choice of scene and motion; this follows it.
+ */
+---
+<canvas class="hero-dust" data-hero-dust aria-hidden="true"></canvas>
+
+<style>
+  .hero-dust {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  /* The scene is set before the page paints, so another choice never flashes this one. */
+  :global(html:not([data-background-scene='diffusion'])) .hero-dust {
+    display: none;
+  }
+  @media print {
+    .hero-dust {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import type { Box, DiffusionRenderer, Layout } from '../lib/diffusionRenderer';
+
+  /** What the dust stays out of. The photo is not here: it is opaque and sits in front. */
+  const TEXT = '.hero-title, .hero-role, .hero-lead, .hero-actions, .hero-bio, .hero-name, .hero-terminal, .hero-socials';
+
+  function mount(first: HTMLCanvasElement) {
+    let canvas = first;
+    const root = document.documentElement;
+    const hero = canvas.closest<HTMLElement>('.hero')!;
+    const photo = hero.querySelector<HTMLElement>('.hero-portrait img')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const stop = new AbortController();
+    const on = { signal: stop.signal };
+    let seen = true;
+    let art: DiffusionRenderer | null = null;
+    /** Draws one still picture, in browsers without WebGL2. */
+    let still: ((canvas: HTMLCanvasElement, layout: Layout) => void) | null = null;
+    let starting = false;
+
+    /** The width the words really take, which is less than the width of their block. */
+    function box(el: Element, h: DOMRect): Box | null {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = el.matches('.hero-terminal') ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      return r.width ? [r.left - h.left, r.top - h.top, r.right - h.left, r.bottom - h.top] : null;
+    }
+    function layout(): Layout {
+      const h = hero.getBoundingClientRect();
+      const p = photo.getBoundingClientRect();
+      const [x, y] = [p.left + p.width / 2 - h.left, p.top + p.height / 2 - h.top];
+      const clear = [...hero.querySelectorAll(TEXT)].map((el) => box(el, h)).filter((b): b is Box => !!b);
+      const text = hero.querySelector('.hero-bio')!.getBoundingClientRect();
+      const below = hero.querySelector('.hero-text')!.getBoundingClientRect().top;
+      const beside = text.right <= p.left;
+      // Under the photo on a narrow screen, the dust ends above the name, right across the screen.
+      if (!beside) clear.unshift([-100, below - h.top, h.width + 100, h.height]);
+      const space = beside
+        ? {
+            left: Math.round(Math.max(-360, text.right - h.left - x)),
+            right: Math.round(Math.min(h.width - x, 420)),
+            top: Math.round(Math.max(-y, -430)),
+            // Beside a round photo (a phone held sideways) it stays level with the photo.
+            bottom: Math.round(Math.min(h.height - y, p.height > p.width ? 430 : 0.85 * p.height)),
+          }
+        : {
+            left: Math.round(Math.max(-x, -320)),
+            right: Math.round(Math.min(h.width - x, 320)),
+            top: Math.round(-y),
+            bottom: Math.round(below - h.top - y),
+          };
+      return {
+        width: h.width,
+        height: h.height,
+        x,
+        y,
+        clear,
+        fade: beside ? [24, 66] : [6, 34],
+        space: { ...space, photoW: Math.round(p.width / 2), photoH: Math.round(p.height / 2) },
+      };
+    }
+
+    const place = () => {
+      // Before the photo is laid out there is nothing to measure. The observer below calls again.
+      if (!photo.offsetWidth) return;
+      if (art) art.setLayout(layout());
+      else still?.(canvas, layout());
+    };
+    /** Reduced motion and Paused hold the shape on screen, which is the helix on a fresh page. */
+    const sync = () => {
+      const { backgroundScene, backgroundMotion, backgroundExploring } = root.dataset;
+      const chosen = backgroundScene === 'diffusion';
+      if (chosen && !art && !still) return void start();
+      art?.setCalm(backgroundMotion === 'calm');
+      art?.setRunning(
+        chosen &&
+          seen &&
+          !document.hidden &&
+          !reduce.matches &&
+          backgroundMotion !== 'paused' &&
+          backgroundExploring !== 'true'
+      );
+    };
+    /** Without WebGL2, or after losing it, draw the helix once. A canvas keeps its first kind of context. */
+    function fallBack(draw: NonNullable<typeof still>) {
+      const fresh = canvas.cloneNode() as HTMLCanvasElement;
+      canvas.replaceWith(fresh);
+      canvas = fresh;
+      canvas.dataset.still = '';
+      delete hero.dataset.dust;
+      art = null;
+      still = draw;
+      place();
+    }
+    /** Nothing is loaded for a visitor who chose another scene. */
+    async function start() {
+      if (starting) return;
+      starting = true;
+      const { createDiffusionRenderer, drawStill } = await import('../lib/diffusionRenderer');
+      if (stop.signal.aborted) return;
+      art = createDiffusionRenderer(canvas, { onLost: () => fallBack(drawStill) });
+      if (!art) return fallBack(drawStill);
+      place();
+      sync();
+      hero.dataset.dust = '';
+    }
+    sync();
+
+    const sized = new ResizeObserver(place);
+    sized.observe(hero);
+    sized.observe(photo);
+    const watch = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      sync();
+    });
+    watch.observe(hero);
+    document.fonts?.ready.then(place);
+    document.addEventListener('visibilitychange', sync, on);
+    document.addEventListener('khc:background-change', sync, on);
+    reduce.addEventListener('change', sync, on);
+    for (const event of ['khc:theme-change', 'khc:crt-change'])
+      document.addEventListener(event, () => (art ? art.refreshPalette() : place()), on);
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse') return;
+        art?.setLean((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+      },
+      { ...on, passive: true }
+    );
+    // Rests at one shape for the audits, which cannot wait for the loop: detail 0 to 3.
+    hero.addEventListener('khc:dust', (e) => art?.show((e as CustomEvent<number>).detail), on);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        stop.abort();
+        sized.disconnect();
+        watch.disconnect();
+        art?.dispose();
+      },
+      { once: true }
+    );
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-hero-dust]:not([data-ready])');
+    if (!canvas) return;
+    canvas.dataset.ready = '';
+    mount(canvas);
+  });
+</script>

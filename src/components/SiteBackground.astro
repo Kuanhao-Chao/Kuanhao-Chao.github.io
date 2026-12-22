@@ -1,8 +1,8 @@
 ---
 /**
- * Decorative backgrounds on ordinary content pages: Cell division (the default), Sequence → Function
- * (stored as `morph`), Cells, or Off. One controller owns preferences and lifecycle; the dedicated
- * labs retain their own canvases and settings.
+ * Decorative backgrounds: Diffusion (the default, drawn by HeroArt on the homepage only), Sequence →
+ * Function (stored as `morph`) and Cells on ordinary content pages, or Off. One controller owns
+ * preferences and lifecycle; the dedicated labs retain their own canvases and settings.
  */
 import CellStatusChip from './CellStatusChip.astro';
 import BackgroundExplorer from './BackgroundExplorer.astro';
@@ -24,19 +24,19 @@ import BackgroundExplorer from './BackgroundExplorer.astro';
     const seen = localStorage.getItem('khc-background-default');
     const valid = saved && ['ambient', 'calm', 'paused'].includes(saved.motion);
     let scene = valid
-      ? ['division', 'cells', 'morph', 'off'].includes(saved.scene)
+      ? ['diffusion', 'cells', 'morph', 'off'].includes(saved.scene)
         ? saved.scene
-        : 'division'
+        : 'diffusion'
       : legacy === 'off'
         ? 'off'
-        : 'division';
+        : 'diffusion';
     // Visitors who still have an older default are moved once (see BACKGROUND_DEFAULT_KEY).
     if (
       valid &&
-      seen !== 'cell-division-1' &&
+      seen !== 'diffusion-1' &&
       (scene === 'morph' || (scene === 'cells' && seen !== 'sequence-function-1'))
     )
-      scene = 'division';
+      scene = 'diffusion';
     document.documentElement.dataset.backgroundScene = scene;
     document.documentElement.dataset.backgroundMotion = valid
       ? saved.motion
@@ -47,8 +47,6 @@ import BackgroundExplorer from './BackgroundExplorer.astro';
 </script>
 <canvas data-site-bg-canvas aria-hidden="true" transition:persist="site-bg" hidden></canvas>
 <canvas data-art-bg-canvas aria-hidden="true" transition:persist="art-bg" hidden></canvas>
-{/* Cell division needs a canvas of its own: one that has drawn in 2D can never switch to WebGL. */}
-<canvas data-gl-bg-canvas aria-hidden="true" transition:persist="gl-bg" hidden></canvas>
 <CellStatusChip />
 <BackgroundExplorer />
 

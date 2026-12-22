@@ -56,7 +56,7 @@ async function checkEssentials(page, width, scope) {
     0,
     `${scope}: advanced settings start collapsed`
   );
-  assert.equal(await panel.getByLabel('Background', { exact: true }).inputValue(), 'division');
+  assert.equal(await panel.getByLabel('Background', { exact: true }).inputValue(), 'diffusion');
   assert.equal(await panel.getByLabel('Motion', { exact: true }).inputValue(), 'ambient');
   const dimensions = await panel.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -214,13 +214,11 @@ async function checkPreferences(page, scope) {
   await scene.selectOption('off');
   assert.equal(await motion.isDisabled(), true, `${scope}: Motion is disabled while Off`);
   await page.waitForFunction(() =>
-    [
-      ...document.querySelectorAll(
-        '[data-site-bg-canvas], [data-art-bg-canvas], [data-gl-bg-canvas]'
-      ),
-    ].every((canvas) => getComputedStyle(canvas).display === 'none')
+    [...document.querySelectorAll('[data-site-bg-canvas], [data-art-bg-canvas], [data-hero-dust]')].every(
+      (canvas) => getComputedStyle(canvas).display === 'none'
+    )
   );
-  await scene.selectOption('division');
+  await scene.selectOption('diffusion');
   assert.equal(await motion.isDisabled(), false);
   assert.equal(await motion.inputValue(), 'calm', `${scope}: Off preserves the chosen Motion`);
   await motion.selectOption('paused');
@@ -267,7 +265,7 @@ async function checkPreferences(page, scope) {
   await page.reload();
   await waitForPageReady(page);
   await openAppearance(page);
-  assert.equal(await scene.inputValue(), 'division');
+  assert.equal(await scene.inputValue(), 'diffusion');
   assert.equal(await motion.inputValue(), 'paused');
   assert.match(await panel.locator('[data-crt-summary]').textContent(), /Amber · On/);
   await page.keyboard.press('Escape');
@@ -299,10 +297,20 @@ async function checkPreferences(page, scope) {
   await openAppearance(page);
   assert.equal(await motion.inputValue(), 'paused');
   await motion.selectOption('ambient');
-  await page.keyboard.press('Escape');
+  // Diffusion belongs to the homepage: here the page is plain, and the panel says so.
+  assert.match(await panel.locator('[data-background-hint]').textContent(), /homepage/);
+  assert.equal(await page.locator('[data-hero-dust]').count(), 0);
+  await scene.selectOption('morph');
   await page.waitForFunction(
-    () => document.querySelector('[data-gl-bg-canvas]')?.dataset.bgVeil === '0.10'
+    () => document.querySelector('[data-art-bg-canvas]')?.dataset.bgVeil === '0.10'
   );
+  await scene.selectOption('diffusion');
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-site-bg-canvas], [data-art-bg-canvas]')].every(
+      (canvas) => getComputedStyle(canvas).display === 'none'
+    )
+  );
+  await page.keyboard.press('Escape');
   await page.locator('main h1').first().click();
   // A second toggle must perform exactly one action after navigation.
   await page.locator('[data-top-theme-btn]').click();
@@ -326,8 +334,8 @@ async function checkPreferences(page, scope) {
 }
 
 /**
- * Reads the 2D artwork's own pixels, so it measures Sequence → Function. WebGL keeps none to read:
- * audit:division measures Cell division from screenshots.
+ * Reads the 2D artwork's own pixels, so it measures Sequence → Function. Diffusion stays out of the
+ * text altogether, and audit:hero checks that from screenshots.
  */
 async function checkTextContrast(page, scope) {
   await page.waitForFunction(
@@ -555,7 +563,7 @@ async function checkDeniedStorage(browser, baseURL, engine, mode = 'blocked') {
     );
     await panel.getByLabel('Background', { exact: true }).selectOption('morph');
     await page.waitForFunction(
-      () => document.querySelector('[data-gl-bg-canvas]')?.dataset.bgVeil === '0.10'
+      () => document.querySelector('[data-art-bg-canvas]')?.dataset.bgVeil === '0.10'
     );
     assert.equal(await panel.getByLabel('Motion', { exact: true }).isDisabled(), false);
     assert.deepEqual(errors, [], `${engine}: storage denial never breaks settings or navigation`);
@@ -610,7 +618,7 @@ try {
             const contrast = await checkTextContrast(page, scope);
             await (await openAppearance(page))
               .getByLabel('Background', { exact: true })
-              .selectOption('division');
+              .selectOption('diffusion');
             await page.keyboard.press('Escape');
             if (theme === 'light') await checkPreferences(page, scope);
             assert.ok((await page.goto('/research/'))?.ok());

@@ -103,7 +103,7 @@ async function openExplorer(page) {
 const seedChosenMorph = () => {
   try {
     localStorage.getItem('khc-background-default') ??
-      localStorage.setItem('khc-background-default', 'cell-division-1');
+      localStorage.setItem('khc-background-default', 'diffusion-1');
     localStorage.getItem('khc-background-v1') ??
       localStorage.setItem(
         'khc-background-v1',

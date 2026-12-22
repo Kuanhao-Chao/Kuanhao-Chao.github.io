@@ -20,8 +20,7 @@ import {
   type VeilKind,
 } from '../lib/readingVeil';
 import { getLivingCellsEngine } from '../lib/livingCellsEngine';
-import { LOOP_SECONDS, STILL_SECONDS } from '../lib/divisionModel';
-import type { SceneRenderer, SceneStage } from '../lib/sceneRenderer';
+import type { SceneRenderer } from '../lib/sceneRenderer';
 import {
   MORPH_STAGES,
   stageDescription,
@@ -52,15 +51,8 @@ let focusBefore: HTMLElement | null = null;
 let scrollBefore = '';
 let selecting = false;
 let storyChapters: MorphChapter[] = [];
-// Cell division carries on from here on the next page, as if it had never stopped.
-let divisionSeconds = 0;
-let divisionSeen = false;
-// Set for this visit when WebGL2 is missing or gone. The saved choice stays as it is.
-let divisionFailed = false;
-// What the hero's Play button goes back to.
+// What the Play button beside the portrait goes back to.
 let playing: BackgroundPreference['motion'] = 'ambient';
-// The open space in the hero and the end of the hero, in document coordinates.
-let heroSpace: { x: number; y: number; w: number; h: number; end: number } | null = null;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const active = () =>
   backgroundRouteAllowed(location.pathname) && !!document.querySelector('[data-site-bg-canvas]');
@@ -112,6 +104,8 @@ function notify() {
     $('[data-background-hint]'),
     preference.scene === 'off'
       ? 'All decorative backgrounds are hidden.'
+      : preference.scene === 'diffusion' && location.pathname !== '/'
+        ? 'Diffusion is drawn on the homepage. Other pages stay plain.'
       : reduced()
         ? 'Reduced motion: showing a still composition.'
         : preference.motion === 'paused'
@@ -121,16 +115,18 @@ function notify() {
             : 'Quiet motion. Your choice is remembered.'
   );
   if (preference.motion !== 'paused') playing = preference.motion;
-  const pause = $<HTMLButtonElement>('[data-division-pause]');
-  if (pause) {
-    pause.hidden = reduced();
-    setLabel(pause.querySelector('span'), preference.motion === 'paused' ? 'Play' : 'Pause');
-    pause.dataset.paused = String(preference.motion === 'paused');
-  }
+  setLabel($('[data-background-pause] span'), preference.motion === 'paused' ? 'Play' : 'Pause');
   const explore = $<HTMLButtonElement>('[data-background-explore]');
   if (explore) {
     explore.disabled = preference.scene === 'off' || !active();
-    setLabel(explore, preference.scene === 'cells' ? 'Open Cell Lab ↗' : 'Explore background ↗');
+    setLabel(
+      explore,
+      preference.scene === 'cells'
+        ? 'Open Cell Lab ↗'
+        : preference.scene === 'diffusion'
+          ? 'Explore Sequence → Function ↗'
+          : 'Explore background ↗'
+    );
   }
 }
 function syncFinaleLabels() {
@@ -205,18 +201,6 @@ function collectBounds() {
   canvas.dataset.bgVeil = veil.toFixed(2);
   canvas.dataset.bgSoft = String(bounds.filter((rect) => rect.kind === 'soft').length);
   canvas.dataset.bgSolid = String(bounds.filter((rect) => rect.kind === 'solid').length);
-  const space = $('[data-hero-space]')?.getBoundingClientRect();
-  const hero = $('[data-hero-first]')?.getBoundingClientRect();
-  heroSpace =
-    space?.width && space.height && hero
-      ? {
-          x: space.left + scrollX,
-          y: space.top + scrollY,
-          w: space.width,
-          h: space.height,
-          end: hero.bottom + scrollY,
-        }
-      : null;
   storyChapters = [];
   for (const stage of MORPH_STAGES) {
     const element = document.querySelector<HTMLElement>(`[data-background-stage="${stage.id}"]`);
@@ -230,41 +214,12 @@ function collectBounds() {
   }
   paintMask();
 }
-const quiet = 0.36;
-/** 0 at the top of the homepage, 1 once the hero has scrolled by and on every other page. */
-function pastHero() {
-  if (!heroSpace) return 1;
-  const t = Math.min(1, Math.max(0, scrollY / Math.max(1, heroSpace.end - innerHeight * 0.25)));
-  return t * t * (3 - 2 * t);
-}
-/** Beside the name at full strength, then behind the page and faint once the hero has scrolled by. */
-function updateStage() {
-  if (!renderer?.setStage || !canvas) return;
-  const behind: SceneStage = {
-    x: 0,
-    y: 0,
-    w: canvas.clientWidth,
-    h: canvas.clientHeight,
-    strength: quiet,
-  };
-  if (!heroSpace) return renderer.setStage(behind);
-  const t = pastHero();
-  const mix = (a: number, b: number) => a + (b - a) * t;
-  renderer.setStage({
-    x: mix(heroSpace.x, behind.x),
-    y: mix(heroSpace.y - scrollY, behind.y),
-    w: mix(heroSpace.w, behind.w),
-    h: mix(heroSpace.h, behind.h),
-    strength: mix(1, quiet),
-  });
-}
 function updateStory() {
-  // Cell division keeps its own time. Without WebGL2 this is the older scene, resting on its Cell.
-  if (!renderer?.setProgress || renderer.setStage) return;
+  if (!renderer?.setProgress || preference.scene !== 'morph') return;
   const progress =
     storyChapters.length === MORPH_STAGES.length
       ? storyProgress(scrollY + innerHeight / 2, storyChapters)
-      : 0.5 * pastHero();
+      : 0.5;
   if (Math.abs((renderer.getProgress?.() ?? -1) - progress) > 0.002) renderer.setProgress(progress);
 }
 function paintRects(ctx: CanvasRenderingContext2D, kind: VeilKind, w: number, h: number) {
@@ -312,7 +267,6 @@ function paintMask() {
   // Objects, controls, media, the terminal and the chrome stay fully cleared, on top of the veil.
   paintRects(ctx, 'solid', w, h);
   updateStory();
-  updateStage();
   // The fixed header does not move with the document-coordinate boxes above.
   const header = $('.site-header');
   if (header) {
@@ -326,10 +280,9 @@ function scheduleMask() {
 }
 /** Only exposed artwork reacts; never capture a control, text selection, or touch scroll. */
 function ambientPoint(event: PointerEvent) {
-  const division = !!renderer?.setStage;
-  const staticMotif = !division && finale === 'motif' && (renderer?.getProgress?.() ?? 0) >= 0.98;
+  const staticMotif = finale === 'motif' && (renderer?.getProgress?.() ?? 0) >= 0.98;
   if (
-    !(preference.scene === 'morph' || preference.scene === 'division') ||
+    preference.scene !== 'morph' ||
     !renderer ||
     !canvas ||
     dialog?.open ||
@@ -358,37 +311,14 @@ function ambientPoint(event: PointerEvent) {
   const rect = canvas.getBoundingClientRect();
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
-function dropRenderer() {
-  if (renderer?.setStage) divisionSeconds = (renderer.getProgress?.() ?? 0) * LOOP_SECONDS;
-  renderer?.dispose();
-  renderer = null;
-}
-/** Null where WebGL2 is missing, so the caller can draw Sequence → Function instead. */
-async function createDivision(surface: HTMLCanvasElement) {
-  const { createDivisionRenderer, prepareDivision } = await import('../lib/divisionRenderer');
-  await prepareDivision();
-  return () => {
-    const still = reduced() || preference.motion === 'paused';
-    const made = createDivisionRenderer(surface, {
-      start: divisionSeen ? divisionSeconds : still ? STILL_SECONDS : 0,
-      intro: !still && !divisionSeen && location.pathname === '/' && scrollY < 40,
-      onStage: (label) => setLabel($('[data-division-label]'), label),
-      onLost: () => {
-        divisionFailed = true;
-        void attach();
-      },
-    });
-    divisionSeen ||= !!made;
-    return made;
-  };
-}
 function detach() {
   generation++;
   selecting = false;
   closeDemo();
   resizeObserver?.disconnect();
   resizeObserver = null;
-  dropRenderer();
+  renderer?.dispose();
+  renderer = null;
   getLivingCellsEngine().detach();
   canvas = null;
   mask = null;
@@ -396,26 +326,25 @@ function detach() {
   veil = 0;
   bounds = [];
   storyChapters = [];
-  heroSpace = null;
   cancelAnimationFrame(maskRaf);
   maskRaf = 0;
 }
 async function attach() {
   const token = ++generation;
-  dropRenderer();
+  renderer?.dispose();
+  renderer = null;
   resizeObserver?.disconnect();
   resizeObserver = null;
   canvas = $<HTMLCanvasElement>('[data-art-bg-canvas]');
   const cells = $<HTMLCanvasElement>('[data-site-bg-canvas]');
-  const division = $<HTMLCanvasElement>('[data-gl-bg-canvas]');
   notify();
   if (canvas) canvas.hidden = true;
   if (cells) cells.hidden = true;
-  if (division) division.hidden = true;
   // Dedicated labs own the singleton on their route, regardless of listener order.
   if (!active()) return;
   getLivingCellsEngine().detach();
-  if (!canvas || !cells || preference.scene === 'off') return;
+  // HeroArt.astro draws Diffusion, and follows `khc:background-change`.
+  if (!canvas || !cells || ['off', 'diffusion'].includes(preference.scene)) return;
   if (preference.scene === 'cells') {
     cells.hidden = false;
     const engine = getLivingCellsEngine();
@@ -424,34 +353,18 @@ async function attach() {
     engine.attach(cells);
   } else {
     try {
-      if (preference.scene === 'division' && division && !divisionFailed) {
-        const create = await createDivision(division);
-        if (token !== generation) return;
-        division.hidden = false;
-        renderer = create();
-        if (renderer) canvas = division;
-        else {
-          division.hidden = true;
-          divisionFailed = true;
-        }
-      }
-      document.documentElement.toggleAttribute('data-division-drawn', !!renderer);
-      if (!renderer) {
-        const { createMorphRenderer } = await import('../lib/morphRenderer');
-        if (token !== generation || !canvas) return;
-        canvas.hidden = false;
-        renderer = createMorphRenderer(
-          canvas,
-          false,
-          location.pathname === '/',
-          location.pathname === '/' && scrollY < 40 && !reduced() && preference.motion === 'ambient'
-        );
-        renderer.configure({ finaleVariant: finale });
-      }
-      canvas.dataset.bgScene = renderer.setStage ? 'division' : 'morph';
-      if (preference.scene === 'division' && !renderer.setStage)
-        canvas.dataset.bgFallback = 'no-webgl2';
-      else delete canvas.dataset.bgFallback;
+      const { createMorphRenderer } = await import('../lib/morphRenderer');
+      if (token !== generation || !canvas) return;
+      canvas.hidden = false;
+      canvas.dataset.bgScene = preference.scene;
+      delete canvas.dataset.bgFallback;
+      renderer = createMorphRenderer(
+        canvas,
+        false,
+        location.pathname === '/',
+        location.pathname === '/' && scrollY < 40 && !reduced() && preference.motion === 'ambient'
+      );
+      renderer.configure({ finaleVariant: finale });
       renderer.setMotion(preference.motion);
       mask = document.createElement('canvas');
       veilLayer = document.createElement('canvas');
@@ -518,18 +431,12 @@ function updateDemoStatus(announce = false) {
   const scrub = $<HTMLInputElement>('[data-background-scrub]');
   if (scrub && progress !== undefined) {
     scrub.value = String(progress);
-    scrub.setAttribute(
-      'aria-valuetext',
-      demo?.setStage ? demo.status() : stageDescription(progress, finale)
-    );
+    scrub.setAttribute('aria-valuetext', stageDescription(progress, finale));
   }
   document.querySelectorAll<HTMLButtonElement>('[data-background-form]').forEach((button) => {
     const selected =
       progress !== undefined && Math.abs(progress - Number(button.dataset.backgroundForm)) < 0.08;
     button.setAttribute('aria-pressed', String(selected));
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-division-form]').forEach((button) => {
-    button.setAttribute('aria-pressed', String(!!demo?.setStage && button.title === demo.status()));
   });
 }
 function closeDemo() {
@@ -572,49 +479,24 @@ async function openDemo() {
   document.body.style.overflow = 'hidden';
   host.showModal();
   $('[data-background-close]')?.focus();
-  const division = preference.scene === 'division' && !divisionFailed;
-  const cellSurface = $<HTMLCanvasElement>('[data-division-demo-canvas]');
-  $('[data-background-demo-title]')!.textContent = division
-    ? 'Cell division'
-    : 'Sequence to Function';
+  $('[data-background-demo-title]')!.textContent = 'Sequence to Function';
   syncFinaleLabels();
-  if (division) {
-    setLabel(
-      $('[data-background-description]'),
-      'One cell divides into two. Play it, step through the stages, or drag the slider to any moment.'
-    );
-    $('[data-background-scrub]')?.setAttribute('aria-label', 'Moment in the division');
-  }
-  surface.hidden = division;
-  if (cellSurface) cellSurface.hidden = !division;
-  host
-    .querySelectorAll<HTMLElement>('[data-explorer-scene]')
-    .forEach((part) => (part.hidden = (part.dataset.explorerScene === 'division') !== division));
+  $('[data-background-morph-legend]')!.hidden = false;
   $('[data-background-morph-controls]')!.hidden = false;
   const structureLabels = $<HTMLInputElement>('[data-background-labels]');
   if (structureLabels) structureLabels.checked = false;
   notify();
   applyRunning();
   try {
-    if (division && cellSurface) {
-      const { createDivisionRenderer } = await import('../lib/divisionRenderer');
-      if (token !== demoGeneration || !dialog?.open) return;
-      demo = createDivisionRenderer(cellSurface, {
-        demo: true,
-        start: reduced() ? STILL_SECONDS : 0,
-      });
-      if (!demo) throw new Error('WebGL2 is unavailable');
-    } else {
-      const { createMorphRenderer } = await import('../lib/morphRenderer');
-      if (token !== demoGeneration || !dialog?.open) return;
-      demo = createMorphRenderer(surface, true);
-      demo.configure({ finaleVariant: finale });
-    }
+    const { createMorphRenderer } = await import('../lib/morphRenderer');
+    if (token !== demoGeneration || !dialog?.open) return;
+    demo = createMorphRenderer(surface, true);
+    demo.configure({ finaleVariant: finale });
     demoPlaying = !reduced();
     applyRunning();
     updateDemoStatus(true);
     demoObserver = new ResizeObserver(() => demo?.resize());
-    demoObserver.observe(division && cellSurface ? cellSurface : surface);
+    demoObserver.observe(surface);
     demoInterval = window.setInterval(() => {
       if (!document.hidden) updateDemoStatus();
     }, 500);
@@ -652,13 +534,11 @@ function bindDemo() {
     demo?.reset();
     updateDemoStatus(true);
   });
-  const forms = '[data-background-form], [data-division-form]';
-  host.querySelectorAll<HTMLButtonElement>(forms).forEach((button) => {
+  host.querySelectorAll<HTMLButtonElement>('[data-background-form]').forEach((button) => {
     button.addEventListener('click', () => {
       demoPlaying = false;
       applyRunning();
-      const to = button.dataset.backgroundForm ?? button.dataset.divisionForm;
-      demo?.setProgress?.(Number(to), { transition: 'smooth' });
+      demo?.setProgress?.(Number(button.dataset.backgroundForm), { transition: 'smooth' });
       updateDemoStatus(true);
     });
   });
@@ -683,12 +563,6 @@ function bindDemo() {
     if (surface)
       demo?.interact(surface.clientWidth / 2, surface.clientHeight / 2, { animate: true });
   });
-  const cellSurface = host.querySelector<HTMLCanvasElement>('[data-division-demo-canvas]');
-  cellSurface?.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'mouse') demo?.setPointer?.({ x: event.offsetX, y: event.offsetY });
-  });
-  cellSurface?.addEventListener('pointerleave', () => demo?.setPointer?.(null));
-  cellSurface?.addEventListener('click', (event) => demo?.interact(event.offsetX, event.offsetY));
   const surface = host.querySelector<HTMLCanvasElement>('[data-background-demo-canvas]')!;
   surface.addEventListener('khc:motif-focus', (event) => {
     const detail = (event as CustomEvent<{ description: string }>).detail;
@@ -734,7 +608,7 @@ function bindDemo() {
   surface.addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType === 'mouse' && preference.scene === 'morph') {
+      if (e.pointerType === 'mouse') {
         const r = surface.getBoundingClientRect();
         demo?.setPointer?.({ x: e.clientX - r.left, y: e.clientY - r.top });
         return;
@@ -750,7 +624,7 @@ export function initBackground() {
   installed = true;
   readPreference();
   // Migrate once, before Cell Lab can overwrite its separate legacy mode key. The flag records
-  // that this release's default has been applied, so from here on a saved Cells is a choice.
+  // that this release's default has been applied, so from here on a saved scene is a choice.
   try {
     localStorage.setItem(BACKGROUND_KEY, JSON.stringify(preference));
     localStorage.setItem(BACKGROUND_DEFAULT_KEY, DEFAULT_SCENE_VERSION);
@@ -762,10 +636,10 @@ export function initBackground() {
   };
   document.addEventListener('click', (event) => {
     const target = (event.target as Element)?.closest<HTMLButtonElement>(
-      'button[data-background-scene], button[data-background-motion], button[data-background-explore], button[data-division-pause]'
+      'button[data-background-scene], button[data-background-motion], button[data-background-explore], button[data-background-pause]'
     );
     if (!target || target.disabled) return;
-    if (target.hasAttribute('data-division-pause')) {
+    if (target.hasAttribute('data-background-pause')) {
       void select({ motion: preference.motion === 'paused' ? playing : 'paused' });
       return;
     }
@@ -838,11 +712,7 @@ export function initBackground() {
   document.addEventListener(
     'pointermove',
     (event) => {
-      if (event.pointerType === 'mouse')
-        renderer?.setPointer?.(
-          // The cell leans towards the mouse wherever it is; the older scene only over open art.
-          renderer.setStage ? { x: event.clientX, y: event.clientY } : ambientPoint(event)
-        );
+      if (event.pointerType === 'mouse') renderer?.setPointer?.(ambientPoint(event));
       if (
         ambientDown &&
         Math.hypot(event.clientX - ambientDown.x, event.clientY - ambientDown.y) > 8

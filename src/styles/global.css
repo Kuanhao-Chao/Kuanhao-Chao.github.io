@@ -223,6 +223,22 @@ body:has(.main--bare) {
   color: var(--color-muted);
 }
 
+/* The eight main pages read one pixel larger than tokens.css sets. The lessons, labs, games and
+   reports share those tokens and keep their sizes. */
+.page-roomy {
+  --fs-body: 1.125rem;
+  --fs-small: 1rem;
+  --fs-meta: 0.875rem;
+  --fs-item-title: clamp(1.125rem, 1.45vw, 1.25rem);
+  --fs-h3: 1.3125rem;
+  font-size: var(--fs-body);
+}
+.page-roomy h1 { font-weight: var(--fw-regular); }
+/* Phones keep the 17px body: with narrower columns, only the small text needed the step. */
+@media (max-width: 640px) {
+  .page-roomy { --fs-body: 1.0625rem; }
+}
+
 .lead {
   font-size: var(--fs-lead);
   line-height: var(--lh-lead);

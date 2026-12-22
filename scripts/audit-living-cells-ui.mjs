@@ -2000,7 +2000,7 @@ async function auditReducedMotion(browser, baseURL, browserName, profile) {
     localStorage.setItem('khc-cell-mode', 'calm');
     if (localStorage.getItem('khc-background-v1') === null) {
       localStorage.setItem('khc-background-v1', JSON.stringify({ scene: 'cells', motion: 'calm' }));
-      localStorage.setItem('khc-background-default', 'cell-division-1');
+      localStorage.setItem('khc-background-default', 'diffusion-1');
     }
     sessionStorage.setItem('khc-cell-action', 'divide');
   }, profile.theme);
@@ -2149,7 +2149,7 @@ async function main() {
                 'khc-background-v1',
                 JSON.stringify({ scene: 'cells', motion: 'calm' })
               );
-              localStorage.setItem('khc-background-default', 'cell-division-1');
+              localStorage.setItem('khc-background-default', 'diffusion-1');
             }
             sessionStorage.setItem('khc-cell-action', 'divide');
           }, profile.theme);

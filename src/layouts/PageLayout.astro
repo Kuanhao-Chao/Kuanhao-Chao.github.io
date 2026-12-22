@@ -20,6 +20,8 @@ interface Props {
   width?: 'wide' | 'narrow';
   noindex?: boolean;
   compact?: boolean;
+  /** One of the eight main pages, set a step larger than the rest (see `.page-roomy` in global.css). */
+  roomy?: boolean;
 }
 const {
   title,
@@ -38,6 +40,7 @@ const {
   width = 'wide',
   noindex = false,
   compact = false,
+  roomy = false,
 } = Astro.props;
 ---
 <BaseLayout
@@ -54,7 +57,7 @@ const {
   extraLd={extraLd}
   noindex={noindex}
 >
-  <header class:list={['page-head', compact && 'page-head--compact']}>
+  <header class:list={['page-head', compact && 'page-head--compact', roomy && 'page-roomy']}>
     <div class:list={['container', width === 'narrow' && 'container--narrow']}>
       {eyebrow && <p class="eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>
@@ -62,7 +65,7 @@ const {
       <div class="page-axis"><GenomeAxis /></div>
     </div>
   </header>
-  <div class:list={['container', width === 'narrow' && 'container--narrow', 'page-body', compact && 'page-body--compact']} data-reveal>
+  <div class:list={['container', width === 'narrow' && 'container--narrow', 'page-body', compact && 'page-body--compact', roomy && 'page-roomy']} data-reveal>
     <slot />
   </div>
 </BaseLayout>

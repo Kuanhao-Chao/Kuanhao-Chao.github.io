@@ -1,15 +1,18 @@
 /** Pure preferences and shared coordinates used by the ambient scenes and their demos. */
-export type BackgroundScene = 'division' | 'cells' | 'morph' | 'off';
+export type BackgroundScene = 'diffusion' | 'cells' | 'morph' | 'off';
 export type BackgroundMotion = 'ambient' | 'calm' | 'paused';
 export interface BackgroundPreference {
   scene: BackgroundScene;
   motion: BackgroundMotion;
 }
 export const BACKGROUND_KEY = 'khc-background-v1';
-export const SCENES = ['division', 'cells', 'morph', 'off'] as const;
+export const SCENES = ['diffusion', 'cells', 'morph', 'off'] as const;
 export const MOTIONS = ['ambient', 'calm', 'paused'] as const;
-/** What a visitor with no saved choice sees. The visible names live with the controls. */
-export const DEFAULT_SCENE: BackgroundScene = 'division';
+/**
+ * What a visitor with no saved choice sees: dust behind the portrait on the homepage, and plain pages
+ * everywhere else. The visible names live with the controls.
+ */
+export const DEFAULT_SCENE: BackgroundScene = 'diffusion';
 /**
  * Which default a visitor has already been given. The site saves the default it applies, so a saved
  * scene alone cannot say whether anybody chose it. Each release that changes the default changes this
@@ -22,7 +25,7 @@ export const DEFAULT_SCENE: BackgroundScene = 'division';
  * Off and the saved motion are never touched. SiteBackground.astro repeats this rule inline.
  */
 export const BACKGROUND_DEFAULT_KEY = 'khc-background-default';
-export const DEFAULT_SCENE_VERSION = 'cell-division-1';
+export const DEFAULT_SCENE_VERSION = 'diffusion-1';
 const PREVIOUS_VERSION = 'sequence-function-1';
 
 export function resolveBackground(

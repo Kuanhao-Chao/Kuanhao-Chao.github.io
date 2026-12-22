@@ -38,7 +38,7 @@ try {
       });
       try {
         await context.addInitScript(() => {
-          localStorage.setItem('khc-background-default', 'cell-division-1');
+          localStorage.setItem('khc-background-default', 'diffusion-1');
           localStorage.setItem(
             'khc-background-v1',
             JSON.stringify({ scene: 'morph', motion: 'ambient' })
