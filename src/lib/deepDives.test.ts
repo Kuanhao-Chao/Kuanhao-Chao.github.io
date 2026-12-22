@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEEP_DIVES, DEEP_DIVE_ORDER } from '../data/deepDives';
+import { DEEP_DIVE_TRACKS, PLANNED_DEEP_DIVES } from '../data/deepDives';
 import {
   analyseBody,
   buildToc,
   findPrerequisiteCycle,
+  deepDiveTracks,
   formatReadingTime,
   lessonReadingTime,
   neighbours,
@@ -227,6 +228,13 @@ const collectionIds = () =>
         .map((f) => f.replace(/\.mdx?$/, ''))
     : [];
 
+/** One frontmatter field, without a YAML dependency. */
+const frontmatterField = (id: string, name: string) => {
+  const file = readdirSync(CONTENT_DIR).find((f) => f.startsWith(`${id}.`))!;
+  const front = readFileSync(join(CONTENT_DIR, file), 'utf8').split(/^---$/m)[1] ?? '';
+  return front.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1].trim();
+};
+
 describe('deep-dive collection', () => {
   it('never stores a reading time — it is derived from the body', () => {
     const offenders = collectionIds().filter((id) => {
@@ -237,11 +245,8 @@ describe('deep-dive collection', () => {
     expect(offenders, 'frontmatter must not carry readingTime; lessonReadingTime computes it').toEqual([]);
   });
 
-  /** Pull the few frontmatter fields the ordering invariant needs, without a YAML dep. */
   const frontmatter = (id: string) => {
-    const file = readdirSync(CONTENT_DIR).find((f) => f.startsWith(`${id}.`))!;
-    const front = readFileSync(join(CONTENT_DIR, file), 'utf8').split(/^---$/m)[1] ?? '';
-    const field = (name: string) => front.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1].trim();
+    const field = (name: string) => frontmatterField(id, name);
     return {
       id,
       data: {
@@ -291,31 +296,48 @@ describe('deep-dive collection', () => {
 
 
 describe('index catalog', () => {
-  // `DEEP_DIVE_ORDER` is the last fact about a lesson that lives outside the collection,
-  // and the index falls back to appending anything it omits — which would hide the
-  // omission. These three checks are what make that fallback safe to keep.
-  const legacyIds = DEEP_DIVES.map((e) => e.id);
+  const lesson = (id: string, hub: string, order: number, isHub = false) => ({
+    id,
+    body: 'word '.repeat(400),
+    data: {
+      title: `${id} in full`,
+      shortTitle: isHub ? id.toUpperCase() : undefined,
+      description: `About ${id}.`,
+      hub,
+      moduleId: isHub ? 'a00-hub' : 'a01-first',
+      moduleLabel: 'Module 1',
+      order,
+      level: 'foundational' as const,
+      objectives: ['one', 'two', 'three', 'four'],
+      keyEquations: ['a', 'b', 'c'],
+    },
+  });
+  const entries = [lesson('late', 'x', 2), lesson('x', 'x', 0, true), lesson('early', 'x', 1), lesson('other', 'y', 1)];
 
-  it('orders every card exactly once', () => {
-    expect(DEEP_DIVE_ORDER.length).toBe(new Set(DEEP_DIVE_ORDER).size);
+  it('lists a track in reading order, without its hub', () => {
+    const [track] = deepDiveTracks(entries, ['x']);
+    expect(track.lessons.map((l) => l.id)).toEqual(['early', 'late']);
+    expect(track.name).toBe('X');
+    expect(track.minutes).toBe(track.lessons[0].minutes * 2);
+    expect(track.lessons[0].highlights).toHaveLength(3);
+    expect(track.lessons[0].equations).toHaveLength(2);
   });
 
-  it('names nothing that does not exist', () => {
-    const known = new Set([...legacyIds, ...collectionIds()]);
-    expect(DEEP_DIVE_ORDER.filter((id) => !known.has(id))).toEqual([]);
+  it('refuses a track with no hub page', () => {
+    expect(() => deepDiveTracks(entries, ['missing'])).toThrow('missing');
   });
 
-  it('leaves nothing unordered', () => {
-    const ordered = new Set(DEEP_DIVE_ORDER);
-    const missing = [...legacyIds, ...collectionIds()].filter((id) => !ordered.has(id));
-    expect(missing, 'add new deep dives to DEEP_DIVE_ORDER').toEqual([]);
+  it('shows every lesson: each belongs to a listed track', () => {
+    // The index only shows these tracks, so a lesson with any other hub would never appear.
+    const tracks = new Set<string>(DEEP_DIVE_TRACKS);
+    const lost = collectionIds().filter((id) => !tracks.has(frontmatterField(id, 'hub') ?? ''));
+    expect(lost, 'set `hub`, or add the new track to DEEP_DIVE_TRACKS').toEqual([]);
+    for (const hub of DEEP_DIVE_TRACKS) expect(collectionIds()).toContain(hub);
   });
 
-  it('keeps no hand-written copy of a lesson that has a content file', () => {
-    // The whole point of deriving the card: two copies of a title and a reading time
-    // drift, and this repo has already shipped that. A migration deletes the entry.
-    const collection = new Set(collectionIds());
-    expect(legacyIds.filter((id) => collection.has(id))).toEqual([]);
+  it('plans nothing that is already written', () => {
+    const written = new Set(collectionIds());
+    expect(PLANNED_DEEP_DIVES.filter(({ id }) => written.has(id))).toEqual([]);
   });
 });
 

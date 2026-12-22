@@ -231,9 +231,12 @@ Things specific to this subsystem:
   contiguous — 1 reference, 2 population, 3 constraint, 4–8 function/assays/trait maps,
   9–10 clinical curation, 11–12 benchmarks — and `moduleLabel` names the layer so the hub's
   derived module map reads as the six-layer taxonomy the hub teaches.
-- **Every new lesson must be listed in `DEEP_DIVE_ORDER`** (`src/data/deepDives.ts`), which is
-  the one catalog fact the collection cannot supply. A missing entry fails the suite rather
-  than silently dropping the card.
+- **A new lesson needs nothing in `src/data/deepDives.ts`.** `DEEP_DIVE_ORDER` is gone with the
+  card index that needed it (December 2026): `deepDiveTracks` reads the hubs and their siblings
+  through `orderLessons`, so a lesson appears on the index in its reading order as soon as its MDX
+  exists. That file now holds `DEEP_DIVE_TRACKS`, the five track ids in display order, and
+  `PLANNED_DEEP_DIVES`, the three with no page. The hand-written order disagreed with the lessons'
+  own Previous/Next for two GWAS lessons, which is what deriving it fixed.
 - **A lone backslash in a quoted assertion is not what it looks like.** In a JS single-quoted
   string `'\;'` is `;`, and in a JSX prop the same collapse happens — so `symbol: 'p_1,\; p_2'`
   renders as `p_1,; p_2` and `toContain('[5.49,\; 19.68]')` searches for text no lesson
@@ -272,15 +275,16 @@ Things specific to this subsystem:
   `/deep_dives/` instead of to itself, and the page ends with a module map derived from its
   siblings rather than a prev/next pager. That is the "hub as a real syllabus" mechanism,
   available to the statistical-genetics and GWAS hubs when they migrate.
-- **The `/deep_dives/` index derives its cards from the collection** via
-  `deepDiveEntriesFromCollection`. `src/data/deepDives.ts` now holds only entries with no
-  content file, so a migration *deletes* a catalog entry rather than editing a second copy
-  of the same facts. That duplication had already put wrong reading times and a wrong level
-  on the live index. Two follow-ons: a lesson declares its own
-  `keyEquations` in frontmatter, because the catalog entry was the only place the index
-  card's formula chips lived and migrating a lesson silently dropped them; and display
-  order — the one catalog fact the collection genuinely cannot supply — is an explicit
-  `DEEP_DIVE_ORDER` list of ids, which `deepDives.test.ts` keeps complete.
+- **The `/deep_dives/` index is one compact list per track**, built by `deepDiveTracks` in
+  `src/lib/deepDives.ts` from the hub entries and their siblings. 87 lesson cards were 22,780
+  elements and 74,585 px of page, two seconds of blocked time on a phone; one row per lesson with
+  its summary, highlights and formulas behind a `<details>` is 1,876 elements and 11,530 px. Three
+  things that keep it honest: the summary and the link live in the row's own markup, so Google and
+  a reader without JavaScript see them; only the KaTeX formulas sit in a `<template>`, typeset when
+  the row opens, because they are what made the page heavy; and a `#id` link opens the row it
+  names. The search box matches titles, summaries, highlights and formula text, so it still finds a
+  lesson by an equation. A lesson declares its own `keyEquations` in frontmatter — the old catalog
+  entry was the only place those chips lived, and migrating a lesson silently dropped them.
 - **`npm run audit:refs`** re-checks every DOI against Crossref — that it resolves, and
   that its year and first author match what the bibliography claims. A 429 is throttling,
   not a bad DOI, and is reported as a warning. Not part of `build`; it needs the network.

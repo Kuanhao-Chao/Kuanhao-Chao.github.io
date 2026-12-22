@@ -1,42 +1,17 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro';
 import Icon from '../../components/Icon.astro';
-import AlgorithmLogo from '../../components/AlgorithmLogo.astro';
 import Katex from '../../components/Katex.astro';
-import {
-  DEEP_DIVES,
-  DEEP_DIVE_CATEGORIES,
-  DEEP_DIVE_ORDER,
-  type DeepDiveEntry,
-} from '../../data/deepDives';
+import { DEEP_DIVE_TRACKS, PLANNED_DEEP_DIVES } from '../../data/deepDives';
 import { getCollection } from 'astro:content';
-import { deepDiveEntriesFromCollection } from '../../lib/deepDives';
+import { deepDiveTracks } from '../../lib/deepDives';
 import { site } from '../../data/site';
 import { HUB_SEO } from '../../lib/seo';
-import '../../styles/deepDive.css';
 import 'katex/dist/katex.min.css';
 
-const categories = DEEP_DIVE_CATEGORIES;
-
-// Cards for migrated lessons are derived from the collection, so their title, level and
-// reading time cannot drift from the page — that drift has already shipped wrong reading
-// times to the live site once. `src/data/deepDives.ts` keeps only the entries with no
-// content file yet, so every migration *deletes* a catalog entry rather than editing one.
-const collectionEntries = await getCollection('deepDives', ({ data }) => !data.draft);
-const derived = deepDiveEntriesFromCollection(collectionEntries) as unknown as DeepDiveEntry[];
-
-// One card per id, the collection winning wherever it has a file, laid out in the curated
-// order. Anything DEEP_DIVE_ORDER does not name still renders, at the end: a card that
-// vanishes is a worse failure than one in the wrong place, and `deepDives.test.ts` fails
-// on the omission anyway.
-const byId = new Map<string, DeepDiveEntry>();
-for (const e of DEEP_DIVES) byId.set(e.id, e);
-for (const d of derived) byId.set(d.id, d);
-
-const deepDives: DeepDiveEntry[] = [
-  ...DEEP_DIVE_ORDER.map((id) => byId.get(id)).filter((e): e is DeepDiveEntry => Boolean(e)),
-  ...[...byId.values()].filter((e) => !DEEP_DIVE_ORDER.includes(e.id)),
-];
+const entries = await getCollection('deepDives', ({ data }) => !data.draft);
+const tracks = deepDiveTracks(entries, DEEP_DIVE_TRACKS);
+const LEVELS = { foundational: 'Foundational', intermediate: 'Intermediate', advanced: 'Advanced' };
 
 const seo = HUB_SEO.deep_dives;
 const collectionLd = {
@@ -50,12 +25,14 @@ const collectionLd = {
   inLanguage: 'en',
   mainEntity: {
     '@type': 'ItemList',
-    itemListElement: deepDives.map((item, idx) => ({
-      '@type': 'ListItem',
-      position: idx + 1,
-      name: item.title,
-      url: new URL(item.href, site.url).href,
-    })),
+    itemListElement: tracks
+      .flatMap((track) => [track, ...track.lessons])
+      .map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: item.title,
+        url: new URL(item.href, site.url).href,
+      })),
   },
 };
 ---
@@ -69,225 +46,463 @@ const collectionLd = {
   image={seo.image}
   extraLd={collectionLd}
 >
-  <section class="deep-dive-section" aria-labelledby="deep-dive-list-title">
-    <h2 id="deep-dive-list-title" class="visually-hidden">All deep dives</h2>
-    <div class="deep-dive-tools" data-dd-tools>
-      <div class="deep-dive-filters" role="group" aria-label="Filter deep dives by category">
-        {
-          categories.map((c) => (
-            <button
-              type="button"
-              class="filter-pill"
-              data-filter={c.slug}
-              aria-pressed={c.slug === 'all' ? 'true' : 'false'}
-            >
-              {c.label}
-            </button>
-          ))
-        }
-      </div>
-
-      <div class="deep-dive-controls">
-        <label class="search">
-          <Icon name="search" size={18} />
-          <input
-            type="search"
-            placeholder="Search concepts, equations, tags…"
-            data-search-input
-            aria-label="Search deep dive concepts"
-          />
-        </label>
-        <label class="sort">
-          <span class="visually-hidden">Sort deep dives</span>
-          <select data-sort>
-            <option value="default">Curated order</option>
-            <option value="az">A–Z</option>
-            <option value="area">Category</option>
-          </select>
-          <Icon name="chevron-down" size={16} />
-        </label>
-      </div>
-    </div>
-
-    <div class="deep-dive-index" data-dd-list>
+  <div class="catalog" data-dd-catalog>
+    <nav class="jump" aria-label="Tracks">
       {
-        deepDives.map((entry) => {
-          const searchTokens = [
-            entry.title,
-            entry.area,
-            entry.tag,
-            entry.summary,
-            entry.level,
-            ...(entry.highlights ?? []),
-            ...(entry.equations ?? []),
-            entry.category,
-          ]
-            .join(' ')
-            .toLowerCase();
-
-          const isPublished = entry.status === 'published';
-
-          return (
-            <article
-              class="deep-dive-card"
-              id={entry.id}
-              data-category={entry.category}
-              data-title={entry.title.toLowerCase()}
-              data-area={entry.area.toLowerCase()}
-              data-search={searchTokens}
-            >
-              <div class="deep-dive-card-leading">
-                {entry.icon && (
-                  <a
-                    href={isPublished ? entry.href : '#'}
-                    class="deep-dive-logo-link"
-                    aria-label={`View ${entry.title}`}
-                  >
-                    <AlgorithmLogo id={entry.icon} size={56} />
-                  </a>
-                )}
-              </div>
-
-              <div class="deep-dive-card-body">
-                <div class="deep-dive-card-meta">
-                  <span class="eyebrow">{entry.area}</span>
-                  <span class="deep-dive-tag">{entry.tag}</span>
-                  <span class="deep-dive-level-badge">
-                    <Icon name="book-open" size={14} />
-                    {entry.level}
-                  </span>
-                  <span class="deep-dive-time-badge">
-                    <Icon name="clock" size={14} />
-                    {entry.readingTime}
-                  </span>
-                </div>
-
-                <h3 class="deep-dive-card-title">
-                  {isPublished ? (
-                    <a href={entry.href}>{entry.title}</a>
-                  ) : (
-                    <span>{entry.title}</span>
-                  )}
-                </h3>
-
-                <p class="deep-dive-card-summary">{entry.summary}</p>
-
-                {entry.highlights && entry.highlights.length > 0 && (
-                  <ul class="deep-dive-card-highlights">
-                    {entry.highlights.map((item) => (
-                      <li>{item}</li>
-                    ))}
-                  </ul>
-                )}
-
-                {entry.equations && entry.equations.length > 0 && (
-                  <div class="deep-dive-equations">
-                    <span style="font-size: var(--fs-meta); color: var(--color-muted); font-weight: 600; margin-right: 0.25rem;">
-                      Key Formulations:
-                    </span>
-                    {entry.equations.map((eq) => (
-                      <span class="deep-dive-eq-chip">
-                        <Katex tex={eq} />
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div class="deep-dive-card-action">
-                {isPublished ? (
-                  <a href={entry.href} class="deep-dive-link">
-                    <span>{entry.actionText}</span>
-                    <Icon name="arrow-right" size={15} />
-                  </a>
-                ) : (
-                  <span class="deep-dive-link disabled">
-                    <span>{entry.badge || 'Coming Soon'}</span>
-                  </span>
-                )}
-              </div>
-            </article>
-          );
-        })
+        tracks.map((track) => (
+          <a href={`#${track.id}`}>
+            {track.name} <span data-dd-count>{track.lessons.length}</span>
+          </a>
+        ))
       }
-    </div>
+    </nav>
 
-    <p class="deep-dive-empty" data-dd-empty hidden>
-      No deep dives match your filter or search query.
+    <div class="controls">
+      <label class="field field--search">
+        <Icon name="search" size={18} />
+        <input
+          type="search"
+          placeholder="Search lessons and formulas"
+          data-dd-search
+          aria-label="Search lessons and formulas"
+        />
+      </label>
+      <label class="field">
+        <span class="visually-hidden">Level</span>
+        <select data-dd-level>
+          <option value="">All levels</option>
+          {Object.entries(LEVELS).map(([value, label]) => <option value={value}>{label}</option>)}
+        </select>
+        <Icon name="chevron-down" size={16} />
+      </label>
+      <label class="field">
+        <span class="visually-hidden">Sort lessons within each track</span>
+        <select data-dd-sort>
+          <option value="order">Reading order</option>
+          <option value="az">A–Z</option>
+          <option value="short">Shortest first</option>
+        </select>
+        <Icon name="chevron-down" size={16} />
+      </label>
+    </div>
+    <p class="visually-hidden" role="status" data-dd-status></p>
+
+    {
+      tracks.map((track) => (
+        <section class="track" id={track.id} aria-labelledby={`${track.id}-title`} data-dd-track>
+          <div class="track-head">
+            <h2 id={`${track.id}-title`}>
+              <a href={track.href}>{track.name}</a>
+            </h2>
+            <p class="track-size">
+              {track.lessons.length} lessons, about {Math.round(track.minutes / 60)} hours
+            </p>
+            <p class="track-summary">{track.summary}</p>
+          </div>
+          <ol class="rows" data-dd-list>
+            {track.lessons.map((lesson) => (
+              <li class="row" id={lesson.id} data-level={lesson.level} data-minutes={lesson.minutes}>
+                <a class="row-title" href={lesson.href}>
+                  {lesson.title}
+                </a>
+                <span class="row-meta">{LEVELS[lesson.level]}</span>
+                <span class="row-meta row-time">{lesson.minutes} min</span>
+                <details>
+                  <summary aria-label={`About ${lesson.title}`}>
+                    <Icon name="chevron-down" size={18} />
+                  </summary>
+                  <div class="about">
+                    <p class="about-module">{lesson.module}</p>
+                    <p>{lesson.summary}</p>
+                    <ul>
+                      {lesson.highlights.map((item) => (
+                        <li>{item}</li>
+                      ))}
+                    </ul>
+                    {lesson.equations.length > 0 && (
+                      // Typeset formulas were most of this page. A template costs nothing until opened.
+                      <template data-dd-formulas>
+                        <div class="formulas">
+                          {lesson.equations.map((tex) => (
+                            <Katex tex={tex} />
+                          ))}
+                        </div>
+                      </template>
+                    )}
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))
+    }
+
+    <p class="empty" data-dd-empty hidden>
+      No lesson matches that.
+      <button type="button" data-dd-clear>Show all lessons</button>
     </p>
-  </section>
+    <p class="planned">
+      Planned: {
+        PLANNED_DEEP_DIVES.map(({ id, title }, i) => (
+          <Fragment>
+            {i > 0 && (i === PLANNED_DEEP_DIVES.length - 1 ? ' and ' : ', ')}
+            <span id={id}>{title}</span>
+          </Fragment>
+        ))
+      }.
+    </p>
+  </div>
 </PageLayout>
 
 <script>
-  function setupDeepDiveCatalog() {
-    const section = document.querySelector('[data-dd-tools]');
-    if (!section) return;
+  function setup() {
+    const root = document.querySelector<HTMLElement>('[data-dd-catalog]');
+    if (!root) return;
+    const $ = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
+    const search = $<HTMLInputElement>('[data-dd-search]');
+    const level = $<HTMLSelectElement>('[data-dd-level]');
+    const sort = $<HTMLSelectElement>('[data-dd-sort]');
+    const empty = $<HTMLElement>('[data-dd-empty]');
 
-    const filterBtns = section.querySelectorAll<HTMLButtonElement>('.filter-pill');
-    const searchInput = section.querySelector<HTMLInputElement>('[data-search-input]');
-    const sortSelect = section.querySelector<HTMLSelectElement>('[data-sort]');
-    const list = document.querySelector('[data-dd-list]');
-    const cards = document.querySelectorAll<HTMLElement>('.deep-dive-card');
-    const empty = document.querySelector<HTMLElement>('[data-dd-empty]');
+    const tracks = [...root.querySelectorAll<HTMLElement>('[data-dd-track]')].map((section) => {
+      const link = $<HTMLAnchorElement>(`.jump a[href="#${section.id}"]`);
+      return {
+        section,
+        link,
+        count: link.querySelector('[data-dd-count]')!,
+        list: section.querySelector('[data-dd-list]')!,
+        rows: [...section.querySelectorAll<HTMLElement>('.row')],
+      };
+    });
 
-    let activeFilter = 'all';
-    let searchQuery = '';
-    let sortMode = 'default';
-
-    function applyState() {
-      let visibleCount = 0;
-
-      cards.forEach((card) => {
-        const category = card.dataset.category || '';
-        const search = card.dataset.search || '';
-
-        const matchesFilter = activeFilter === 'all' || category === activeFilter;
-        const matchesSearch = !searchQuery || search.includes(searchQuery);
-        const visible = matchesFilter && matchesSearch;
-
-        card.classList.toggle('is-hidden', !visible);
-        if (visible) visibleCount += 1;
-      });
-
-      if (empty) {
-        empty.hidden = visibleCount > 0;
+    /** What a row can be found by, formulas included. Read on the first search, not on load. */
+    const words = new Map<HTMLElement, string>();
+    function wordsOf(row: HTMLElement, track: string) {
+      let text = words.get(row);
+      if (text === undefined) {
+        const formulas = row.querySelector<HTMLTemplateElement>('[data-dd-formulas]')?.content.textContent;
+        text = `${track} ${row.textContent} ${formulas ?? ''}`.toLowerCase();
+        words.set(row, text);
       }
+      return text;
+    }
 
-      // Sorting
-      const sorted = [...cards].sort((a, b) => {
-        if (sortMode === 'az') {
-          return (a.dataset.title || '').localeCompare(b.dataset.title || '');
+    function filter() {
+      const wanted = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let total = 0;
+      for (const { section, link, count, rows } of tracks) {
+        let shown = 0;
+        for (const row of rows) {
+          row.hidden =
+            (!!level.value && row.dataset.level !== level.value) ||
+            !wanted.every((word) => wordsOf(row, link.textContent!).includes(word));
+          if (!row.hidden) shown++;
         }
-        if (sortMode === 'area') {
-          return (a.dataset.area || '').localeCompare(b.dataset.area || '');
-        }
-        return 0; // Default curated order
-      });
+        section.hidden = link.hidden = !shown;
+        count.textContent = String(shown);
+        total += shown;
+      }
+      empty.hidden = total > 0;
+      $('[data-dd-status]').textContent = wanted.length || level.value ? `${total} lessons` : '';
+    }
 
-      if (list) {
-        sorted.forEach((c) => list.appendChild(c));
+    function order() {
+      const title = (row: HTMLElement) => row.querySelector('.row-title')!.textContent!.trim();
+      for (const { list, rows } of tracks) {
+        const next = [...rows];
+        if (sort.value === 'az') next.sort((a, b) => title(a).localeCompare(title(b)));
+        if (sort.value === 'short') next.sort((a, b) => Number(a.dataset.minutes) - Number(b.dataset.minutes));
+        list.append(...next);
       }
     }
 
-    filterBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        filterBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-        btn.setAttribute('aria-pressed', 'true');
-        activeFilter = btn.dataset.filter || 'all';
-        applyState();
-      });
+    search.addEventListener('input', filter);
+    level.addEventListener('change', filter);
+    sort.addEventListener('change', order);
+    $('[data-dd-clear]').addEventListener('click', () => {
+      search.value = level.value = '';
+      filter();
+      search.focus();
     });
-
-    searchInput?.addEventListener('input', () => {
-      searchQuery = (searchInput.value || '').trim().toLowerCase();
-      applyState();
-    });
-
-    sortSelect?.addEventListener('change', () => {
-      sortMode = sortSelect.value;
-      applyState();
-    });
+    // `toggle` does not bubble. It also fires when find-in-page or a link opens a row.
+    root.addEventListener(
+      'toggle',
+      (event) => {
+        const template = (event.target as Element).querySelector<HTMLTemplateElement>('[data-dd-formulas]');
+        template?.replaceWith(template.content);
+      },
+      true
+    );
+    // A reload can bring back what was typed.
+    if (search.value || level.value) filter();
+    if (sort.value !== 'order') order();
+    openLinked();
   }
 
-  document.addEventListener('astro:page-load', setupDeepDiveCatalog);
+  /** A link to one lesson, /deep_dives/#sc-pca, opens its row. */
+  function openLinked() {
+    const details = document.getElementById(location.hash.slice(1))?.querySelector<HTMLDetailsElement>('.row details');
+    if (details) details.open = true;
+  }
+
+  document.addEventListener('astro:page-load', setup);
+  window.addEventListener('hashchange', openLinked);
 </script>
+
+<style>
+  .catalog {
+    margin-bottom: var(--space-10);
+  }
+
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+    margin-bottom: var(--space-4);
+  }
+  .jump a {
+    padding: 0.55rem 0;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .jump a:hover {
+    text-decoration: underline;
+  }
+  .jump span {
+    margin-left: 0.15rem;
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-rule);
+    border-radius: 6px;
+    color: var(--color-muted);
+  }
+  .field:hover {
+    border-color: var(--color-accent);
+  }
+  .field:focus-within {
+    border-color: var(--color-accent);
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  .field--search {
+    flex: 1 1 16rem;
+    max-width: 26rem;
+  }
+  .field input,
+  .field select {
+    min-width: 0;
+    height: 42px;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: var(--fs-control); /* under 16px an iPhone zooms in on focus */
+    outline: none;
+  }
+  .field input {
+    width: 100%;
+  }
+  .field select {
+    appearance: none;
+    cursor: pointer;
+  }
+  .field select option {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  .track {
+    margin-top: var(--space-10);
+    scroll-margin-top: 5rem;
+  }
+  .track[hidden],
+  .row[hidden],
+  .jump a[hidden] {
+    display: none;
+  }
+  .track-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .track-head h2 {
+    margin: 0;
+  }
+  .track-head h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .track-head h2 a:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  .track-size {
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+  .track-summary {
+    flex-basis: 100%;
+    max-width: var(--measure);
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7rem 4rem;
+    align-items: baseline;
+    column-gap: var(--space-4);
+    padding-right: 3.25rem;
+    border-bottom: 1px solid var(--color-rule);
+    scroll-margin-top: 5rem;
+  }
+  .row-title {
+    padding: 0.7rem 0;
+    color: var(--color-ink);
+    font-weight: 500;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .row-title:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  .row-meta {
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+  .row-time {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .row details {
+    grid-column: 1 / -1;
+  }
+  .row summary {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    place-items: center end;
+    width: 44px;
+    height: 44px;
+    list-style: none;
+    border-radius: 6px;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  .row summary::-webkit-details-marker {
+    display: none;
+  }
+  .row summary:hover {
+    color: var(--color-accent);
+  }
+  .row summary :global(svg) {
+    transition: transform var(--transition);
+  }
+  .row details[open] summary :global(svg) {
+    transform: rotate(180deg);
+  }
+  .about {
+    max-width: var(--measure);
+    padding-bottom: var(--space-5);
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+  .about p,
+  .about ul {
+    margin: 0 0 var(--space-2);
+  }
+  .about ul {
+    padding-left: 1.2rem;
+    list-style: disc;
+  }
+  .about-module {
+    font-weight: 600;
+  }
+  .formulas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    padding: var(--space-2) 0;
+    color: var(--color-ink);
+    font-size: var(--fs-body);
+  }
+  .formulas > :global(*) {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .empty,
+  .planned {
+    margin: var(--space-8) 0 0;
+    color: var(--color-muted);
+  }
+  .empty button {
+    padding: 0.5rem 0;
+    border: 0;
+    background: none;
+    color: var(--color-link);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  @media (max-width: 640px) {
+    .row {
+      grid-template-columns: auto 1fr;
+      row-gap: 0;
+      padding-bottom: 0.6rem;
+    }
+    .row-title {
+      grid-column: 1 / -1;
+      padding: 0.6rem 0 0.15rem;
+    }
+    .row-time {
+      text-align: left;
+    }
+    /* The opened text also takes the arrow's column. */
+    .about {
+      margin-right: -3.25rem;
+      padding-top: var(--space-3);
+    }
+    .field:not(.field--search) {
+      flex: 1 1 8rem;
+      justify-content: space-between;
+    }
+    .field--search {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    .field select {
+      width: 100%;
+    }
+  }
+</style>

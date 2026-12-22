@@ -226,84 +226,54 @@ export function neighbours<T extends LessonLike>(
 
 // ── Catalog derivation ────────────────────────────────────────────────────────
 
-/** The subset of a collection entry this module needs to build a catalog card. */
-export interface CatalogSource {
-  id: string;
+/** The subset of a collection entry the /deep_dives/ index needs. */
+export interface TrackSource extends LessonLike {
   body?: string;
-  data: {
+  data: LessonLike['data'] & {
     title: string;
     shortTitle?: string;
     description: string;
-    category: string;
+    hub: string;
     moduleLabel: string;
     level: 'foundational' | 'intermediate' | 'advanced';
     objectives: string[];
     keyEquations?: string[];
-    isHub?: boolean;
   };
 }
 
-/** What the index card calls each level. Mirrors `LEVELS` in `DeepDiveLesson.astro`. */
-const LEVEL_LABELS: Record<string, string> = {
-  foundational: 'Foundational',
-  intermediate: 'Intermediate',
-  advanced: 'Advanced & Mathematical',
-};
-
-const AREA_LABELS: Record<string, string> = {
-  'statistical-genetics': 'Statistical & Population Genetics',
-  'genomic-data': 'Genomic Data & Resources',
-  'sequence-analysis': 'Sequence Analysis & Alignment',
-  'gene-regulation': 'Gene Regulation & Splicing',
-  epigenomics: 'Epigenomics & Functional Genomics',
-  pangenomics: 'Pangenomics & Graphs',
-  'deep-learning': 'Deep Learning & Foundation Models',
-  'machine-learning': 'Machine Learning, Deep Learning & AI',
-};
-
-const CATEGORY_ICONS: Record<string, string> = {
-  'statistical-genetics': 'gwas',
-  'genomic-data': 'ism',
-  'machine-learning': 'ml-interview',
-};
-
 /**
- * Build index-catalog cards from collection entries.
+ * The /deep_dives/ index: each track's hub with its lessons in reading order.
  *
- * `src/data/deepDives.ts` holds a hand-written duplicate of every lesson's title, level,
- * summary and reading time — the drift mechanism CLAUDE.md names, and one that has already
- * shipped wrong numbers to the live site. Deriving the card instead means a migrated
- * lesson *deletes* its catalog entry rather than acquiring a second copy of itself.
- *
- * Reading time comes from `lessonReadingTime`, so the card and the page cannot disagree.
- * `icon` and `actionText` stay parameters because they are presentation choices the
- * collection deliberately does not model.
+ * Everything comes from the lessons. The index once kept its own copy of titles and reading times,
+ * and the copy drifted onto the live site; its own copy of the order put two GWAS lessons the other
+ * way round from their Previous and Next links.
  */
-export function deepDiveEntriesFromCollection<T extends CatalogSource>(
-  entries: T[],
-  opts: { icon?: string; actionText?: string } = {}
-) {
-  return entries.map((e) => ({
-    id: e.id,
-    title: e.data.title,
-    shortTitle: e.data.shortTitle,
-    area: AREA_LABELS[e.data.category] ?? e.data.category,
-    category: e.data.category as never,
-    tag: e.data.moduleLabel,
-    level: e.data.isHub ? 'Curriculum Hub' : (LEVEL_LABELS[e.data.level] ?? e.data.level),
-    readingTime: formatReadingTime(lessonReadingTime(e.body ?? '')),
-    summary: e.data.description,
-    // The catalog is an orientation surface, not a duplicate of every syllabus. A compact
-    // preview keeps dozens of migrated lessons usable on phones while the lesson page owns
-    // the complete objective and formulation lists.
-    highlights: e.data.objectives.slice(0, e.data.isHub ? 4 : 3),
-    equations: (e.data.keyEquations ?? []).slice(0, 2),
-    href: `/deep_dives/${e.id}/`,
-    badge: 'Deep Dive Post',
-    actionText: opts.actionText ?? 'Read concept deep dive',
-    icon: opts.icon ?? CATEGORY_ICONS[e.data.category] ?? 'gwas',
-    status: 'published' as const,
-  }));
+export function deepDiveTracks<T extends TrackSource>(entries: T[], hubs: readonly string[]) {
+  return hubs.map((id) => {
+    const hub = entries.find((entry) => entry.id === id);
+    if (!hub) throw new Error(`No hub page for the deep-dive track "${id}"`);
+    const lessons = orderLessons(entries.filter((e) => e.data.hub === id && e !== hub)).map((e) => ({
+      id: e.id,
+      href: `/deep_dives/${e.id}/`,
+      title: e.data.title,
+      module: e.data.moduleLabel,
+      level: e.data.level,
+      minutes: lessonReadingTime(e.body ?? ''),
+      summary: e.data.description,
+      // A preview. The lesson page has the full lists.
+      highlights: e.data.objectives.slice(0, 3),
+      equations: (e.data.keyEquations ?? []).slice(0, 2),
+    }));
+    return {
+      id,
+      href: `/deep_dives/${id}/`,
+      name: hub.data.shortTitle ?? hub.data.title,
+      title: hub.data.title,
+      summary: hub.data.description,
+      minutes: lessons.reduce((sum, lesson) => sum + lesson.minutes, 0),
+      lessons,
+    };
+  });
 }
 
 /** Surname particles that belong to the name rather than preceding it. */
