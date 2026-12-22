@@ -282,8 +282,10 @@ Things specific to this subsystem:
   things that keep it honest: the summary and the link live in the row's own markup, so Google and
   a reader without JavaScript see them; only the KaTeX formulas sit in a `<template>`, typeset when
   the row opens, because they are what made the page heavy; and a `#id` link opens the row it
-  names. The search box matches titles, summaries, highlights and formula text, so it still finds a
-  lesson by an equation. A lesson declares its own `keyEquations` in frontmatter — the old catalog
+  names. The search box matches titles, summaries, highlights and the formulas' **typeset**
+  text, read out of the template on the first keystroke -- `λ` finds twelve lessons and `1 + (m`
+  finds the design effect, while the TeX source (`\lambda_\pm`) matches nothing, because that is
+  not what the template holds. A lesson declares its own `keyEquations` in frontmatter — the old catalog
   entry was the only place those chips lived, and migrating a lesson silently dropped them.
 - **`npm run audit:refs`** re-checks every DOI against Crossref — that it resolves, and
   that its year and first author match what the bibliography claims. A 429 is throttling,
