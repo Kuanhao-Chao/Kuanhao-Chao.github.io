@@ -3350,6 +3350,12 @@ this work, which is the only proof that any of them bites.
   does.
 
 ### Other non-obvious things
+- **KaTeX stays on 0.16, and 0.19 is not an upgrade this repo can take alone.** 0.19 renames its
+  internal classes (`base` -> `katex-base`, `strut` -> `katex-strut`): measured, 123 of 128 pages
+  change. `rehype-katex@7.0.1` and `micromark-extension-math@3.1.0` are the newest of each and both
+  require `katex@^0.16`, so a top-level 0.19 leaves the Markdown pipeline on 0.16 while
+  `Katex.astro` renders on 0.19 — `sc-pca` built with 88 old-class spans and 6 new-class ones, under
+  one 0.19 stylesheet, so the 88 lose their layout. Revisit when rehype-katex supports 0.19.
 - **Math (KaTeX)** is wired in `astro.config.mjs` (`remark-math` + `rehype-katex`) for the LaTeX-heavy reports; the report slug page imports `katex/dist/katex.min.css` so both the page and its printed PDF typeset math. Posts currently use no math.
 - **Cross-links between sections** use `relatedPosts` references in frontmatter, resolved by `src/lib/relatedPosts.ts` into "Blog" chips on publication/research entries.
 - **`src/legacy-redirects.mjs` is generated** by `scripts/gen-legacy-redirects.mjs` — edit the generator, not the data file.
