@@ -19,7 +19,7 @@ import { readdirSync } from 'node:fs';
 
 const PORT = 4399;
 const filter = process.argv[2] ?? '';
-const server = spawn('npx', ['astro', 'preview', '--host', '127.0.0.1', '--port', String(PORT)], {
+const server = spawn('npx', ['astro', 'preview', '--ignore-lock', '--host', '127.0.0.1', '--port', String(PORT)], {
   stdio: 'ignore',
 });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

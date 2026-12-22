@@ -3355,7 +3355,7 @@ async function main() {
   const port = await availablePort();
   const baseURL = `http://127.0.0.1:${port}`;
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const preview = spawn(npm, ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port)], {
+  const preview = spawn(npm, ['run', 'preview', '--', '--ignore-lock', '--host', '127.0.0.1', '--port', String(port)], {
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
   });

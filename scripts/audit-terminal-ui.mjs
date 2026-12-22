@@ -633,7 +633,7 @@ async function main() {
     const port = await availablePort();
     baseURL = `http://127.0.0.1:${port}`;
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    preview = spawn(npm, ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port)], {
+    preview = spawn(npm, ['run', 'preview', '--', '--ignore-lock', '--host', '127.0.0.1', '--port', String(port)], {
       stdio: ['ignore', 'pipe', 'pipe'],
       // npm launches Astro as a child process. On POSIX runners, put the whole
       // preview tree in its own process group so cleanup cannot leave Astro (and

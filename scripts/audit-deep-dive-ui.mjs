@@ -876,7 +876,7 @@ async function main() {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const preview = spawn(
     npm,
-    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port)],
+    ['run', 'preview', '--', '--ignore-lock', '--host', '127.0.0.1', '--port', String(port)],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       // npm launches Astro through a shell child. Keep that entire preview tree
