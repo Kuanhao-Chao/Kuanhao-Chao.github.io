@@ -268,11 +268,11 @@ const readingTime = "22 min read";
       <p>
         Pathogenicity is read out of the masked residue prediction head as the log-likelihood difference
         between the alternate residue <Katex tex="a" /> and the reference residue <Katex tex="r" /> at
-        position <Katex tex="i" />, conditioned on the surrounding sequence <Katex tex="\mathbf{x}" /> and its
-        multiple sequence alignment <Katex tex="\mathcal{M}" />:
+        position <Katex tex="i" />, conditioned on the surrounding sequence <Katex tex={String.raw`\mathbf{x}`} /> and its
+        multiple sequence alignment <Katex tex={String.raw`\mathcal{M}`} />:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="s(v) \;\propto\; \log p\big(a \mid \mathbf{x}_{\setminus i}, \mathcal{M}\big) - \log p\big(r \mid \mathbf{x}_{\setminus i}, \mathcal{M}\big)" />
+        <Katex tex={String.raw`s(v) \;\propto\; \log p\big(a \mid \mathbf{x}_{\setminus i}, \mathcal{M}\big) - \log p\big(r \mid \mathbf{x}_{\setminus i}, \mathcal{M}\big)`} />
       </div>
       <p>
         Two things follow from the form. It is a <em>difference</em>, so any per-position bias in the head
@@ -285,7 +285,7 @@ const readingTime = "22 min read";
         reaches 90%:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\text{class}(v) = \begin{cases} \text{likely pathogenic} & s(v) > \tau_{\text{high}} \\ \text{ambiguous} & \tau_{\text{low}} \le s(v) \le \tau_{\text{high}} \\ \text{likely benign} & s(v) < \tau_{\text{low}} \end{cases}" />
+        <Katex tex={String.raw`\text{class}(v) = \begin{cases} \text{likely pathogenic} & s(v) > \tau_{\text{high}} \\ \text{ambiguous} & \tau_{\text{low}} \le s(v) \le \tau_{\text{high}} \\ \text{likely benign} & s(v) < \tau_{\text{low}} \end{cases}`} />
       </div>
     </section>
 

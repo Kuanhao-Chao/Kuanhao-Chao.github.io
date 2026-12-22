@@ -123,8 +123,8 @@ const readingTime = "15 min read";
       <h2>2. Limitations of Baseline Overlap: The Four Failure Modes</h2>
       <p>
         Standard Bayesian fine-mapping methods (such as <strong>SuSiE</strong> and <strong>FINEMAP</strong>) compute Posterior Inclusion Probabilities (PIPs) assuming a flat uniform prior:
-        <Katex tex="P(\gamma_j = 1) = \frac{1}{M}" display={true} />
-        PolyFun estimates variant-specific priors <Katex tex="p_j = P(\gamma_j = 1)" /> via Stratified LD Score Regression (S-LDSC) over 187 baseline annotations. However, the authors identify <strong>four fundamental failure modes</strong> inherent to all overlap-based approaches:
+        <Katex tex={String.raw`P(\gamma_j = 1) = \frac{1}{M}`} display={true} />
+        PolyFun estimates variant-specific priors <Katex tex={String.raw`p_j = P(\gamma_j = 1)`} /> via Stratified LD Score Regression (S-LDSC) over 187 baseline annotations. However, the authors identify <strong>four fundamental failure modes</strong> inherent to all overlap-based approaches:
       </p>
       <ul>
         <li>
@@ -146,16 +146,16 @@ const readingTime = "15 min read";
     <section id="methodology">
       <h2>3. The Sniff Methodological Framework & Pipeline</h2>
       <p>
-        <strong>Borzoi</strong> is a deep convolutional-transformer architecture that takes a <Katex tex="524,288\text{ bp}" /> (<Katex tex="524\text{ kb}" />) one-hot DNA sequence and predicts <strong>7,611 human functional genomics coverage tracks</strong> at <Katex tex="32\text{ bp}" /> resolution (spanning CAGE, DNase-seq, ATAC-seq, ChIP-seq for TFs/histones, and RNA-seq across ENCODE and GTEx tissues).
+        <strong>Borzoi</strong> is a deep convolutional-transformer architecture that takes a <Katex tex={String.raw`524,288\text{ bp}`} /> (<Katex tex={String.raw`524\text{ kb}`} />) one-hot DNA sequence and predicts <strong>7,611 human functional genomics coverage tracks</strong> at <Katex tex={String.raw`32\text{ bp}`} /> resolution (spanning CAGE, DNase-seq, ATAC-seq, ChIP-seq for TFs/histones, and RNA-seq across ENCODE and GTEx tissues).
       </p>
 
       <div class="paper-equation-card">
         <div class="paper-equation-header">Bin-Level L2 Difference Score Formulation</div>
         <div class="paper-equation-body">
-          <Katex tex="L_2(t) = \sqrt{\sum_{b=1}^{B} \left( \log(1 + \hat{Y}_{\text{alt}, b, t}) - \log(1 + \hat{Y}_{\text{ref}, b, t}) \right)^2}" display={true} />
+          <Katex tex={String.raw`L_2(t) = \sqrt{\sum_{b=1}^{B} \left( \log(1 + \hat{Y}_{\text{alt}, b, t}) - \log(1 + \hat{Y}_{\text{ref}, b, t}) \right)^2}`} display={true} />
         </div>
         <div class="paper-equation-legend">
-          <Katex tex="B = 6,144" /> bins (<Katex tex="196.6\text{ kb}" /> center cropped region) &emsp;|&emsp;
+          <Katex tex="B = 6,144" /> bins (<Katex tex={String.raw`196.6\text{ kb}`} /> center cropped region) &emsp;|&emsp;
           <Katex tex="T = 7,611" /> coverage tracks &emsp;|&emsp;
           Evaluated across <Katex tex="19,534,182" /> common and low-frequency variants in the human genome.
         </div>
@@ -174,12 +174,12 @@ const readingTime = "15 min read";
           <Icon name="alert-triangle" size={15} /> The Convolutional Phase-Shift Discrepancy
         </div>
         <p>
-          An insertion or deletion shifts all downstream sequence coordinates relative to the reference. In a model with <Katex tex="32\text{ bp}" /> output bins, this phase shift causes downstream sequence to align to different convolutional receptive fields, producing <strong>artificially inflated <Katex tex="L_2" /> difference scores for indels</strong> compared to single nucleotide polymorphisms (SNPs).
+          An insertion or deletion shifts all downstream sequence coordinates relative to the reference. In a model with <Katex tex={String.raw`32\text{ bp}`} /> output bins, this phase shift causes downstream sequence to align to different convolutional receptive fields, producing <strong>artificially inflated <Katex tex="L_2" /> difference scores for indels</strong> compared to single nucleotide polymorphisms (SNPs).
         </p>
       </div>
 
       <p>
-        The authors solved this by developing a <strong>"stitch" strategy</strong>: Borzoi computes the alternative prediction for a <Katex tex="131\text{ kb}" /> window centered on the indel, and "stitches" this local prediction back into the reference background alignment, completely neutralizing downstream coordinate shifts.
+        The authors solved this by developing a <strong>"stitch" strategy</strong>: Borzoi computes the alternative prediction for a <Katex tex={String.raw`131\text{ kb}`} /> window centered on the indel, and "stitches" this local prediction back into the reference background alignment, completely neutralizing downstream coordinate shifts.
       </p>
     </section>
 
@@ -215,7 +215,7 @@ const readingTime = "15 min read";
         </div>
         <div class="paper-fig-body">
           <p>
-            End-to-end Sniff pipeline: Pre-trained Borzoi processes 19.53M common/low-frequency variants across 7,611 tracks using <Katex tex="L_2" /> scoring <Katex tex="\rightarrow" /> Category-specific iPCA yields nested annotation sets (<code>Sniff-30</code> through <code>Sniff-102</code>) <Katex tex="\rightarrow" /> Combined with 187 <code>baseline-LF</code> annotations in PolyFun <Katex tex="\rightarrow" /> Prior estimation via S-LDSC <Katex tex="\rightarrow" /> SuSiE fine-mapping.
+            End-to-end Sniff pipeline: Pre-trained Borzoi processes 19.53M common/low-frequency variants across 7,611 tracks using <Katex tex="L_2" /> scoring <Katex tex={String.raw`\rightarrow`} /> Category-specific iPCA yields nested annotation sets (<code>Sniff-30</code> through <code>Sniff-102</code>) <Katex tex={String.raw`\rightarrow`} /> Combined with 187 <code>baseline-LF</code> annotations in PolyFun <Katex tex={String.raw`\rightarrow`} /> Prior estimation via S-LDSC <Katex tex={String.raw`\rightarrow`} /> SuSiE fine-mapping.
           </p>
         </div>
       </div>
@@ -231,11 +231,11 @@ const readingTime = "15 min read";
             Benchmarking Sniff-102 against PolyFun-Baseline and uniform SuSiE across 15 UK Biobank complex traits:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>+9.45% Yield Increase:</strong> Sniff-102 identified <strong>2,954 high-confidence variants at <Katex tex="\text{PIP} > 0.8" /></strong>—an increase of 255 variants over PolyFun-Baseline and 920 variants (+45.2%) over uniform SuSiE.</li>
+            <li><strong>+9.45% Yield Increase:</strong> Sniff-102 identified <strong>2,954 high-confidence variants at <Katex tex={String.raw`\text{PIP} > 0.8`} /></strong>—an increase of 255 variants over PolyFun-Baseline and 920 variants (+45.2%) over uniform SuSiE.</li>
             <li><strong>Broad Trait Consistency:</strong> Significant performance gains observed in 13 out of 15 UK Biobank traits.</li>
             <li><strong>Smaller 95% Credible Sets:</strong> Significantly reduced median credible set size (<Katex tex="P = 0.005" />, Wilcoxon signed-rank test).</li>
             <li><strong>Lower Credible Set Entropy:</strong> Significantly reduced median credible set entropy (<Katex tex="P = 0.0043" />).</li>
-            <li><strong>Lung Function Case Study:</strong> Resolved <code>rs9504151</code> (<Katex tex="\text{PIP} = 0.51" />) for FEV1/FVC ratio, implicating <i>CDYL</i> by disrupting an <strong>ATF4 binding motif</strong> in lung fibroblasts.</li>
+            <li><strong>Lung Function Case Study:</strong> Resolved <code>rs9504151</code> (<Katex tex={String.raw`\text{PIP} = 0.51`} />) for FEV1/FVC ratio, implicating <i>CDYL</i> by disrupting an <strong>ATF4 binding motif</strong> in lung fibroblasts.</li>
           </ul>
         </div>
       </div>
@@ -251,7 +251,7 @@ const readingTime = "15 min read";
             Validating Sniff-prioritized variants using experimental high-throughput assays and independent clinical cohorts:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>Siraj et al. (2024) MPRA (304,278 variants / 5 cell types):</strong> Variants promoted by Sniff (<Katex tex="\Delta\text{PIP} > 0.25" />) showed significantly higher experimental effect sizes (<Katex tex="P = 3.32 \times 10^{-13}" />) and a <strong>2.4-fold enrichment in expression-modifying variants (emVars)</strong> (<Katex tex="P = 7.15 \times 10^{-10}" />).</li>
+            <li><strong>Siraj et al. (2024) MPRA (304,278 variants / 5 cell types):</strong> Variants promoted by Sniff (<Katex tex={String.raw`\Delta\text{PIP} > 0.25`} />) showed significantly higher experimental effect sizes (<Katex tex={String.raw`P = 3.32 \times 10^{-13}`} />) and a <strong>2.4-fold enrichment in expression-modifying variants (emVars)</strong> (<Katex tex={String.raw`P = 7.15 \times 10^{-10}`} />).</li>
             <li><strong>FinnGen R12 Replication:</strong> <strong>78.4% of Sniff-promoted variants replicated in FinnGen credible sets</strong> across 8 matching traits (<Katex tex="P = 0.0003" />).</li>
           </ul>
         </div>
@@ -265,7 +265,7 @@ const readingTime = "15 min read";
         </div>
         <div class="paper-fig-body">
           <p>
-            Standardized effect sizes (<Katex tex="\tau^*" />) revealed striking biological concordance between Borzoi principal components and complex disease phenotypes:
+            Standardized effect sizes (<Katex tex={String.raw`\tau^*`} />) revealed striking biological concordance between Borzoi principal components and complex disease phenotypes:
           </p>
           <ul class="paper-fig-takeaways">
             <li><strong>Liver PC2:</strong> Enriched for total cholesterol and alanine aminotransferase (ALT) liver enzymes.</li>
@@ -318,17 +318,17 @@ const readingTime = "15 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">In Silico Mutagenesis (ISM) Nucleotide Importance</div>
         <div class="paper-equation-body">
-          <Katex tex="\text{ISM}_i(t) = \frac{1}{3} \sum_{k=1}^{3} \left| \sum_{j=1}^{B} \log(1 + \hat{Y}_{j, t}(X)) - \sum_{j=1}^{B} \log(1 + \hat{Y}_{j, t}(X_{\text{mut}, i, k})) \right|" display={true} />
+          <Katex tex={String.raw`\text{ISM}_i(t) = \frac{1}{3} \sum_{k=1}^{3} \left| \sum_{j=1}^{B} \log(1 + \hat{Y}_{j, t}(X)) - \sum_{j=1}^{B} \log(1 + \hat{Y}_{j, t}(X_{\text{mut}, i, k})) \right|`} display={true} />
         </div>
         <div class="paper-equation-legend">
-          Measures the perturbation in predicted track <Katex tex="t" /> when nucleotide <Katex tex="i" /> is mutated to the 3 alternative alleles <Katex tex="X_{\text{mut}, i, k}" />.
+          Measures the perturbation in predicted track <Katex tex="t" /> when nucleotide <Katex tex="i" /> is mutated to the 3 alternative alleles <Katex tex={String.raw`X_{\text{mut}, i, k}`} />.
         </div>
       </div>
 
       <div class="paper-equation-card">
         <div class="paper-equation-header">Standardized Effect Size in Stratified LDSC</div>
         <div class="paper-equation-body">
-          <Katex tex="\tau^*(c) = \frac{\tau_c \cdot \sigma_c}{h_g^2 / M}" display={true} />
+          <Katex tex={String.raw`\tau^*(c) = \frac{\tau_c \cdot \sigma_c}{h_g^2 / M}`} display={true} />
         </div>
         <div class="paper-equation-legend">
           Quantifies the proportionate change in per-SNP heritability associated with a 1-standard-deviation increase in annotation <Katex tex="c" />.

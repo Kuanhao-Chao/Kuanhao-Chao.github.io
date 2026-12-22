@@ -201,7 +201,7 @@ const readingTime = "24 min read";
         cis-regulatory elements (cCREs)</strong>, defined as:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\text{Enrichment}(f) = \frac{\text{constrained fraction of feature } f}{\text{constrained fraction of the genome}}" />
+        <Katex tex={String.raw`\text{Enrichment}(f) = \frac{\text{constrained fraction of feature } f}{\text{constrained fraction of the genome}}`} />
       </div>
       <p>
         The ratio form is what makes features of very different sizes comparable — a small feature class that
@@ -216,14 +216,14 @@ const readingTime = "24 min read";
       <h3>phyloP against a neutral repeat baseline</h3>
       <p>
         At each aligned column, phyloP compares the likelihood of the observed substitution pattern under a
-        neutral model to that under a fitted rate scaling <Katex tex="\rho" />, with the neutral rate
+        neutral model to that under a fitted rate scaling <Katex tex={String.raw`\rho`} />, with the neutral rate
         estimated from repeats:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\Lambda(i) = -2\left[\log L\big(\text{data}_i \mid \rho = 1\big) - \log L\big(\text{data}_i \mid \hat{\rho}_i\big)\right]" />
+        <Katex tex={String.raw`\Lambda(i) = -2\left[\log L\big(\text{data}_i \mid \rho = 1\big) - \log L\big(\text{data}_i \mid \hat{\rho}_i\big)\right]`} />
       </div>
       <p>
-        Constrained bases are those with <Katex tex="\hat{\rho} < 1" /> at significance; accelerated bases are
+        Constrained bases are those with <Katex tex={String.raw`\hat{\rho} < 1`} /> at significance; accelerated bases are
         the opposite tail. Because the test is per column, statistical power depends on how many species are
         aligned there — which is exactly why the ≥ 235-species depth filter exists for the strictest category.
       </p>

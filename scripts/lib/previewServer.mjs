@@ -14,7 +14,10 @@ export async function startPreview({ port, route = '/', startupTimeoutMs = 30000
     return { baseURL: builtAuditOrigin, stop: async () => {}, logs: 'Offline built-site audit' };
   }
   const baseURL = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, [entrypoint, 'preview', '--host', '127.0.0.1', '--port', String(port)], {
+  // Since 7.4 Astro allows one preview per project, and sends it to the background when an agent
+  // started it. Each audit owns a server of its own, several at a time, so it opts out of both.
+  const args = [entrypoint, 'preview', '--ignore-lock', '--host', '127.0.0.1', '--port', String(port)];
+  const child = spawn(process.execPath, args, {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
   });

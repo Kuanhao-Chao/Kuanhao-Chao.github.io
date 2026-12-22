@@ -82,7 +82,7 @@ const readingTime = "22 min read";
         Perturb-seq pairs a pooled CRISPR screen with a single-cell RNA-seq readout, so each perturbed cell
         reports the entire transcriptome. Single-gene screens are now routine — the Replogle et al. datasets
         used here each measure <strong>over 170,000 cells</strong>. Pairs are not: with <em>n</em> genes there
-        are <Katex tex="\binom{n}{2}" /> combinations, and the screen that would answer the question cannot be
+        are <Katex tex={String.raw`\binom{n}{2}`} /> combinations, and the screen that would answer the question cannot be
         built.
       </p>
       <p>
@@ -272,10 +272,10 @@ const readingTime = "22 min read";
       <h3>Gene similarity from the ontology</h3>
       <p>
         For genes <Katex tex="u" /> and <Katex tex="v" /> with GO pathway sets
-        <Katex tex="\mathcal{N}_u" /> and <Katex tex="\mathcal{N}_v" />, edge weight is the Jaccard index:
+        <Katex tex={String.raw`\mathcal{N}_u`} /> and <Katex tex={String.raw`\mathcal{N}_v`} />, edge weight is the Jaccard index:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="J_{u,v} = \frac{|\mathcal{N}_u \cap \mathcal{N}_v|}{|\mathcal{N}_u \cup \mathcal{N}_v|}" />
+        <Katex tex={String.raw`J_{u,v} = \frac{|\mathcal{N}_u \cap \mathcal{N}_v|}{|\mathcal{N}_u \cup \mathcal{N}_v|}`} />
       </div>
 
       <h3>The direction loss</h3>
@@ -285,7 +285,7 @@ const readingTime = "22 min read";
         <Katex tex="u" />:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\mathcal{L}_{\text{direction}} = \frac{1}{T}\sum_{k=1}^{T}\frac{1}{T_k}\sum_{l=1}^{T_k}\sum_{u=1}^{G}\left[\operatorname{sign}\!\left(g_u - g_u^{\text{ctrl}}\right) - \operatorname{sign}\!\left(\hat{g}_u - g_u^{\text{ctrl}}\right)\right]" />
+        <Katex tex={String.raw`\mathcal{L}_{\text{direction}} = \frac{1}{T}\sum_{k=1}^{T}\frac{1}{T_k}\sum_{l=1}^{T_k}\sum_{u=1}^{G}\left[\operatorname{sign}\!\left(g_u - g_u^{\text{ctrl}}\right) - \operatorname{sign}\!\left(\hat{g}_u - g_u^{\text{ctrl}}\right)\right]`} />
       </div>
       <p>
         Separating direction from magnitude is a deliberate choice. Squared error alone is happy to

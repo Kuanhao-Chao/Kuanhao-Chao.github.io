@@ -265,10 +265,10 @@ const readingTime = "24 min read";
       <h3>The pretraining objective</h3>
       <p>
         Masked language modelling over six-mer tokens. For a sequence of tokens
-        <Katex tex="x = (x_1, \dots, x_T)" /> with masked positions <Katex tex="\mathcal{M}" />:
+        <Katex tex={String.raw`x = (x_1, \dots, x_T)`} /> with masked positions <Katex tex={String.raw`\mathcal{M}`} />:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\mathcal{L}_{\text{MLM}} = -\sum_{i \in \mathcal{M}} \log p_{\theta}\big(x_i \mid x_{\setminus \mathcal{M}}\big), \qquad x_i \in \{A,C,G,T\}^{6}" />
+        <Katex tex={String.raw`\mathcal{L}_{\text{MLM}} = -\sum_{i \in \mathcal{M}} \log p_{\theta}\big(x_i \mid x_{\setminus \mathcal{M}}\big), \qquad x_i \in \{A,C,G,T\}^{6}`} />
       </div>
       <p>
         With six-mer tokens the vocabulary is <Katex tex="4^6 = 4096" /> plus special tokens, and a
@@ -281,7 +281,7 @@ const readingTime = "24 min read";
         as learned sequence constraint:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="c(i) = \log p_{\theta}\big(x_i \mid x_{\setminus i}\big)" />
+        <Katex tex={String.raw`c(i) = \log p_{\theta}\big(x_i \mid x_{\setminus i}\big)`} />
       </div>
       <p>
         This is the same construction that produces zero-shot variant scores — the log-likelihood a model

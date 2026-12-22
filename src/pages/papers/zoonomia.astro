@@ -256,14 +256,14 @@ const readingTime = "24 min read";
       <p>
         phyloP tests, at each base, whether the observed pattern of substitutions across the phylogeny departs
         from a neutral model. It is a likelihood-ratio statistic comparing a neutral rate to a fitted rate
-        <Katex tex="\rho" /> at that column of the alignment:
+        <Katex tex={String.raw`\rho`} /> at that column of the alignment:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\text{phyloP} = -\operatorname{sign}(\rho - 1)\,\log_{10} p, \qquad \Lambda = -2\left[\log L(\text{neutral}) - \log L(\hat{\rho})\right]" />
+        <Katex tex={String.raw`\text{phyloP} = -\operatorname{sign}(\rho - 1)\,\log_{10} p, \qquad \Lambda = -2\left[\log L(\text{neutral}) - \log L(\hat{\rho})\right]`} />
       </div>
       <p>
-        The sign convention carries real information: <Katex tex="\rho < 1" /> means fewer substitutions than
-        neutral (constraint, positive score) and <Katex tex="\rho > 1" /> means more (acceleration, negative
+        The sign convention carries real information: <Katex tex={String.raw`\rho < 1`} /> means fewer substitutions than
+        neutral (constraint, positive score) and <Katex tex={String.raw`\rho > 1`} /> means more (acceleration, negative
         score). Human accelerated regions are the negative tail of the same statistic that finds constraint.
       </p>
 
@@ -273,7 +273,7 @@ const readingTime = "24 min read";
         of SNPs it contains:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\text{Enrichment}(C) = \frac{h^2_g(C) \,/\, h^2_g}{\;|C| \,/\, M\;}" />
+        <Katex tex={String.raw`\text{Enrichment}(C) = \frac{h^2_g(C) \,/\, h^2_g}{\;|C| \,/\, M\;}`} />
       </div>
       <p>
         A value of 1 means the annotation carries heritability in proportion to its size. The 7.8-fold figure

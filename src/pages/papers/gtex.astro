@@ -326,12 +326,12 @@ const readingTime = "26 min read";
         hidden expression structure, sex and platform:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="Y_{g,t} = \beta_{v,g,t} X_v + \sum_{k=1}^{K} \gamma_k C_{k,t} + \epsilon_{g,t}" />
+        <Katex tex={String.raw`Y_{g,t} = \beta_{v,g,t} X_v + \sum_{k=1}^{K} \gamma_k C_{k,t} + \epsilon_{g,t}`} />
       </div>
 
       <h3>Effect size as allelic fold change</h3>
       <p>
-        Reporting <Katex tex="\beta" /> from a model fitted to normalised expression makes effect sizes
+        Reporting <Katex tex={String.raw`\beta`} /> from a model fitted to normalised expression makes effect sizes
         incomparable across genes. GTEx instead reports <strong>allelic fold change (aFC)</strong>, the ratio of
         expression attributable to the two haplotypes, which is why "an over-two-fold effect" is a meaningful
         threshold and why 22% of <em>cis</em>-eQTLs clearing it is a statement about biology rather than about
@@ -341,14 +341,14 @@ const readingTime = "26 min read";
       <h3>The interaction model</h3>
       <p>
         An ieQTL adds an explicit product term between genotype <Katex tex="X_v" /> and the estimated fraction
-        <Katex tex="W_{\text{cell}}" /> of the cell type of interest. The interaction coefficient
-        <Katex tex="\beta_{\text{int}}" /> — not the main effect — is the quantity tested:
+        <Katex tex={String.raw`W_{\text{cell}}`} /> of the cell type of interest. The interaction coefficient
+        <Katex tex={String.raw`\beta_{\text{int}}`} /> — not the main effect — is the quantity tested:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="Y_{g,t} = \beta_0 X_v + \beta_{\text{int}} \left( X_v \cdot W_{\text{cell}} \right) + \alpha W_{\text{cell}} + \boldsymbol{\gamma}^{T} \mathbf{C} + \epsilon_{g,t}" />
+        <Katex tex={String.raw`Y_{g,t} = \beta_0 X_v + \beta_{\text{int}} \left( X_v \cdot W_{\text{cell}} \right) + \alpha W_{\text{cell}} + \boldsymbol{\gamma}^{T} \mathbf{C} + \epsilon_{g,t}`} />
       </div>
       <p>
-        Both main effects must stay in the model. Dropping <Katex tex="\alpha W_{\text{cell}}" /> would let a
+        Both main effects must stay in the model. Dropping <Katex tex={String.raw`\alpha W_{\text{cell}}`} /> would let a
         pure composition effect — a gene simply more highly expressed in neutrophil-rich samples — masquerade as
         genotype-dependent.
       </p>

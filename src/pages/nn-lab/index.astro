@@ -130,12 +130,12 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
             <h2>2D Spatial Convolution & Feature Extraction</h2>
             <p class="nn-panel-desc">
               Interact with the discrete 2D cross-correlation kernel sliding across an input feature map.
-              Click any input cell to cycle activation values (<Katex tex="0 \to 4" />), or select weight presets below to inspect edge detection, sharpening, and smoothing.
+              Click any input cell to cycle activation values (<Katex tex={String.raw`0 \to 4`} />), or select weight presets below to inspect edge detection, sharpening, and smoothing.
             </p>
           </div>
           <div class="nn-math-chip">
             <Katex
-              tex="(I * K)(i, j) = \sum_{m} \sum_{n} I(i \cdot s + m \cdot d, \; j \cdot s + n \cdot d) \cdot K(m, n) + b"
+              tex={String.raw`(I * K)(i, j) = \sum_{m} \sum_{n} I(i \cdot s + m \cdot d, \; j \cdot s + n \cdot d) \cdot K(m, n) + b`}
               display={true}
             />
           </div>
@@ -199,7 +199,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
 
             <!-- Kernel Size -->
             <div class="nn-param-item">
-              <label for="param-kernel-size" class="nn-param-label">Kernel (<Katex tex="K \times K" />)</label>
+              <label for="param-kernel-size" class="nn-param-label">Kernel (<Katex tex={String.raw`K \times K`} />)</label>
               <select id="param-kernel-size" class="nn-select" data-cnn-kernel-size>
                 <option value="1">1 × 1</option>
                 <option value="3" selected>3 × 3</option>
@@ -246,7 +246,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
 
             <!-- Channels (C_in / C_out) -->
             <div class="nn-param-item">
-              <label class="nn-param-label">Channels (<Katex tex="C_{\text{in}} \to C_{\text{out}}" />)</label>
+              <label class="nn-param-label">Channels (<Katex tex={String.raw`C_{\text{in}} \to C_{\text{out}}`} />)</label>
               <div class="nn-dual-inputs">
                 <input
                   type="number"
@@ -428,7 +428,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
             </div>
             <div class="nn-stat-val" data-cnn-out-dim>5 × 5</div>
             <div class="nn-stat-formula">
-              <Katex tex="O = \left\lfloor \frac{W - K + 2P - (K-1)(d-1)}{S} \right\rfloor + 1" />
+              <Katex tex={String.raw`O = \left\lfloor \frac{W - K + 2P - (K-1)(d-1)}{S} \right\rfloor + 1`} />
             </div>
           </div>
 
@@ -439,7 +439,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
             </div>
             <div class="nn-stat-val" data-cnn-param-count>--</div>
             <div class="nn-stat-formula">
-              <Katex tex="\text{Params} = \frac{C_{\text{out}}}{G} \cdot C_{\text{in}} \cdot K^2 + C_{\text{out}}" />
+              <Katex tex={String.raw`\text{Params} = \frac{C_{\text{out}}}{G} \cdot C_{\text{in}} \cdot K^2 + C_{\text{out}}`} />
             </div>
           </div>
 
@@ -450,7 +450,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
             </div>
             <div class="nn-stat-val" data-cnn-flops>--</div>
             <div class="nn-stat-formula">
-              <Katex tex="\text{MACs} = H_{\text{out}} W_{\text{out}} \cdot \frac{C_{\text{in}} C_{\text{out}} K^2}{G}" />
+              <Katex tex={String.raw`\text{MACs} = H_{\text{out}} W_{\text{out}} \cdot \frac{C_{\text{in}} C_{\text{out}} K^2}{G}`} />
             </div>
           </div>
 
@@ -461,7 +461,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
             </div>
             <div class="nn-stat-val" data-cnn-memory>--</div>
             <div class="nn-stat-formula">
-              <Katex tex="\text{VRAM} = H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{out}} \times 4\text{ B}" />
+              <Katex tex={String.raw`\text{VRAM} = H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{out}} \times 4\text{ B}`} />
             </div>
           </div>
         </div>
@@ -481,7 +481,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
           </div>
           <div class="nn-math-chip">
             <Katex
-              tex="S_t = \sum_{j=0}^{k-1} \sum_{c \in \{A,C,G,T\}} X_{t + j, c} \cdot W_{c, j}"
+              tex={String.raw`S_t = \sum_{j=0}^{k-1} \sum_{c \in \{A,C,G,T\}} X_{t + j, c} \cdot W_{c, j}`}
               display={true}
             />
           </div>
@@ -501,7 +501,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
             </div>
 
             <div class="nn-param-item nn-param-item--grow">
-              <label for="seq-text-input" class="nn-param-label">Target DNA Sequence (<Katex tex="5' \to 3'" />)</label>
+              <label for="seq-text-input" class="nn-param-label">Target DNA Sequence (<Katex tex={String.raw`5' \to 3'`} />)</label>
               <input
                 id="seq-text-input"
                 type="text"
@@ -597,7 +597,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
           </div>
           <div class="nn-math-chip">
             <Katex
-              tex="RF_l = RF_{l-1} + (k_l - 1) \cdot S_{l-1}, \quad \text{where } S_{l-1} = \prod_{i=1}^{l-1} s_i"
+              tex={String.raw`RF_l = RF_{l-1} + (k_l - 1) \cdot S_{l-1}, \quad \text{where } S_{l-1} = \prod_{i=1}^{l-1} s_i`}
               display={true}
             />
           </div>
@@ -682,45 +682,45 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
               </p>
 
               <p>
-                Let <Katex tex="x_i" /> denote the <Katex tex="i" />-th spatial activation patch in mini-batch <Katex tex="\mathcal{B} = \{x_1, \dots, x_m\}" />, <Katex tex="W" /> the convolutional filter weights, and <Katex tex="b" /> an arbitrary additive bias scalar:
+                Let <Katex tex="x_i" /> denote the <Katex tex="i" />-th spatial activation patch in mini-batch <Katex tex={String.raw`\mathcal{B} = \{x_1, \dots, x_m\}`} />, <Katex tex="W" /> the convolutional filter weights, and <Katex tex="b" /> an arbitrary additive bias scalar:
               </p>
               <div class="nn-equation-box">
-                <Katex tex="\hat{y}_i = W * x_i + b" display={true} />
+                <Katex tex={String.raw`\hat{y}_i = W * x_i + b`} display={true} />
               </div>
 
               <p>
-                During training, Batch Normalization computes the mini-batch sample mean <Katex tex="\mu_{\mathcal{B}}" />:
+                During training, Batch Normalization computes the mini-batch sample mean <Katex tex={String.raw`\mu_{\mathcal{B}}`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\mu_{\mathcal{B}} = \frac{1}{m} \sum_{i=1}^{m} \hat{y}_i = \frac{1}{m} \sum_{i=1}^{m} (W * x_i + b) = \left( \frac{1}{m} \sum_{i=1}^{m} W * x_i \right) + b"
+                  tex={String.raw`\mu_{\mathcal{B}} = \frac{1}{m} \sum_{i=1}^{m} \hat{y}_i = \frac{1}{m} \sum_{i=1}^{m} (W * x_i + b) = \left( \frac{1}{m} \sum_{i=1}^{m} W * x_i \right) + b`}
                   display={true}
                 />
               </div>
 
               <p>
-                The centering step of Batch Normalization subtracts this mini-batch mean <Katex tex="\mu_{\mathcal{B}}" /> from each activation <Katex tex="\hat{y}_i" />:
+                The centering step of Batch Normalization subtracts this mini-batch mean <Katex tex={String.raw`\mu_{\mathcal{B}}`} /> from each activation <Katex tex={String.raw`\hat{y}_i`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\hat{y}_i - \mu_{\mathcal{B}} = (W * x_i + b) - \left[ \left( \frac{1}{m} \sum_{i=1}^{m} W * x_i \right) + b \right] = W * x_i - \frac{1}{m} \sum_{i=1}^{m} W * x_i"
+                  tex={String.raw`\hat{y}_i - \mu_{\mathcal{B}} = (W * x_i + b) - \left[ \left( \frac{1}{m} \sum_{i=1}^{m} W * x_i \right) + b \right] = W * x_i - \frac{1}{m} \sum_{i=1}^{m} W * x_i`}
                   display={true}
                 />
               </div>
 
               <p>
                 Notice that the constant bias term <Katex tex="b" /> is subtracted out identically: <Katex tex="b - b = 0" />.
-                Batch Normalization then applies its own learnable affine transformation parameters <Katex tex="\gamma" /> (scale) and <Katex tex="\beta" /> (shift):
+                Batch Normalization then applies its own learnable affine transformation parameters <Katex tex={String.raw`\gamma`} /> (scale) and <Katex tex={String.raw`\beta`} /> (shift):
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="y_i = \text{BN}_{\gamma, \beta}(\hat{y}_i) = \gamma \cdot \frac{\hat{y}_i - \mu_{\mathcal{B}}}{\sqrt{\sigma^2_{\mathcal{B}} + \epsilon}} + \beta"
+                  tex={String.raw`y_i = \text{BN}_{\gamma, \beta}(\hat{y}_i) = \gamma \cdot \frac{\hat{y}_i - \mu_{\mathcal{B}}}{\sqrt{\sigma^2_{\mathcal{B}} + \epsilon}} + \beta`}
                   display={true}
                 />
               </div>
 
               <p class="nn-callout-text">
-                <strong>Key Takeaway:</strong> The learnable parameter <Katex tex="\beta" /> in BatchNorm already serves as the channel bias. Including <code>bias=True</code> in the convolution wastes GPU memory, increases parameter count, and calculates gradient updates for a parameter that is cancelled out at every step.
+                <strong>Key Takeaway:</strong> The learnable parameter <Katex tex={String.raw`\beta`} /> in BatchNorm already serves as the channel bias. Including <code>bias=True</code> in the convolution wastes GPU memory, increases parameter count, and calculates gradient updates for a parameter that is cancelled out at every step.
               </p>
             </div>
           </article>
@@ -743,7 +743,7 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
                 <div class="nn-layout-col">
                   <h4>1. Default PyTorch: NCHW (<code class="nn-code-inline">torch.contiguous_format</code>)</h4>
                   <p>
-                    Values along spatial width <Katex tex="W" /> are contiguous in memory. However, accessing all channels <Katex tex="C" /> for a given spatial location <Katex tex="(h, w)" /> requires strided memory loads with step size <Katex tex="H \times W" />.
+                    Values along spatial width <Katex tex="W" /> are contiguous in memory. However, accessing all channels <Katex tex="C" /> for a given spatial location <Katex tex="(h, w)" /> requires strided memory loads with step size <Katex tex={String.raw`H \times W`} />.
                   </p>
                   <p>
                     Because GEMM convolution algorithms (via <code>im2col</code> or Winograd) assemble channel vectors into matrix rows, NCHW necessitates expensive transpose/repack operations in VRAM.
@@ -755,14 +755,14 @@ const breadcrumbs = [{ name: 'NN Lab', path: '/nn-lab/' }];
                     All channels <Katex tex="C" /> at coordinate <Katex tex="(n, h, w)" /> reside in contiguous memory bytes.
                   </p>
                   <p>
-                    NVIDIA Tensor Cores perform matrix multiply-accumulate (<Katex tex="D = A \cdot B + C" />) on sub-matrices using 8-element or 16-element channel vectors directly. Under NHWC, 128-bit memory instructions (<code>LDG.128</code>) stream full channel vectors straight into Tensor Core registers without transposition overhead.
+                    NVIDIA Tensor Cores perform matrix multiply-accumulate (<Katex tex={String.raw`D = A \cdot B + C`} />) on sub-matrices using 8-element or 16-element channel vectors directly. Under NHWC, 128-bit memory instructions (<code>LDG.128</code>) stream full channel vectors straight into Tensor Core registers without transposition overhead.
                   </p>
                 </div>
               </div>
 
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{Speedup: } \text{Throughput}_{\text{NHWC}} \approx 1.20\times \text{ to } 2.40\times \text{ vs. } \text{NCHW on FP16/BF16 AMP}"
+                  tex={String.raw`\text{Speedup: } \text{Throughput}_{\text{NHWC}} \approx 1.20\times \text{ to } 2.40\times \text{ vs. } \text{NCHW on FP16/BF16 AMP}`}
                   display={true}
                 />
               </div>
@@ -792,20 +792,20 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
 
               <ol class="nn-ordered-list">
                 <li>
-                  <strong>Depthwise Convolution:</strong> A spatial filter applied independently to each input channel (<Katex tex="G = C_{\text{in}}" />).
+                  <strong>Depthwise Convolution:</strong> A spatial filter applied independently to each input channel (<Katex tex={String.raw`G = C_{\text{in}}`} />).
                 </li>
                 <li>
-                  <strong>Pointwise Convolution:</strong> A standard <Katex tex="1 \times 1" /> convolution that computes linear combinations across all channels.
+                  <strong>Pointwise Convolution:</strong> A standard <Katex tex={String.raw`1 \times 1`} /> convolution that computes linear combinations across all channels.
                 </li>
               </ol>
 
               <h4>Complexity Derivation:</h4>
               <p>
-                For output dimensions <Katex tex="H_{\text{out}} \times W_{\text{out}}" />, kernel size <Katex tex="K \times K" />, and channels <Katex tex="C_{\text{in}} \to C_{\text{out}}" />:
+                For output dimensions <Katex tex={String.raw`H_{\text{out}} \times W_{\text{out}}`} />, kernel size <Katex tex={String.raw`K \times K`} />, and channels <Katex tex={String.raw`C_{\text{in}} \to C_{\text{out}}`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{FLOPs}_{\text{standard}} = 2 \cdot H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{in}} \cdot C_{\text{out}} \cdot K^2"
+                  tex={String.raw`\text{FLOPs}_{\text{standard}} = 2 \cdot H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{in}} \cdot C_{\text{out}} \cdot K^2`}
                   display={true}
                 />
               </div>
@@ -813,11 +813,11 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
               <p>In depthwise separable convolution:</p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{FLOPs}_{\text{depthwise}} = 2 \cdot H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{in}} \cdot K^2"
+                  tex={String.raw`\text{FLOPs}_{\text{depthwise}} = 2 \cdot H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{in}} \cdot K^2`}
                   display={true}
                 />
                 <Katex
-                  tex="\text{FLOPs}_{\text{pointwise}} = 2 \cdot H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{in}} \cdot C_{\text{out}} \cdot 1^2"
+                  tex={String.raw`\text{FLOPs}_{\text{pointwise}} = 2 \cdot H_{\text{out}} \cdot W_{\text{out}} \cdot C_{\text{in}} \cdot C_{\text{out}} \cdot 1^2`}
                   display={true}
                 />
               </div>
@@ -825,13 +825,13 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
               <p>The theoretical computational reduction ratio is:</p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\frac{\text{FLOPs}_{\text{separable}}}{\text{FLOPs}_{\text{standard}}} = \frac{C_{\text{in}} \cdot K^2 + C_{\text{in}} \cdot C_{\text{out}}}{C_{\text{in}} \cdot C_{\text{out}} \cdot K^2} = \frac{1}{C_{\text{out}}} + \frac{1}{K^2}"
+                  tex={String.raw`\frac{\text{FLOPs}_{\text{separable}}}{\text{FLOPs}_{\text{standard}}} = \frac{C_{\text{in}} \cdot K^2 + C_{\text{in}} \cdot C_{\text{out}}}{C_{\text{in}} \cdot C_{\text{out}} \cdot K^2} = \frac{1}{C_{\text{out}}} + \frac{1}{K^2}`}
                   display={true}
                 />
               </div>
 
               <p class="nn-callout-text">
-                For standard <Katex tex="3 \times 3" /> convolutions (<Katex tex="K=3" />) with <Katex tex="C_{\text{out}} \ge 64" />, this represents an <strong><Katex tex="\approx 8\times" /> to <Katex tex="9\times" /> reduction</strong> in compute and parameters with only marginal drops in top-1 classification accuracy!
+                For standard <Katex tex={String.raw`3 \times 3`} /> convolutions (<Katex tex="K=3" />) with <Katex tex={String.raw`C_{\text{out}} \ge 64`} />, this represents an <strong><Katex tex={String.raw`\approx 8\times`} /> to <Katex tex={String.raw`9\times`} /> reduction</strong> in compute and parameters with only marginal drops in top-1 classification accuracy!
               </p>
             </div>
           </article>
@@ -850,11 +850,11 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
                 Dilated (atrous) convolutions expand the effective receptive field exponentially without downsampling (pooling) or introducing extra parameters:
               </p>
               <div class="nn-equation-box">
-                <Katex tex="K_{\text{eff}} = K + (K - 1)(d - 1) = d \cdot (K - 1) + 1" display={true} />
+                <Katex tex={String.raw`K_{\text{eff}} = K + (K - 1)(d - 1) = d \cdot (K - 1) + 1`} display={true} />
               </div>
 
               <p>
-                For instance, with <Katex tex="K=3" /> and dilation <Katex tex="d=4" />, the kernel spans a <Katex tex="9 \times 9" /> spatial window while executing only 9 multiply-accumulate operations.
+                For instance, with <Katex tex="K=3" /> and dilation <Katex tex="d=4" />, the kernel spans a <Katex tex={String.raw`9 \times 9`} /> spatial window while executing only 9 multiply-accumulate operations.
               </p>
 
               <h4>The Gridding (Checkerboard) Problem:</h4>
@@ -869,7 +869,7 @@ inputs = inputs.to(memory_format=torch.channels_last)</code></pre>
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="M_i = \max(M_{i+1} - 2d_i, \; M_{i+1} - 2(M_{i+1} - d_i), \; d_i) \le K"
+                  tex={String.raw`M_i = \max(M_{i+1} - 2d_i, \; M_{i+1} - 2(M_{i+1} - d_i), \; d_i) \le K`}
                   display={true}
                 />
               </div>

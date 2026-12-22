@@ -213,20 +213,20 @@ const readingTime = "20 min read";
         alternate:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="P(G \mid I) = \operatorname{softmax}\big(f_{\theta}(I)\big), \qquad G \in \{0/0,\; 0/1,\; 1/1\}" />
+        <Katex tex={String.raw`P(G \mid I) = \operatorname{softmax}\big(f_{\theta}(I)\big), \qquad G \in \{0/0,\; 0/1,\; 1/1\}`} />
       </div>
       <p>
         The final call is the maximum-likelihood genotype, with the reported quality derived from the
         probability assigned to the reference state:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\widehat{G} = \arg\max_{G} P(G \mid I), \qquad \text{QUAL} = -10 \log_{10} P(G = 0/0 \mid I)" />
+        <Katex tex={String.raw`\widehat{G} = \arg\max_{G} P(G \mid I), \qquad \text{QUAL} = -10 \log_{10} P(G = 0/0 \mid I)`} />
       </div>
       <p>
         What is notable is the absence of the usual machinery. There is no explicit error model, no HMM over
         read alignments, no hand-specified feature set and no separate variant-quality recalibration step —
         the likelihood that those components exist to compute is produced directly by
-        <Katex tex="f_{\theta}" />.
+        <Katex tex={String.raw`f_{\theta}`} />.
       </p>
     </section>
 

@@ -106,14 +106,14 @@ const breadcrumbs = [
             <h2>Mamba & State Space Model (SSM) Studio</h2>
             <p class="nn-panel-desc">
               Explore the continuous-to-discrete mathematical foundations and hardware-aware mechanics of Mamba (Gu & Dao, 2023).
-              Switch between recurrent <Katex tex="O(1)" /> inference and parallel <Katex tex="O(\log T)" /> associative scan,
-              observe selective filtering via input-dependent <Katex tex="\Delta_t" /> gating, inspect exact state space arithmetic,
+              Switch between recurrent <Katex tex="O(1)" /> inference and parallel <Katex tex={String.raw`O(\log T)`} /> associative scan,
+              observe selective filtering via input-dependent <Katex tex={String.raw`\Delta_t`} /> gating, inspect exact state space arithmetic,
               and benchmark linear memory scaling against quadratic Transformer KV caches.
             </p>
           </div>
           <div class="nn-math-chip">
             <Katex
-              tex="h_t = \bar{A}_t h_{t-1} + \bar{B}_t x_t, \quad y_t = C_t h_t + D x_t, \quad \bar{A}_t = \exp(\Delta_t A)"
+              tex={String.raw`h_t = \bar{A}_t h_{t-1} + \bar{B}_t x_t, \quad y_t = C_t h_t + D x_t, \quad \bar{A}_t = \exp(\Delta_t A)`}
               display={true}
             />
           </div>
@@ -140,7 +140,7 @@ const breadcrumbs = [
               aria-selected="false"
             >
               <span class="nn-tab-icon" aria-hidden="true">⚡</span>
-              <span>Parallel Scan Mode (<Katex tex="O(\log T)" /> Associative Tree)</span>
+              <span>Parallel Scan Mode (<Katex tex={String.raw`O(\log T)`} /> Associative Tree)</span>
             </button>
           </div>
         </div>
@@ -267,10 +267,10 @@ const breadcrumbs = [
         <div class="nn-grid-2col">
           <div class="nn-card">
             <h3 class="nn-card-title">
-              <span aria-hidden="true">🎚️</span> Dynamic Selection Gate (<Katex tex="\Delta_t" />)
+              <span aria-hidden="true">🎚️</span> Dynamic Selection Gate (<Katex tex={String.raw`\Delta_t`} />)
             </h3>
             <p class="nn-card-desc">
-              When <Katex tex="\Delta_t" /> is large, the gate latches new input <Katex tex="x_t" /> into state while clearing ancient history (<Katex tex="\bar{A} \to 0" />).
+              When <Katex tex={String.raw`\Delta_t`} /> is large, the gate latches new input <Katex tex="x_t" /> into state while clearing ancient history (<Katex tex={String.raw`\bar{A} \to 0`} />).
               When small, the gate ignores irrelevant tokens (stopwords/spacers) and retains past latent state indefinitely.
             </p>
             <div class="mamba-meter-wrapper" data-mamba-delta-meter>
@@ -280,10 +280,10 @@ const breadcrumbs = [
 
           <div class="nn-card">
             <h3 class="nn-card-title">
-              <span aria-hidden="true">📊</span> Latent Hidden State Vector (<Katex tex="h_t \in \mathbb{R}^N" />)
+              <span aria-hidden="true">📊</span> Latent Hidden State Vector (<Katex tex={String.raw`h_t \in \mathbb{R}^N`} />)
             </h3>
             <p class="nn-card-desc">
-              State vector evolution across <Katex tex="N = d_{\text{state}}" /> channels. Green indicates positive memory accumulation, red indicates negative inhibition.
+              State vector evolution across <Katex tex={String.raw`N = d_{\text{state}}`} /> channels. Green indicates positive memory accumulation, red indicates negative inhibition.
             </p>
             <div class="mamba-state-wrapper" data-mamba-state-vector>
               <!-- Rendered dynamically by mambaStudio.ts -->
@@ -323,8 +323,8 @@ const breadcrumbs = [
             <span aria-hidden="true">🌲</span> Blelloch Parallel Prefix Scan Tree
           </h3>
           <p class="nn-card-desc">
-            Recursive prefix reduction combining associative pairs <Katex tex="(h_j, \bar{A}_j) \circ (h_i, \bar{A}_i)" />.
-            On modern GPU streaming multiprocessors, this collapses an <Katex tex="O(T)" /> sequential loop into <Katex tex="O(\log T)" /> parallel steps across fast shared SRAM.
+            Recursive prefix reduction combining associative pairs <Katex tex={String.raw`(h_j, \bar{A}_j) \circ (h_i, \bar{A}_i)`} />.
+            On modern GPU streaming multiprocessors, this collapses an <Katex tex="O(T)" /> sequential loop into <Katex tex={String.raw`O(\log T)`} /> parallel steps across fast shared SRAM.
           </p>
           <div class="mamba-tree-wrapper" data-mamba-tree-diagram>
             <!-- Rendered dynamically by mambaStudio.ts -->
@@ -340,8 +340,8 @@ const breadcrumbs = [
           <div>
             <h3>Zero-Order Hold (ZOH) Discretization Explorer</h3>
             <p class="nn-panel-desc">
-              Continuously parameterized state equations are discretized over sample step <Katex tex="\Delta" />.
-              Because continuous poles <Katex tex="A_n < 0" />, discrete eigenvalues satisfy <Katex tex="\bar{A}_n = \exp(\Delta A_n) \in (0, 1)" />,
+              Continuously parameterized state equations are discretized over sample step <Katex tex={String.raw`\Delta`} />.
+              Because continuous poles <Katex tex="A_n < 0" />, discrete eigenvalues satisfy <Katex tex={String.raw`\bar{A}_n = \exp(\Delta A_n) \in (0, 1)`} />,
               guaranteeing spectral contraction and numerical stability.
             </p>
           </div>
@@ -351,7 +351,7 @@ const breadcrumbs = [
           <div class="nn-slider-group">
             <div class="nn-slider-label-row">
               <label for="zoh-delta-slider" class="nn-param-label">
-                Discretization Step Size (<Katex tex="\Delta" />):
+                Discretization Step Size (<Katex tex={String.raw`\Delta`} />):
               </label>
               <span class="nn-param-val" data-mamba-delta-val>0.25</span>
             </div>
@@ -382,7 +382,7 @@ const breadcrumbs = [
             <h3>Transformer KV Cache vs Mamba Constant Memory Benchmark</h3>
             <p class="nn-panel-desc">
               During autoregressive inference, Transformers require caching all past Keys and Values, consuming <Katex tex="O(N)" /> memory that explodes with context length.
-              Mamba compresses all past context into a fixed-size latent state vector <Katex tex="h_t \in \mathbb{R}^{d_{\text{model}} \times d_{\text{state}}}" />, maintaining strict <Katex tex="O(1)" /> memory consumption.
+              Mamba compresses all past context into a fixed-size latent state vector <Katex tex={String.raw`h_t \in \mathbb{R}^{d_{\text{model}} \times d_{\text{state}}}`} />, maintaining strict <Katex tex="O(1)" /> memory consumption.
             </p>
           </div>
         </header>
@@ -435,7 +435,7 @@ const breadcrumbs = [
             <div class="nn-slider-group">
               <div class="nn-slider-label-row">
                 <label for="param-d-model" class="nn-param-label">
-                  Model Dim (<Katex tex="d_{\text{model}}" />):
+                  Model Dim (<Katex tex={String.raw`d_{\text{model}}`} />):
                 </label>
                 <span class="nn-param-val" data-mamba-d-model-val>16</span>
               </div>
@@ -454,7 +454,7 @@ const breadcrumbs = [
             <div class="nn-slider-group">
               <div class="nn-slider-label-row">
                 <label for="param-d-state" class="nn-param-label">
-                  SSM State Dim (<Katex tex="d_{\text{state}}" />):
+                  SSM State Dim (<Katex tex={String.raw`d_{\text{state}}`} />):
                 </label>
                 <span class="nn-param-val" data-mamba-d-state-val>8</span>
               </div>
@@ -473,7 +473,7 @@ const breadcrumbs = [
             <div class="nn-slider-group">
               <div class="nn-slider-label-row">
                 <label for="param-d-conv" class="nn-param-label">
-                  Conv Width (<Katex tex="d_{\text{conv}}" />):
+                  Conv Width (<Katex tex={String.raw`d_{\text{conv}}`} />):
                 </label>
                 <span class="nn-param-val" data-mamba-d-conv-val>4</span>
               </div>
@@ -514,7 +514,7 @@ const breadcrumbs = [
             <div class="nn-stat-card">
               <span class="nn-stat-label">Model Parameters (24 Layers)</span>
               <span class="nn-stat-val" data-mamba-params-total>--</span>
-              <span class="nn-stat-sub">Linear scaling with <Katex tex="d_{\text{model}}" /></span>
+              <span class="nn-stat-sub">Linear scaling with <Katex tex={String.raw`d_{\text{model}}`} /></span>
             </div>
             <div class="nn-stat-card">
               <span class="nn-stat-label">Computational FLOPs</span>
@@ -589,21 +589,21 @@ const breadcrumbs = [
               <h4>1. Continuous History Projection onto Legendre Polynomials</h4>
               <p>
                 Consider a continuous 1D input signal <Katex tex="u(t)" /> observed up to current time <Katex tex="t" />. We seek to maintain a degree-<Katex tex="N" /> polynomial
-                approximation <Katex tex="g^{(t)}(\tau)" /> of the history <Katex tex="u(\tau)" /> for <Katex tex="\tau \in [0, t]" /> with respect to a time-varying probability measure <Katex tex="\mu^{(t)}(\tau) = \frac{1}{t} \mathbb{I}_{[0, t]}(\tau)" />:
+                approximation <Katex tex={String.raw`g^{(t)}(\tau)`} /> of the history <Katex tex={String.raw`u(\tau)`} /> for <Katex tex={String.raw`\tau \in [0, t]`} /> with respect to a time-varying probability measure <Katex tex={String.raw`\mu^{(t)}(\tau) = \frac{1}{t} \mathbb{I}_{[0, t]}(\tau)`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="g^{(t)} = \arg\min_{g \in \mathcal{P}_N} \int_0^t \left( u(\tau) - g(\tau) \right)^2 \frac{1}{t} \, d\tau"
+                  tex={String.raw`g^{(t)} = \arg\min_{g \in \mathcal{P}_N} \int_0^t \left( u(\tau) - g(\tau) \right)^2 \frac{1}{t} \, d\tau`}
                   display={true}
                 />
               </div>
               <p>
-                Expressing <Katex tex="g^{(t)}" /> in the orthogonal basis of shifted Legendre polynomials <Katex tex="\{P_n\}_{n=0}^{N-1}" />, the projection coefficients
-                <Katex tex="c(t) \in \mathbb{R}^N" /> satisfy a differential equation that guarantees optimal online coefficient updates without storing past values:
+                Expressing <Katex tex="g^{(t)}" /> in the orthogonal basis of shifted Legendre polynomials <Katex tex={String.raw`\{P_n\}_{n=0}^{N-1}`} />, the projection coefficients
+                <Katex tex={String.raw`c(t) \in \mathbb{R}^N`} /> satisfy a differential equation that guarantees optimal online coefficient updates without storing past values:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\frac{d}{dt} c(t) = -\frac{1}{t} A_{\text{HiPPO}} \, c(t) + \frac{1}{t} B_{\text{HiPPO}} \, u(t)"
+                  tex={String.raw`\frac{d}{dt} c(t) = -\frac{1}{t} A_{\text{HiPPO}} \, c(t) + \frac{1}{t} B_{\text{HiPPO}} \, u(t)`}
                   display={true}
                 />
               </div>
@@ -614,13 +614,13 @@ const breadcrumbs = [
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="A_{nk} = -\begin{cases} \sqrt{2n+1}\sqrt{2k+1} & \text{if } n > k \\ n+1 & \text{if } n = k \\ 0 & \text{if } n < k \end{cases}, \qquad B_n = \sqrt{2n+1}"
+                  tex={String.raw`A_{nk} = -\begin{cases} \sqrt{2n+1}\sqrt{2k+1} & \text{if } n > k \\ n+1 & \text{if } n = k \\ 0 & \text{if } n < k \end{cases}, \qquad B_n = \sqrt{2n+1}`}
                   display={true}
                 />
               </div>
               <p>
                 <strong>Why this prevents memory fading:</strong> Standard RNN transition matrices <Katex tex="W_h" /> compress history through repeated unconstrained matrix multiplications,
-                causing geometric decay <Katex tex="\sim \lambda^t" />. In contrast, HiPPO projects continuous history onto orthogonal Legendre bases,
+                causing geometric decay <Katex tex={String.raw`\sim \lambda^t`} />. In contrast, HiPPO projects continuous history onto orthogonal Legendre bases,
                 ensuring that ancient signals retain non-zero projection coefficients over unbounded sequence horizons. In Mamba, the continuous transition matrix is initialized via structured diagonal decomposition with negative real poles (<Katex tex="A_n = -n - 1" />) derived from the HiPPO spectrum.
               </p>
             </div>
@@ -641,22 +641,22 @@ const breadcrumbs = [
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\dot{h}(t) = A h(t) + B x(t), \qquad y(t) = C h(t) + D x(t)"
+                  tex={String.raw`\dot{h}(t) = A h(t) + B x(t), \qquad y(t) = C h(t) + D x(t)`}
                   display={true}
                 />
               </div>
               <p>
-                Digital computing architectures operate on discrete sequences <Katex tex="\{x_0, x_1, \dots, x_{T-1}\}" /> sampled at intervals parameterized by step size <Katex tex="\Delta" />.
-                The <strong>Zero-Order Hold (ZOH)</strong> assumption postulates that the input <Katex tex="x(t)" /> remains piecewise-constant over each sampling interval <Katex tex="[t\Delta, (t+1)\Delta)" />.
+                Digital computing architectures operate on discrete sequences <Katex tex={String.raw`\{x_0, x_1, \dots, x_{T-1}\}`} /> sampled at intervals parameterized by step size <Katex tex={String.raw`\Delta`} />.
+                The <strong>Zero-Order Hold (ZOH)</strong> assumption postulates that the input <Katex tex="x(t)" /> remains piecewise-constant over each sampling interval <Katex tex={String.raw`[t\Delta, (t+1)\Delta)`} />.
               </p>
 
               <h4>1. Derivation of the Discrete Transition Matrices</h4>
               <p>
-                Solving the linear continuous ODE over <Katex tex="\tau \in [0, \Delta]" /> using the matrix exponential integrating factor:
+                Solving the linear continuous ODE over <Katex tex={String.raw`\tau \in [0, \Delta]`} /> using the matrix exponential integrating factor:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="h(t+\Delta) = \exp(\Delta A) h(t) + \int_0^\Delta \exp((\Delta - \tau) A) B x(t) \, d\tau"
+                  tex={String.raw`h(t+\Delta) = \exp(\Delta A) h(t) + \int_0^\Delta \exp((\Delta - \tau) A) B x(t) \, d\tau`}
                   display={true}
                 />
               </div>
@@ -665,46 +665,46 @@ const breadcrumbs = [
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\int_0^\Delta \exp((\Delta - \tau) A) B \, d\tau = (\Delta A)^{-1} (\exp(\Delta A) - I) \cdot (\Delta B)"
+                  tex={String.raw`\int_0^\Delta \exp((\Delta - \tau) A) B \, d\tau = (\Delta A)^{-1} (\exp(\Delta A) - I) \cdot (\Delta B)`}
                   display={true}
                 />
               </div>
               <p>
-                Defining discrete transition matrices <Katex tex="\bar{A}" /> and <Katex tex="\bar{B}" />:
+                Defining discrete transition matrices <Katex tex={String.raw`\bar{A}`} /> and <Katex tex={String.raw`\bar{B}`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\bar{A} = \exp(\Delta A), \qquad \bar{B} = (\Delta A)^{-1} (\bar{A} - I) \cdot (\Delta B)"
+                  tex={String.raw`\bar{A} = \exp(\Delta A), \qquad \bar{B} = (\Delta A)^{-1} (\bar{A} - I) \cdot (\Delta B)`}
                   display={true}
                 />
               </div>
               <p>
-                For diagonal <Katex tex="A = \text{diag}(a_1, \dots, a_N)" />, each dimension evaluates independently as:
+                For diagonal <Katex tex={String.raw`A = \text{diag}(a_1, \dots, a_N)`} />, each dimension evaluates independently as:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\bar{A}_{nn} = \exp(\Delta a_n), \qquad \bar{B}_{nn} = \frac{\exp(\Delta a_n) - 1}{a_n} \cdot B_n"
+                  tex={String.raw`\bar{A}_{nn} = \exp(\Delta a_n), \qquad \bar{B}_{nn} = \frac{\exp(\Delta a_n) - 1}{a_n} \cdot B_n`}
                   display={true}
                 />
               </div>
 
               <h4>2. Proof of Spectral Stability & Contraction Mapping</h4>
               <p>
-                Let <Katex tex="\lambda_i(A)" /> denote the continuous eigenvalues of <Katex tex="A" />. By HiPPO construction, continuous poles lie strictly in the open left half-plane:
-                <Katex tex="\text{Re}(\lambda_i(A)) < 0" />.
+                Let <Katex tex={String.raw`\lambda_i(A)`} /> denote the continuous eigenvalues of <Katex tex="A" />. By HiPPO construction, continuous poles lie strictly in the open left half-plane:
+                <Katex tex={String.raw`\text{Re}(\lambda_i(A)) < 0`} />.
               </p>
               <p>
-                Under the exponential mapping, the eigenvalues of discrete operator <Katex tex="\bar{A}" /> are:
+                Under the exponential mapping, the eigenvalues of discrete operator <Katex tex={String.raw`\bar{A}`} /> are:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="|\lambda_i(\bar{A})| = |\exp(\Delta \lambda_i(A))| = \exp(\Delta \cdot \text{Re}(\lambda_i(A))) < \exp(0) = 1 \quad \forall \Delta > 0"
+                  tex={String.raw`|\lambda_i(\bar{A})| = |\exp(\Delta \lambda_i(A))| = \exp(\Delta \cdot \text{Re}(\lambda_i(A))) < \exp(0) = 1 \quad \forall \Delta > 0`}
                   display={true}
                 />
               </div>
               <p>
-                Because all discrete eigenvalues have magnitude strictly less than 1, <Katex tex="\bar{A}" /> is a strict contraction mapping on <Katex tex="\mathbb{R}^N" />.
-                Consequently, the latent state remains strictly bounded for arbitrarily long sequence lengths (<Katex tex="\|h_t\| < \infty" /> as <Katex tex="t \to \infty" />),
+                Because all discrete eigenvalues have magnitude strictly less than 1, <Katex tex={String.raw`\bar{A}`} /> is a strict contraction mapping on <Katex tex={String.raw`\mathbb{R}^N`} />.
+                Consequently, the latent state remains strictly bounded for arbitrarily long sequence lengths (<Katex tex={String.raw`\|h_t\| < \infty`} /> as <Katex tex={String.raw`t \to \infty`} />),
                 preventing gradient explosions during training and unbounded state drift during autoregressive inference.
               </p>
             </div>
@@ -731,7 +731,7 @@ const breadcrumbs = [
               </p>
               <ul>
                 <li><strong>High-Bandwidth Memory (HBM):</strong> Massive capacity (80–96 GB) but comparatively limited bandwidth (~3.35 TB/s).</li>
-                <li><strong>On-Chip Static RAM (SRAM):</strong> Ultra-fast bandwidth (~33 TB/s, <Katex tex="10\times" /> faster) but minimal capacity (~228 KB per SM, ~50 MB total).</li>
+                <li><strong>On-Chip Static RAM (SRAM):</strong> Ultra-fast bandwidth (~33 TB/s, <Katex tex={String.raw`10\times`} /> faster) but minimal capacity (~228 KB per SM, ~50 MB total).</li>
               </ul>
               <p>
                 Standard RNNs require reading and writing state vectors <Katex tex="h_t" /> between HBM and SRAM at every sequential token step <Katex tex="t" />.
@@ -745,22 +745,22 @@ const breadcrumbs = [
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="h_t = \bar{A}_t h_{t-1} + \bar{B}_t x_t = \bar{A}_t (\bar{A}_{t-1} h_{t-2} + \bar{B}_{t-1} x_{t-1}) + \bar{B}_t x_t = (\bar{A}_t \bar{A}_{t-1}) h_{t-2} + (\bar{A}_t \bar{B}_{t-1} x_{t-1} + \bar{B}_t x_t)"
+                  tex={String.raw`h_t = \bar{A}_t h_{t-1} + \bar{B}_t x_t = \bar{A}_t (\bar{A}_{t-1} h_{t-2} + \bar{B}_{t-1} x_{t-1}) + \bar{B}_t x_t = (\bar{A}_t \bar{A}_{t-1}) h_{t-2} + (\bar{A}_t \bar{B}_{t-1} x_{t-1} + \bar{B}_t x_t)`}
                   display={true}
                 />
               </div>
               <p>
-                Defining the binary tuple operator <Katex tex="\circ" /> on elements <Katex tex="(p_i, q_i) = (\bar{A}_i, \bar{B}_i x_i)" />:
+                Defining the binary tuple operator <Katex tex={String.raw`\circ`} /> on elements <Katex tex={String.raw`(p_i, q_i) = (\bar{A}_i, \bar{B}_i x_i)`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="(a_j, b_j) \circ (a_i, b_i) = (a_j a_i, \, a_j b_i + b_j)"
+                  tex={String.raw`(a_j, b_j) \circ (a_i, b_i) = (a_j a_i, \, a_j b_i + b_j)`}
                   display={true}
                 />
               </div>
               <p>
-                Because matrix multiplication and addition are associative, <Katex tex="((a \circ b) \circ c) = (a \circ (b \circ c))" />.
-                This enables computing the entire sequence recurrence using the <strong>Blelloch Parallel Prefix Scan</strong> in <Katex tex="O(\log T)" /> parallel time steps across GPU threads.
+                Because matrix multiplication and addition are associative, <Katex tex={String.raw`((a \circ b) \circ c) = (a \circ (b \circ c))`} />.
+                This enables computing the entire sequence recurrence using the <strong>Blelloch Parallel Prefix Scan</strong> in <Katex tex={String.raw`O(\log T)`} /> parallel time steps across GPU threads.
               </p>
 
               <h4>3. Kernel Fusion in On-Chip SRAM</h4>
@@ -769,10 +769,10 @@ const breadcrumbs = [
               </p>
               <div class="nn-callout-text">
                 <strong>Memory-Bandwidth Optimization:</strong>{' '}
-                Input parameters <Katex tex="x, \Delta, B, C" /> are loaded once from HBM into SRAM.
-                Discretization <Katex tex="\bar{A}_t = \exp(\Delta_t A)" /> and the parallel scan are executed entirely in SRAM and registers.
-                Intermediate hidden states <Katex tex="h_t \in \mathbb{R}^{B \times L \times D \times N}" /> are never written to HBM; only final outputs <Katex tex="y \in \mathbb{R}^{B \times L \times D}" /> are written back,
-                reducing HBM memory traffic by over <Katex tex="10\times" />.
+                Input parameters <Katex tex={String.raw`x, \Delta, B, C`} /> are loaded once from HBM into SRAM.
+                Discretization <Katex tex={String.raw`\bar{A}_t = \exp(\Delta_t A)`} /> and the parallel scan are executed entirely in SRAM and registers.
+                Intermediate hidden states <Katex tex={String.raw`h_t \in \mathbb{R}^{B \times L \times D \times N}`} /> are never written to HBM; only final outputs <Katex tex={String.raw`y \in \mathbb{R}^{B \times L \times D}`} /> are written back,
+                reducing HBM memory traffic by over <Katex tex={String.raw`10\times`} />.
               </div>
             </div>
           </details>
@@ -794,21 +794,21 @@ const breadcrumbs = [
 
               <h4>1. The 1-Semiseparable Matrix Connection</h4>
               <p>
-                Unrolling an unforced SSM over sequence length <Katex tex="T" /> reveals that the transformation from input sequence <Katex tex="X \in \mathbb{R}^{T \times 1}" /> to output sequence <Katex tex="Y \in \mathbb{R}^{T \times 1}" /> can be expressed as multiplication by a lower-triangular structured matrix <Katex tex="M \in \mathbb{R}^{T \times T}" />:
+                Unrolling an unforced SSM over sequence length <Katex tex="T" /> reveals that the transformation from input sequence <Katex tex={String.raw`X \in \mathbb{R}^{T \times 1}`} /> to output sequence <Katex tex={String.raw`Y \in \mathbb{R}^{T \times 1}`} /> can be expressed as multiplication by a lower-triangular structured matrix <Katex tex={String.raw`M \in \mathbb{R}^{T \times T}`} />:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="M_{ij} = \begin{cases} C_i^T \left( \prod_{k=j+1}^i \bar{A}_k \right) \bar{B}_j & \text{if } i > j \\ C_i^T \bar{B}_i & \text{if } i = j \\ 0 & \text{if } i < j \end{cases}"
+                  tex={String.raw`M_{ij} = \begin{cases} C_i^T \left( \prod_{k=j+1}^i \bar{A}_k \right) \bar{B}_j & \text{if } i > j \\ C_i^T \bar{B}_i & \text{if } i = j \\ 0 & \text{if } i < j \end{cases}`}
                   display={true}
                 />
               </div>
               <p>
                 This matrix is <strong>1-semiseparable</strong>: every submatrix below the main diagonal has rank at most 1 (or rank <Katex tex="N" /> in multi-channel SSMs).
-                Linear attention computes a special case of this transformation where <Katex tex="\bar{A}_k = I" /> (no decay):
+                Linear attention computes a special case of this transformation where <Katex tex={String.raw`\bar{A}_k = I`} /> (no decay):
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="Y = \text{tril}(Q K^T) V"
+                  tex={String.raw`Y = \text{tril}(Q K^T) V`}
                   display={true}
                 />
               </div>
@@ -816,14 +816,14 @@ const breadcrumbs = [
               <h4>2. Bridging Tensor Cores and Recurrence</h4>
               <p>
                 In Mamba-1, general diagonal <Katex tex="A" /> required custom associative scan kernels that underutilized GPU Tensor Cores (specialized matrix multiply units).
-                Mamba-2 restricts <Katex tex="A" /> to scalar-times-identity structure (<Katex tex="A = \alpha I" />). This enables decomposing the semiseparable matrix into <strong>block matrix multiplications</strong>:
+                Mamba-2 restricts <Katex tex="A" /> to scalar-times-identity structure (<Katex tex={String.raw`A = \alpha I`} />). This enables decomposing the semiseparable matrix into <strong>block matrix multiplications</strong>:
               </p>
               <ul>
                 <li><strong>Intra-chunk computation (e.g. 64 tokens):</strong> Evaluated using dense matrix multiplications (<Katex tex="Q K^T V" /> style) on Tensor Cores with peak compute efficiency.</li>
                 <li><strong>Inter-chunk computation:</strong> Carried across chunk boundaries via recurrent state propagation in linear time.</li>
               </ul>
               <p>
-                <strong>The Result:</strong> Mamba-2 matches the expressive capacity of selective SSMs while training up to <Katex tex="8\times" /> faster than Mamba-1 by computing the core recurrence directly on Tensor Cores, unifying Attention and SSM architectures into a single foundational framework.
+                <strong>The Result:</strong> Mamba-2 matches the expressive capacity of selective SSMs while training up to <Katex tex={String.raw`8\times`} /> faster than Mamba-1 by computing the core recurrence directly on Tensor Cores, unifying Attention and SSM architectures into a single foundational framework.
               </p>
             </div>
           </details>

@@ -279,7 +279,7 @@ const readingTime = "22 min read";
         together with the surrounding DNA sequence context, and emits a score:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="s(v) = f\big(x_{\text{ref}},\, x_{\text{alt}},\, \text{context}\big) \in \mathbb{R}" />
+        <Katex tex={String.raw`s(v) = f\big(x_{\text{ref}},\, x_{\text{alt}},\, \text{context}\big) \in \mathbb{R}`} />
       </div>
       <p>
         Collapsing every model to this interface is what makes the comparison possible at all, and it is also
@@ -292,7 +292,7 @@ const readingTime = "22 min read";
         With <Katex tex="n_c" /> evaluation variants on chromosome <Katex tex="c" />:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\overline{\text{AUPRC}} = \frac{\sum_{c} n_c \cdot \text{AUPRC}_c}{\sum_{c} n_c}, \qquad \text{AUPRC}_c \text{ evaluated on } c \text{, trained on } \{1..22\}\setminus c" />
+        <Katex tex={String.raw`\overline{\text{AUPRC}} = \frac{\sum_{c} n_c \cdot \text{AUPRC}_c}{\sum_{c} n_c}, \qquad \text{AUPRC}_c \text{ evaluated on } c \text{, trained on } \{1..22\}\setminus c`} />
       </div>
       <p>
         Note the baseline: with nine controls per positive, a random classifier achieves AUPRC ≈ 0.1, so

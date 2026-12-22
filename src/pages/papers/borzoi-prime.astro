@@ -49,7 +49,7 @@ const readingTime = "18 min read";
 
     <!-- Lead / Overview -->
     <p class="paper-lead">
-      While bulk RNA-seq models like <strong>Borzoi</strong> accurately capture tissue-level gene regulation, they remain blind to cell type-specific regulatory heterogeneity. <strong>Borzoi Prime</strong>, developed by <strong>Calico Life Sciences</strong>, extends the Borzoi deep learning architecture by training directly on single-cell 3'-seq expression profiles from the <strong>Tabula Sapiens</strong>, <strong>Tabula Muris</strong>, and <strong>Adult Brain Atlas</strong> across <strong>851 distinct cell types</strong> (1,702 stranded pseudo-bulk coverage tracks) at an enhanced <strong><Katex tex="16\text{ bp}" /> spatial resolution</strong>. Borzoi Prime enables accurate cell-resolved variant effect prediction and uncovers fundamental sequence mechanisms governing <strong>cell type-specific alternative polyadenylation (APA)</strong>.
+      While bulk RNA-seq models like <strong>Borzoi</strong> accurately capture tissue-level gene regulation, they remain blind to cell type-specific regulatory heterogeneity. <strong>Borzoi Prime</strong>, developed by <strong>Calico Life Sciences</strong>, extends the Borzoi deep learning architecture by training directly on single-cell 3'-seq expression profiles from the <strong>Tabula Sapiens</strong>, <strong>Tabula Muris</strong>, and <strong>Adult Brain Atlas</strong> across <strong>851 distinct cell types</strong> (1,702 stranded pseudo-bulk coverage tracks) at an enhanced <strong><Katex tex={String.raw`16\text{ bp}`} /> spatial resolution</strong>. Borzoi Prime enables accurate cell-resolved variant effect prediction and uncovers fundamental sequence mechanisms governing <strong>cell type-specific alternative polyadenylation (APA)</strong>.
     </p>
 
     <!-- Table of Contents -->
@@ -85,7 +85,7 @@ const readingTime = "18 min read";
           <Icon name="sparkles" size={15} /> The Borzoi Prime Breakthrough
         </div>
         <p>
-          By combining <strong>851 single-cell 3'-seq clusters</strong> with enhanced <strong><Katex tex="16\text{ bp}" /> spatial resolution</strong> and <strong>noise-injected Integrated Gradients</strong>, Borzoi Prime accurately predicts cell type-specific promoter and enhancer activity, scores cell-resolved eQTLs, and reveals that <strong>3'-most splice acceptor strength</strong> dictates cell type-specific alternative polyadenylation.
+          By combining <strong>851 single-cell 3'-seq clusters</strong> with enhanced <strong><Katex tex={String.raw`16\text{ bp}`} /> spatial resolution</strong> and <strong>noise-injected Integrated Gradients</strong>, Borzoi Prime accurately predicts cell type-specific promoter and enhancer activity, scores cell-resolved eQTLs, and reveals that <strong>3'-most splice acceptor strength</strong> dictates cell type-specific alternative polyadenylation.
         </p>
       </div>
 
@@ -117,7 +117,7 @@ const readingTime = "18 min read";
             <tr>
               <td><strong>Gradient Attribution</strong></td>
               <td>Standard input-gated gradients (subject to saturation).</td>
-              <td><strong>Noise-injected Integrated Gradients</strong> (<Katex tex="\sigma \in [0.00, 0.05]" />) breaking saturation.</td>
+              <td><strong>Noise-injected Integrated Gradients</strong> (<Katex tex={String.raw`\sigma \in [0.00, 0.05]`} />) breaking saturation.</td>
             </tr>
             <tr>
               <td><strong>Variant Effect Resolution</strong></td>
@@ -149,7 +149,7 @@ const readingTime = "18 min read";
     <section id="architecture">
       <h2>3. Architecture Upgrades: 16 bp Resolution & Refined Squashing</h2>
       <p>
-        Borzoi Prime maintains the core convolutional-transformer backbone of Borzoi (<Katex tex="524\text{ kb}" /> input sequence, 7 residual conv blocks, 14-layer transformer trunk), but introduces key architectural and data preprocessing enhancements:
+        Borzoi Prime maintains the core convolutional-transformer backbone of Borzoi (<Katex tex={String.raw`524\text{ kb}`} /> input sequence, 7 residual conv blocks, 14-layer transformer trunk), but introduces key architectural and data preprocessing enhancements:
       </p>
 
       <div class="paper-callout callout-biology">
@@ -157,14 +157,14 @@ const readingTime = "18 min read";
           <Icon name="cpu" size={15} /> 16 bp Resolution U-Net Upsampling
         </div>
         <p>
-          To capture narrow single-cell 3' polyadenylation peaks and fine promoter features, Borzoi Prime adds an additional transposed convolution upsampling layer to the U-Net decoder, outputting predictions at <strong><Katex tex="16\text{ bp}" /> resolution</strong> across <Katex tex="12,288" /> central bins.
+          To capture narrow single-cell 3' polyadenylation peaks and fine promoter features, Borzoi Prime adds an additional transposed convolution upsampling layer to the U-Net decoder, outputting predictions at <strong><Katex tex={String.raw`16\text{ bp}`} /> resolution</strong> across <Katex tex="12,288" /> central bins.
         </p>
       </div>
 
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Refined Offset Squashing & Soft-Clipping</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="y_{\text{squashed}} = -1 + (y + 1)^{3/4}, \qquad y_{\text{clipped}} = \begin{cases} y_{\text{squashed}} & \text{if } y_{\text{squashed}} \le c \\ c - 1 + \sqrt{y_{\text{squashed}} - c + 1} & \text{otherwise} \end{cases}" display={true} />
+          <Katex tex={String.raw`y_{\text{squashed}} = -1 + (y + 1)^{3/4}, \qquad y_{\text{clipped}} = \begin{cases} y_{\text{squashed}} & \text{if } y_{\text{squashed}} \le c \\ c - 1 + \sqrt{y_{\text{squashed}} - c + 1} & \text{otherwise} \end{cases}`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
           Adding <Katex tex="+1" /> before the exponential <Katex tex="3/4" /> root prevents artificial inflation of sub-unit read counts (<Katex tex="y < 1" />) &emsp;|&emsp;
@@ -177,7 +177,7 @@ const readingTime = "18 min read";
     <section id="noise-grad">
       <h2>4. Noise-Injected Integrated Gradients</h2>
       <p>
-        In deep regulatory sequence models, hyper-expressed genes often cause gradient saturation: the predicted output plateaus at high values, causing standard input-gated gradients (<Katex tex="\frac{\partial \hat{Y}}{\partial X} \cdot X" />) to shrink toward zero despite strong biological activity.
+        In deep regulatory sequence models, hyper-expressed genes often cause gradient saturation: the predicted output plateaus at high values, causing standard input-gated gradients (<Katex tex={String.raw`\frac{\partial \hat{Y}}{\partial X} \cdot X`} />) to shrink toward zero despite strong biological activity.
       </p>
       <p>
         Borzoi Prime solves this via an approximate <strong>Noise-Injected Integrated Gradients</strong> technique:
@@ -186,10 +186,10 @@ const readingTime = "18 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Noise-Injected Integrated Gradients Formulation</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\hat{s}^{(k)}_{t, i, j} = \frac{\partial u(\hat{\mathbf{x}}^{(k)}_t)}{\partial \hat{x}^{(k)}_{t, i, j}} - \frac{1}{4} \sum_{v=1}^{4} \frac{\partial u(\hat{\mathbf{x}}^{(k)}_t)}{\partial \hat{x}^{(k)}_{t, i, v}}, \qquad s_{i, j} = \frac{1}{T K} \sum_{t=1}^{T} \sum_{k=1}^{K} \hat{s}^{(k)}_{t, i, j}" display={true} />
+          <Katex tex={String.raw`\hat{s}^{(k)}_{t, i, j} = \frac{\partial u(\hat{\mathbf{x}}^{(k)}_t)}{\partial \hat{x}^{(k)}_{t, i, j}} - \frac{1}{4} \sum_{v=1}^{4} \frac{\partial u(\hat{\mathbf{x}}^{(k)}_t)}{\partial \hat{x}^{(k)}_{t, i, v}}, \qquad s_{i, j} = \frac{1}{T K} \sum_{t=1}^{T} \sum_{k=1}^{K} \hat{s}^{(k)}_{t, i, j}`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
-          <Katex tex="\hat{\mathbf{x}}^{(k)}_t" /> = Mutated sequence where a fraction <Katex tex="\sigma_t \in [0.00, 0.05]" /> of non-exon nucleotides are randomly mutated to break gradient saturation &emsp;|&emsp;
+          <Katex tex={String.raw`\hat{\mathbf{x}}^{(k)}_t`} /> = Mutated sequence where a fraction <Katex tex={String.raw`\sigma_t \in [0.00, 0.05]`} /> of non-exon nucleotides are randomly mutated to break gradient saturation &emsp;|&emsp;
           <Katex tex="s_{i, j}" /> = Well-calibrated, unweighted mean saliency score across <Katex tex="K" /> noise samples and <Katex tex="T" /> noise levels.
         </div>
       </div>
@@ -210,7 +210,7 @@ const readingTime = "18 min read";
             Evaluating Borzoi Prime across 851 single-cell 3'-seq clusters on held-out test chromosomes:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>Pseudo-Bulk Correlation:</strong> Achieved coverage fold-change Spearman <Katex tex="R = 0.65\text{--}0.74" /> across well-characterized cell types (erythrocytes, microglia, neurons, hepatocytes).</li>
+            <li><strong>Pseudo-Bulk Correlation:</strong> Achieved coverage fold-change Spearman <Katex tex={String.raw`R = 0.65\text{--}0.74`} /> across well-characterized cell types (erythrocytes, microglia, neurons, hepatocytes).</li>
             <li><strong>Single-Cell Specificity:</strong> Accurately captured narrow 3' cleavage peaks aligned with annotated polyadenylation signals.</li>
           </ul>
         </div>
@@ -244,8 +244,8 @@ const readingTime = "18 min read";
             Evaluating cell-resolved eQTLs from the eQTL Catalogue:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>Microglia eQTL Example:</strong> Correctly predicted that variant <Katex tex="\text{rs12821379}" /> increases *ADGRD1* expression in microglia by creating an ETS-like motif adjacent to a MEF2D binding site.</li>
-            <li><strong>PBMC Immune Subsets:</strong> High correlation (<Katex tex="R = 0.35\text{--}0.57" />) across CD4+ T, CD8+ TEM, NK cells, Naive B cells, and Monocytes (Yazar et al. 2022), matching or outperforming scooby.</li>
+            <li><strong>Microglia eQTL Example:</strong> Correctly predicted that variant <Katex tex={String.raw`\text{rs12821379}`} /> increases *ADGRD1* expression in microglia by creating an ETS-like motif adjacent to a MEF2D binding site.</li>
+            <li><strong>PBMC Immune Subsets:</strong> High correlation (<Katex tex={String.raw`R = 0.35\text{--}0.57`} />) across CD4+ T, CD8+ TEM, NK cells, Naive B cells, and Monocytes (Yazar et al. 2022), matching or outperforming scooby.</li>
             <li><strong>Bulk GTEx Transfer:</strong> Borzoi Prime slightly improved bulk GTEx eQTL effect prediction (mean Spearman <Katex tex="R = 0.4178" /> vs <Katex tex="0.4086" />) and sQTL classification (AUPRC <Katex tex="0.7737" /> vs <Katex tex="0.7644" />).</li>
           </ul>
         </div>
@@ -263,7 +263,7 @@ const readingTime = "18 min read";
           </p>
           <ul class="paper-fig-takeaways">
             <li><strong>Neuronal 3' Lengthening:</strong> Discovered consistent 3' UTR lengthening in neurons and shortening in blood/erythrocytes (*GTF2H5*).</li>
-            <li><strong>Splice Acceptor Coupling:</strong> Fine-mapped paQTL <Katex tex="\text{rs1019152}" /> in *C17orf75* strengthens the 3'-most splice acceptor polypyrimidine tract, increasing proximal 3' cleavage.</li>
+            <li><strong>Splice Acceptor Coupling:</strong> Fine-mapped paQTL <Katex tex={String.raw`\text{rs1019152}`} /> in *C17orf75* strengthens the 3'-most splice acceptor polypyrimidine tract, increasing proximal 3' cleavage.</li>
             <li><strong>Tissue-Specific paQTLs:</strong> Significantly outperformed original Borzoi in distinguishing brain-specific from blood-specific paQTLs.</li>
           </ul>
         </div>
@@ -274,13 +274,13 @@ const readingTime = "18 min read";
     <section id="variant-prediction">
       <h2>6. Cell Type-Specific Variant Effect Prediction</h2>
       <p>
-        To compute variant effect scores in specific cell types without bias from lowly expressed genes, Borzoi Prime adds a <strong>track-specific pseudocount</strong> (<Katex tex="c_{\text{pseudo}}" />, defined as the 20th percentile of predicted expression across all genes for that cell track):
+        To compute variant effect scores in specific cell types without bias from lowly expressed genes, Borzoi Prime adds a <strong>track-specific pseudocount</strong> (<Katex tex={String.raw`c_{\text{pseudo}}`} />, defined as the 20th percentile of predicted expression across all genes for that cell track):
       </p>
 
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Cell-Type logSED Variant Score</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{logSED} = \log\left( \frac{\sum_{b \in \text{exons}} \hat{y}_{\text{alt}, b} + c_{\text{pseudo}}}{\sum_{b \in \text{exons}} \hat{y}_{\text{ref}, b} + c_{\text{pseudo}}} \right)" display={true} />
+          <Katex tex={String.raw`\text{logSED} = \log\left( \frac{\sum_{b \in \text{exons}} \hat{y}_{\text{alt}, b} + c_{\text{pseudo}}}{\sum_{b \in \text{exons}} \hat{y}_{\text{ref}, b} + c_{\text{pseudo}}} \right)`} display={true} />
         </div>
       </div>
     </section>
@@ -312,7 +312,7 @@ const readingTime = "18 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Distal-to-Proximal Ratio Fold Change (ΔDPR)</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{DPR} = \frac{\sum_{b \in \text{PAS}_{\text{distal}}} \hat{y}_b}{\sum_{b \in \text{PAS}_{\text{proximal}}} \hat{y}_b}, \qquad \Delta\text{DPR} = \log(\text{DPR}_{\text{alt}}) - \log(\text{DPR}_{\text{ref}})" display={true} />
+          <Katex tex={String.raw`\text{DPR} = \frac{\sum_{b \in \text{PAS}_{\text{distal}}} \hat{y}_b}{\sum_{b \in \text{PAS}_{\text{proximal}}} \hat{y}_b}, \qquad \Delta\text{DPR} = \log(\text{DPR}_{\text{alt}}) - \log(\text{DPR}_{\text{ref}})`} display={true} />
         </div>
       </div>
     </section>

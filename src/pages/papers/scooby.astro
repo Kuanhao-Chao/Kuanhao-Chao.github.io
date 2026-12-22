@@ -84,7 +84,7 @@ const readingTime = "18 min read";
           <Icon name="sparkles" size={15} /> Key Architectural Principles of scooby
         </div>
         <p>
-          &bull; <strong>Pretrained Sequence Representations:</strong> Leverages the rich regulatory representations of Borzoi (<Katex tex="524\text{ kb}" /> receptive field, <Katex tex="32\text{ bp}" /> spatial resolution).
+          &bull; <strong>Pretrained Sequence Representations:</strong> Leverages the rich regulatory representations of Borzoi (<Katex tex={String.raw`524\text{ kb}`} /> receptive field, <Katex tex={String.raw`32\text{ bp}`} /> spatial resolution).
           <br/>
           &bull; <strong>Cell-State Decoder:</strong> Combines spatial sequence embeddings with low-dimensional cell embeddings to generate continuous single-cell profiles.
           <br/>
@@ -99,7 +99,7 @@ const readingTime = "18 min read";
     <section id="architecture">
       <h2>2. Architecture: Pretrained Borzoi Trunk + Single-Cell Decoder</h2>
       <p>
-        Scooby takes a <Katex tex="524,288\text{ bp}" /> genomic DNA sequence <Katex tex="\mathbf{X}" /> and a target single-cell state vector <Katex tex="\mathbf{e}_{\text{cell}} \in \mathbb{R}^D" /> (derived from scRNA-seq PCA or scATAC-seq LSI):
+        Scooby takes a <Katex tex={String.raw`524,288\text{ bp}`} /> genomic DNA sequence <Katex tex={String.raw`\mathbf{X}`} /> and a target single-cell state vector <Katex tex={String.raw`\mathbf{e}_{\text{cell}} \in \mathbb{R}^D`} /> (derived from scRNA-seq PCA or scATAC-seq LSI):
       </p>
 
       <div class="paper-callout callout-biology">
@@ -107,13 +107,13 @@ const readingTime = "18 min read";
           <Icon name="cpu" size={15} /> Layer-by-Layer Architectural Pipeline
         </div>
         <p>
-          &bull; <strong>1. Sequence Feature Extraction:</strong> Pretrained Borzoi convolutional-transformer trunk extracts a sequence feature tensor <Katex tex="\mathbf{Z}_{\text{seq}} \in \mathbb{R}^{B \times 6144 \times C}" /> at <Katex tex="32\text{ bp}" /> resolution.
+          &bull; <strong>1. Sequence Feature Extraction:</strong> Pretrained Borzoi convolutional-transformer trunk extracts a sequence feature tensor <Katex tex={String.raw`\mathbf{Z}_{\text{seq}} \in \mathbb{R}^{B \times 6144 \times C}`} /> at <Katex tex={String.raw`32\text{ bp}`} /> resolution.
           <br/>
           &bull; <strong>2. Parameter-Efficient Adapter Tuning:</strong> Lightweight adapter layers adapt the sequence embeddings to the specific single-cell dataset.
           <br/>
-          &bull; <strong>3. Cell-State Cross-Conditioning:</strong> Cell embedding vectors <Katex tex="\mathbf{e}_{\text{cell}}" /> are projected and combined with sequence features via modulated linear layers.
+          &bull; <strong>3. Cell-State Cross-Conditioning:</strong> Cell embedding vectors <Katex tex={String.raw`\mathbf{e}_{\text{cell}}`} /> are projected and combined with sequence features via modulated linear layers.
           <br/>
-          &bull; <strong>4. Multimodal Output Heads:</strong> Outputs two continuous 1D profiles over 6,144 spatial bins (<Katex tex="196.6\text{ kb}" />): scRNA-seq read coverage and scATAC-seq Tn5 insertion counts.
+          &bull; <strong>4. Multimodal Output Heads:</strong> Outputs two continuous 1D profiles over 6,144 spatial bins (<Katex tex={String.raw`196.6\text{ kb}`} />): scRNA-seq read coverage and scATAC-seq Tn5 insertion counts.
         </p>
       </div>
     </section>
@@ -128,12 +128,12 @@ const readingTime = "18 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Multimodal Single-Cell Profile Prediction</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\hat{\mathbf{Y}}_{i, \text{RNA}}(b) = g_{\text{RNA}}\left( \mathbf{Z}_{\text{seq}}(b), \mathbf{e}_{\text{cell}}(i) \right), \qquad \hat{\mathbf{Y}}_{i, \text{ATAC}}(b) = g_{\text{ATAC}}\left( \mathbf{Z}_{\text{seq}}(b), \mathbf{e}_{\text{cell}}(i) \right)" display={true} />
+          <Katex tex={String.raw`\hat{\mathbf{Y}}_{i, \text{RNA}}(b) = g_{\text{RNA}}\left( \mathbf{Z}_{\text{seq}}(b), \mathbf{e}_{\text{cell}}(i) \right), \qquad \hat{\mathbf{Y}}_{i, \text{ATAC}}(b) = g_{\text{ATAC}}\left( \mathbf{Z}_{\text{seq}}(b), \mathbf{e}_{\text{cell}}(i) \right)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
-          <Katex tex="b \in \{1, \dots, 6144\}" /> = Spatial bin at 32 bp resolution &emsp;|&emsp;
+          <Katex tex={String.raw`b \in \{1, \dots, 6144\}`} /> = Spatial bin at 32 bp resolution &emsp;|&emsp;
           <Katex tex="i" /> = Individual single cell index &emsp;|&emsp;
-          <Katex tex="\mathbf{e}_{\text{cell}}(i)" /> = Single-cell state embedding.
+          <Katex tex={String.raw`\mathbf{e}_{\text{cell}}(i)`} /> = Single-cell state embedding.
         </div>
       </div>
     </section>
@@ -204,7 +204,7 @@ const readingTime = "18 min read";
             Benchmarking variant effect predictions in OneK1K PBMCs (982 donors) and GTEx:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>Significant Outperformance:</strong> Scooby significantly outperformed track-matched Borzoi (<Katex tex="p = 0.001" />) and seq2cells (<Katex tex="p = 5 \times 10^{-4}" />) across OneK1K immune cell types.</li>
+            <li><strong>Significant Outperformance:</strong> Scooby significantly outperformed track-matched Borzoi (<Katex tex="p = 0.001" />) and seq2cells (<Katex tex={String.raw`p = 5 \times 10^{-4}`} />) across OneK1K immune cell types.</li>
             <li><strong>Cell-Type Specificity:</strong> Successfully captured cell-restricted eQTL effects across CD4+ T, CD8+ T, B cells, NK cells, and Monocytes.</li>
           </ul>
         </div>
@@ -238,7 +238,7 @@ const readingTime = "18 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Single-Cell Variant Effect Score</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\Delta \text{Score}(v, g, c) = \log\left( \frac{\sum_{i \in c} \sum_{b \in \text{exons}(g)} \hat{Y}_{i, \text{RNA}}(\text{alt}, b) + 1}{\sum_{i \in c} \sum_{b \in \text{exons}(g)} \hat{Y}_{i, \text{RNA}}(\text{ref}, b) + 1} \right)" display={true} />
+          <Katex tex={String.raw`\Delta \text{Score}(v, g, c) = \log\left( \frac{\sum_{i \in c} \sum_{b \in \text{exons}(g)} \hat{Y}_{i, \text{RNA}}(\text{alt}, b) + 1}{\sum_{i \in c} \sum_{b \in \text{exons}(g)} \hat{Y}_{i, \text{RNA}}(\text{ref}, b) + 1} \right)`} display={true} />
         </div>
       </div>
     </section>
@@ -276,7 +276,7 @@ const readingTime = "18 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">In Silico Motif Mutation Effect</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{Effect}_{\text{motif}}(\text{TF}, c) = \frac{1}{|I_c|} \sum_{i \in I_c} \left( \hat{Y}_i(\mathbf{X}_{\text{WT}}) - \hat{Y}_i(\mathbf{X}_{\text{mut}(\text{TF})}) \right)" display={true} />
+          <Katex tex={String.raw`\text{Effect}_{\text{motif}}(\text{TF}, c) = \frac{1}{|I_c|} \sum_{i \in I_c} \left( \hat{Y}_i(\mathbf{X}_{\text{WT}}) - \hat{Y}_i(\mathbf{X}_{\text{mut}(\text{TF})}) \right)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
           Quantifies the regulatory dependency of cell state <Katex tex="c" /> on specific transcription factor motifs.

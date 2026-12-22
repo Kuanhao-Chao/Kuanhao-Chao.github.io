@@ -299,12 +299,12 @@ const breadcrumbs = [{ name: 'Sonic Genome', path: '/sonic-genome/' }];
         <article class="science-monograph">
           <h4>1. Harmonic Scale Degree Mapping</h4>
           <p>
-            Individual nucleotides map to scale intervals: <strong>Adenine (A)</strong> to the root tonic, <strong>Thymine (T)</strong> to the mediant 3rd, <strong>Cytosine (C)</strong> to the dominant 5th, and <strong>Guanine (G)</strong> to the 7th or upper octave. Codon triads (<Katex tex="3\text{ bp}" />) trigger full harmonic chord voicings.
+            Individual nucleotides map to scale intervals: <strong>Adenine (A)</strong> to the root tonic, <strong>Thymine (T)</strong> to the mediant 3rd, <strong>Cytosine (C)</strong> to the dominant 5th, and <strong>Guanine (G)</strong> to the 7th or upper octave. Codon triads (<Katex tex={String.raw`3\text{ bp}`} />) trigger full harmonic chord voicings.
           </p>
 
           <h4>2. Dynamic GC% Low-Pass Filter Sweeps</h4>
           <p>
-            The sliding window GC-content ratio (<Katex tex="GC\%" />) dynamically modulates a <Katex tex="24\text{ dB/octave}" /> low-pass filter: high GC opens cutoff frequencies up to <Katex tex="6,000\text{ Hz}" />, whereas AT-rich regions create dark subterranean resonance.
+            The sliding window GC-content ratio (<Katex tex={String.raw`GC\%`} />) dynamically modulates a <Katex tex={String.raw`24\text{ dB/octave}`} /> low-pass filter: high GC opens cutoff frequencies up to <Katex tex={String.raw`6,000\text{ Hz}`} />, whereas AT-rich regions create dark subterranean resonance.
           </p>
 
           <h4>3. Regulatory Motif Drum Synthesis</h4>
@@ -312,10 +312,10 @@ const breadcrumbs = [{ name: 'Sonic Genome', path: '/sonic-genome/' }];
             Genomic regulatory motifs trigger synthesized analog percussion:
           </p>
           <ul>
-            <li><strong>TATA Box Promoters (<Katex tex="\text{TATAWAW}" />)</strong>: Sub-bass 808 kick drum</li>
-            <li><strong>E-Box Motif (<Katex tex="\text{CACGTG}" />)</strong>: Snare drum</li>
-            <li><strong>CTCF Insulators (<Katex tex="\text{CCGCGNGGNGGC}" />)</strong>: Resonant woodblock</li>
-            <li><strong>Polyadenylation (<Katex tex="\text{AATAAA}" />)</strong>: Shimmering high arpeggios</li>
+            <li><strong>TATA Box Promoters (<Katex tex={String.raw`\text{TATAWAW}`} />)</strong>: Sub-bass 808 kick drum</li>
+            <li><strong>E-Box Motif (<Katex tex={String.raw`\text{CACGTG}`} />)</strong>: Snare drum</li>
+            <li><strong>CTCF Insulators (<Katex tex={String.raw`\text{CCGCGNGGNGGC}`} />)</strong>: Resonant woodblock</li>
+            <li><strong>Polyadenylation (<Katex tex={String.raw`\text{AATAAA}`} />)</strong>: Shimmering high arpeggios</li>
           </ul>
         </article>
       </div>

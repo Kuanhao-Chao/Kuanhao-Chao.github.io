@@ -49,7 +49,7 @@ const readingTime = "24 min read";
 
     <!-- Lead / Overview -->
     <p class="paper-lead">
-      Existing regulatory sequence models have long been forced to compromise between sequence context length and spatial prediction resolution. <strong>AlphaGenome</strong>, developed by <strong>Google DeepMind</strong>, shatters this tradeoff by processing <strong>1 Megabase (<Katex tex="1,048,576\text{ bp}" />)</strong> of raw DNA sequence while predicting thousands of functional genomic tracks up to <strong>single-base-pair (<Katex tex="1\text{ bp}" />) resolution</strong> across <strong>8 diverse regulatory modalities</strong>. Matching or exceeding external state-of-the-art models in <strong>25 of 26 benchmark evaluations</strong>, AlphaGenome sets a new frontier for computational biology.
+      Existing regulatory sequence models have long been forced to compromise between sequence context length and spatial prediction resolution. <strong>AlphaGenome</strong>, developed by <strong>Google DeepMind</strong>, shatters this tradeoff by processing <strong>1 Megabase (<Katex tex={String.raw`1,048,576\text{ bp}`} />)</strong> of raw DNA sequence while predicting thousands of functional genomic tracks up to <strong>single-base-pair (<Katex tex={String.raw`1\text{ bp}`} />) resolution</strong> across <strong>8 diverse regulatory modalities</strong>. Matching or exceeding external state-of-the-art models in <strong>25 of 26 benchmark evaluations</strong>, AlphaGenome sets a new frontier for computational biology.
     </p>
 
     <!-- Table of Contents -->
@@ -141,7 +141,7 @@ const readingTime = "24 min read";
           <Icon name="alert-triangle" size={15} /> The Intermediate Tensor Memory Bottleneck
         </div>
         <p>
-          Maintaining high-resolution spatial feature maps (<Katex tex="1,048,576 \times C" />) throughout deep transformer architectures causes intermediate activation memory to explode beyond the limits of even high-end GPU/TPU accelerators (requiring <Katex tex="> 100\text{ GB}" /> VRAM per sequence).
+          Maintaining high-resolution spatial feature maps (<Katex tex={String.raw`1,048,576 \times C`} />) throughout deep transformer architectures causes intermediate activation memory to explode beyond the limits of even high-end GPU/TPU accelerators (requiring <Katex tex={String.raw`> 100\text{ GB}`} /> VRAM per sequence).
         </p>
       </div>
       <p>
@@ -161,7 +161,7 @@ const readingTime = "24 min read";
         <li><strong>3. Chromatin Accessibility:</strong> DNase-seq and ATAC-seq open chromatin profiles.</li>
         <li><strong>4. Histone Modifications:</strong> ChIP-seq for H3K4me3, H3K27ac, H3K4me1, H3K27me3, H3K36me3, etc.</li>
         <li><strong>5. Transcription Factor Binding:</strong> ChIP-seq for hundreds of sequence-specific TFs (CTCF, EP300, MYB, GATA1, etc.).</li>
-        <li><strong>6. 3D Chromatin Conformation:</strong> High-resolution Micro-C and Hi-C contact probability matrices (<Katex tex="2\text{ kb} \times 2\text{ kb}" /> bins).</li>
+        <li><strong>6. 3D Chromatin Conformation:</strong> High-resolution Micro-C and Hi-C contact probability matrices (<Katex tex={String.raw`2\text{ kb} \times 2\text{ kb}`} /> bins).</li>
         <li><strong>7. Splice Site Usage:</strong> 1 bp base-pair resolution donor (<Katex tex="5'" />) and acceptor (<Katex tex="3'" />) splice site probabilities.</li>
         <li><strong>8. Splice Junction Graphs:</strong> Quantitative splice junction coordinates and strength for unannotated transcripts.</li>
       </ol>
@@ -303,7 +303,7 @@ const readingTime = "24 min read";
     <section id="tal1-case">
       <h2>6. Multi-Modal Case Study: The TAL1 Oncogene in T-ALL</h2>
       <p>
-        In T-cell acute lymphoblastic leukemia (T-ALL), small non-coding indels and substitutions occur in an intergenic region <Katex tex="8\text{ kb}" /> upstream of the <strong>TAL1 oncogene</strong>.
+        In T-cell acute lymphoblastic leukemia (T-ALL), small non-coding indels and substitutions occur in an intergenic region <Katex tex={String.raw`8\text{ kb}`} /> upstream of the <strong>TAL1 oncogene</strong>.
       </p>
 
       <div class="paper-callout callout-biology">
@@ -334,7 +334,7 @@ const readingTime = "24 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">Composite Multi-Modal Loss Formulation</div>
         <div class="paper-equation-body">
-          <Katex tex="\mathcal{L}_{\text{total}} = \sum_{m=1}^{8} \lambda_m \mathcal{L}_m(\hat{\mathbf{Y}}_m, \mathbf{Y}_m)" display={true} />
+          <Katex tex={String.raw`\mathcal{L}_{\text{total}} = \sum_{m=1}^{8} \lambda_m \mathcal{L}_m(\hat{\mathbf{Y}}_m, \mathbf{Y}_m)`} display={true} />
         </div>
         <div class="paper-equation-legend">
           Combines Poisson log-likelihood for continuous coverage tracks (RNA, CAGE, ChIP, DNase), binary cross-entropy for 1 bp splice sites, and matrix log-loss for 3D Micro-C contact maps.
@@ -344,7 +344,7 @@ const readingTime = "24 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">Splice Perturbation Metric</div>
         <div class="paper-equation-body">
-          <Katex tex="\Delta \text{Splice} = \max_{j} \left| \hat{P}_{\text{alt}}(j) - \hat{P}_{\text{ref}}(j) \right|" display={true} />
+          <Katex tex={String.raw`\Delta \text{Splice} = \max_{j} \left| \hat{P}_{\text{alt}}(j) - \hat{P}_{\text{ref}}(j) \right|`} display={true} />
         </div>
         <div class="paper-equation-legend">
           Measures the maximum absolute change in donor/acceptor splice probability across all candidate splice coordinates.

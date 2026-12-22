@@ -49,7 +49,7 @@ const readingTime = "20 min read";
 
     <!-- Lead / Overview -->
     <p class="paper-lead">
-      Existing sequence-to-expression models (such as Enformer and Borzoi) have been trained predominantly on bulk tissue profiles or immortalized cell lines, overlooking the complex cellular heterogeneity and disease-associated transcriptional reprogramming captured in single-cell transcriptomics. <strong>Decima</strong>, developed by <strong>Genentech</strong> and the <strong>Technical University of Munich</strong>, bridges this gap by training on single-cell and single-nucleus RNA-seq datasets spanning over <strong>22.8 million cells</strong> across <strong>2,668 cell type <Katex tex="\times" /> disease condition tracks</strong>. Decima accurately predicts cell type- and disease-specific expression from DNA sequence alone, prioritizes non-coding causal variants at single-cell resolution, and enables the <strong>de novo engineering of disease-activated synthetic promoters</strong>.
+      Existing sequence-to-expression models (such as Enformer and Borzoi) have been trained predominantly on bulk tissue profiles or immortalized cell lines, overlooking the complex cellular heterogeneity and disease-associated transcriptional reprogramming captured in single-cell transcriptomics. <strong>Decima</strong>, developed by <strong>Genentech</strong> and the <strong>Technical University of Munich</strong>, bridges this gap by training on single-cell and single-nucleus RNA-seq datasets spanning over <strong>22.8 million cells</strong> across <strong>2,668 cell type <Katex tex={String.raw`\times`} /> disease condition tracks</strong>. Decima accurately predicts cell type- and disease-specific expression from DNA sequence alone, prioritizes non-coding causal variants at single-cell resolution, and enables the <strong>de novo engineering of disease-activated synthetic promoters</strong>.
     </p>
 
     <!-- Table of Contents -->
@@ -76,7 +76,7 @@ const readingTime = "20 min read";
         Genetic variation primarily impacts human disease through regulatory alterations that manifest in specific cell types and pathological conditions (e.g. inflammatory activation in ulcerative colitis fibroblasts, or *APOE*/*TREM2* microglial responses in Alzheimer's disease). Bulk tissue assays blur these cellular responses into an average signal.
       </p>
       <p>
-        <strong>Decima</strong> overcomes this limitation by learning regulatory sequence syntax directly from massive single-cell atlases. Given <Katex tex="100\text{ kb}" /> of genomic DNA sequence surrounding a gene's Transcription Start Site (TSS), Decima simultaneously predicts the scalar expression level of that gene across thousands of distinct cell types and disease states.
+        <strong>Decima</strong> overcomes this limitation by learning regulatory sequence syntax directly from massive single-cell atlases. Given <Katex tex={String.raw`100\text{ kb}`} /> of genomic DNA sequence surrounding a gene's Transcription Start Site (TSS), Decima simultaneously predicts the scalar expression level of that gene across thousands of distinct cell types and disease states.
       </p>
 
       <div class="paper-callout">
@@ -84,7 +84,7 @@ const readingTime = "20 min read";
           <Icon name="sparkles" size={15} /> Core Innovations of Decima
         </div>
         <p>
-          &bull; <strong>Massive Single-Cell Corpus:</strong> Aggregates 372 single-cell and single-nucleus RNA-seq studies spanning 1,446 donors and 137 tissues into 8,856 pseudobulk samples (2,668 unique cell type <Katex tex="\times" /> disease condition combinations).
+          &bull; <strong>Massive Single-Cell Corpus:</strong> Aggregates 372 single-cell and single-nucleus RNA-seq studies spanning 1,446 donors and 137 tissues into 8,856 pseudobulk samples (2,668 unique cell type <Katex tex={String.raw`\times`} /> disease condition combinations).
           <br/>
           &bull; <strong>Held-Out Generalization:</strong> Accurately predicts cell type-specific expression of unseen genes on held-out test chromosomes (chr8, chr9) based purely on sequence.
           <br/>
@@ -125,7 +125,7 @@ const readingTime = "20 min read";
             <tr>
               <td><strong>Pseudobulk Tracks</strong></td>
               <td>8,856 total pseudobulks</td>
-              <td>2,668 unique cell type <Katex tex="\times" /> disease condition combinations.</td>
+              <td>2,668 unique cell type <Katex tex={String.raw`\times`} /> disease condition combinations.</td>
             </tr>
             <tr>
               <td><strong>Genes Modeled</strong></td>
@@ -146,7 +146,7 @@ const readingTime = "20 min read";
     <section id="architecture">
       <h2>3. Model Architecture: Sequence-to-Scalar Regression Core</h2>
       <p>
-        Decima takes as input a <Katex tex="100\text{ kb}" /> to <Katex tex="196.6\text{ kb}" /> one-hot encoded DNA sequence centered on the primary TSS of a gene (<Katex tex="\mathbf{X} \in \{0, 1\}^{L \times 4}" />).
+        Decima takes as input a <Katex tex={String.raw`100\text{ kb}`} /> to <Katex tex={String.raw`196.6\text{ kb}`} /> one-hot encoded DNA sequence centered on the primary TSS of a gene (<Katex tex={String.raw`\mathbf{X} \in \{0, 1\}^{L \times 4}`} />).
       </p>
 
       <div class="paper-callout callout-biology">
@@ -158,7 +158,7 @@ const readingTime = "20 min read";
           <br/>
           &bull; <strong>2. Multi-Resolution Spatial Pooling:</strong> Aggregates sequence feature embeddings around the TSS with exponentially decaying spatial weighting.
           <br/>
-          &bull; <strong>3. Multi-Task Pseudobulk Head:</strong> Linear and non-linear projection layers output a <Katex tex="2,668" />-dimensional prediction vector corresponding to log-transformed normalized gene expression (<Katex tex="\log(\text{CPM} + 1)" />).
+          &bull; <strong>3. Multi-Task Pseudobulk Head:</strong> Linear and non-linear projection layers output a <Katex tex="2,668" />-dimensional prediction vector corresponding to log-transformed normalized gene expression (<Katex tex={String.raw`\log(\text{CPM} + 1)`} />).
           <br/>
           &bull; <strong>4. Poisson / Mean Squared Error Loss:</strong> Trained using multi-task regression loss regularized across related cell types.
         </p>
@@ -211,11 +211,11 @@ const readingTime = "20 min read";
         </div>
         <div class="paper-fig-body">
           <p>
-            Feature attribution analysis (Input <Katex tex="\times" /> Gradient):
+            Feature attribution analysis (Input <Katex tex={String.raw`\times`} /> Gradient):
           </p>
           <ul class="paper-fig-takeaways">
             <li><strong>Functional Enrichment:</strong> Gradient saliency was heavily enriched at annotated promoters and ENCODE candidate cis-regulatory elements (cCREs).</li>
-            <li><strong>Distance Decay:</strong> Captured distal enhancer contributions up to <Katex tex="50\text{ kb}" /> away from the TSS matching pseudobulk scATAC-seq open chromatin peaks.</li>
+            <li><strong>Distance Decay:</strong> Captured distal enhancer contributions up to <Katex tex={String.raw`50\text{ kb}`} /> away from the TSS matching pseudobulk scATAC-seq open chromatin peaks.</li>
           </ul>
         </div>
       </div>
@@ -245,10 +245,10 @@ const readingTime = "20 min read";
         </div>
         <div class="paper-fig-body">
           <p>
-            Benchmarking fine-mapped single-cell eQTLs (<Katex tex="\text{PIP} > 0.9" />) across 21 immune cell types:
+            Benchmarking fine-mapped single-cell eQTLs (<Katex tex={String.raw`\text{PIP} > 0.9`} />) across 21 immune cell types:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>Directional Sign Accuracy:</strong> Correctly predicted the direction of variant effect in <strong>87% of sc-eQTLs</strong> (<Katex tex="r = 0.58" /> for variants with predicted <Katex tex="|\Delta| > 0.01" />).</li>
+            <li><strong>Directional Sign Accuracy:</strong> Correctly predicted the direction of variant effect in <strong>87% of sc-eQTLs</strong> (<Katex tex="r = 0.58" /> for variants with predicted <Katex tex={String.raw`|\Delta| > 0.01`} />).</li>
             <li><strong>C/EBP Motif Disruption:</strong> Uncovered a causal monocyte eQTL that specifically disrupts a C/EBP binding motif in a myeloid lineage enhancer.</li>
           </ul>
         </div>
@@ -299,10 +299,10 @@ const readingTime = "20 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Single-Cell eQTL Effect Statistic</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\Delta \text{eQTL}(v, g, c) = \log_2\left( \frac{\hat{y}_{g, c}(\text{alt}) + 1}{\hat{y}_{g, c}(\text{ref}) + 1} \right)" display={true} />
+          <Katex tex={String.raw`\Delta \text{eQTL}(v, g, c) = \log_2\left( \frac{\hat{y}_{g, c}(\text{alt}) + 1}{\hat{y}_{g, c}(\text{ref}) + 1} \right)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
-          <Katex tex="\hat{y}_{g, c}" /> = Decima predicted expression of gene <Katex tex="g" /> in cell type <Katex tex="c" /> for alternate vs reference alleles.
+          <Katex tex={String.raw`\hat{y}_{g, c}`} /> = Decima predicted expression of gene <Katex tex="g" /> in cell type <Katex tex="c" /> for alternate vs reference alleles.
         </div>
       </div>
     </section>
@@ -317,10 +317,10 @@ const readingTime = "20 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Cell-Type Specificity Attribution Metric</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="S(i, c) = A(i, c) - \frac{1}{|C| - 1} \sum_{k \neq c} A(i, k)" display={true} />
+          <Katex tex={String.raw`S(i, c) = A(i, c) - \frac{1}{|C| - 1} \sum_{k \neq c} A(i, k)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
-          <Katex tex="A(i, c)" /> = Input <Katex tex="\times" /> Gradient attribution at nucleotide <Katex tex="i" /> for cell type / condition <Katex tex="c" /> &emsp;|&emsp;
+          <Katex tex="A(i, c)" /> = Input <Katex tex={String.raw`\times`} /> Gradient attribution at nucleotide <Katex tex="i" /> for cell type / condition <Katex tex="c" /> &emsp;|&emsp;
           <Katex tex="S(i, c)" /> = Specificity score highlighting motifs unique to condition <Katex tex="c" />.
         </div>
       </div>
@@ -336,7 +336,7 @@ const readingTime = "20 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Directed Evolution Multi-Objective Fitness</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{Fitness}(S) = \hat{y}_{S, \text{target}} - \lambda \sum_{k \neq \text{target}} \hat{y}_{S, k} - \gamma \cdot \text{Repetitiveness}(S)" display={true} />
+          <Katex tex={String.raw`\text{Fitness}(S) = \hat{y}_{S, \text{target}} - \lambda \sum_{k \neq \text{target}} \hat{y}_{S, k} - \gamma \cdot \text{Repetitiveness}(S)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
           Maximizes expression in the diseased target cell type while penalizing off-target activity in healthy tissues.

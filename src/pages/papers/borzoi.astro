@@ -49,7 +49,7 @@ const readingTime = "22 min read";
 
     <!-- Lead / Overview -->
     <p class="paper-lead">
-      How can a single neural network predict the complex, multi-layered regulatory consequences of non-coding genetic variants across the entire human genome? <strong>Borzoi</strong> models strand-specific <strong>RNA-seq coverage profiles</strong> directly from <Katex tex="524,288\text{ bp}" /> (<Katex tex="524\text{ kb}" />) raw DNA sequences at <Katex tex="32\text{ bp}" /> resolution. By learning from RNA-seq alongside CAGE, DNase-seq, and ChIP-seq across human and mouse genomes (7,611 human and 2,058 mouse tracks), Borzoi unifies <strong>transcription initiation, alternative splicing, and polyadenylation</strong> into a single end-to-end framework that rivals or outperforms specialized single-task predictors.
+      How can a single neural network predict the complex, multi-layered regulatory consequences of non-coding genetic variants across the entire human genome? <strong>Borzoi</strong> models strand-specific <strong>RNA-seq coverage profiles</strong> directly from <Katex tex={String.raw`524,288\text{ bp}`} /> (<Katex tex={String.raw`524\text{ kb}`} />) raw DNA sequences at <Katex tex={String.raw`32\text{ bp}`} /> resolution. By learning from RNA-seq alongside CAGE, DNase-seq, and ChIP-seq across human and mouse genomes (7,611 human and 2,058 mouse tracks), Borzoi unifies <strong>transcription initiation, alternative splicing, and polyadenylation</strong> into a single end-to-end framework that rivals or outperforms specialized single-task predictors.
     </p>
 
     <!-- Table of Contents -->
@@ -142,7 +142,7 @@ const readingTime = "22 min read";
       </p>
       <ol>
         <li>
-          <strong>Broad Spatial Span Across Disjoint Exons:</strong> Unlike narrow 200 bp ChIP-seq transcription factor binding peaks, RNA-seq reads span tens to hundreds of kilobases across multiple disjoint exons separated by massive introns (often <Katex tex="> 50\text{ kb}" />).
+          <strong>Broad Spatial Span Across Disjoint Exons:</strong> Unlike narrow 200 bp ChIP-seq transcription factor binding peaks, RNA-seq reads span tens to hundreds of kilobases across multiple disjoint exons separated by massive introns (often <Katex tex={String.raw`> 50\text{ kb}`} />).
         </li>
         <li>
           <strong>Extreme Dynamic Range:</strong> Gene expression levels vary over <Katex tex="> 10^5" /> orders of magnitude across cell types and developmental states, from lowly expressed long non-coding RNAs to hyper-expressed housekeeping transcripts (e.g. *ACTB*, *GAPDH*).
@@ -163,7 +163,7 @@ const readingTime = "22 min read";
     <section id="architecture">
       <h2>3. The Borzoi Neural Architecture & Tensor Flow</h2>
       <p>
-        Borzoi takes as input a one-hot encoded DNA sequence <Katex tex="\mathbf{X} \in \{0, 1\}^{524,288 \times 4}" /> (<Katex tex="524\text{ kb}" />) and outputs predicted coverage across <strong>7,611 functional genomics tracks in human</strong> and <strong>2,058 tracks in mouse</strong>. The complete feed-forward tensor path proceeds as follows:
+        Borzoi takes as input a one-hot encoded DNA sequence <Katex tex={String.raw`\mathbf{X} \in \{0, 1\}^{524,288 \times 4}`} /> (<Katex tex={String.raw`524\text{ kb}`} />) and outputs predicted coverage across <strong>7,611 functional genomics tracks in human</strong> and <strong>2,058 tracks in mouse</strong>. The complete feed-forward tensor path proceeds as follows:
       </p>
 
       <div class="paper-callout callout-biology">
@@ -171,15 +171,15 @@ const readingTime = "22 min read";
           <Icon name="cpu" size={15} /> Layer-by-Layer Tensor Pipeline
         </div>
         <p>
-          &bull; <strong>1. Input Representation:</strong> One-hot encoded nucleotide matrix <Katex tex="\mathbf{X} \in \mathbb{R}^{524,288 \times 4}" />.
+          &bull; <strong>1. Input Representation:</strong> One-hot encoded nucleotide matrix <Katex tex={String.raw`\mathbf{X} \in \mathbb{R}^{524,288 \times 4}`} />.
           <br/>
-          &bull; <strong>2. Convolutional Stem:</strong> 7 residual convolutional blocks with max-pooling (factor 16,384 total downsampling). Channels progressively expand: <Katex tex="256 \to 384 \to 512 \to 640 \to 768 \to 896 \to 1024" /> with kernel sizes of 15 and 5, extracting local motif syntax and nucleotide k-mers.
+          &bull; <strong>2. Convolutional Stem:</strong> 7 residual convolutional blocks with max-pooling (factor 16,384 total downsampling). Channels progressively expand: <Katex tex={String.raw`256 \to 384 \to 512 \to 640 \to 768 \to 896 \to 1024`} /> with kernel sizes of 15 and 5, extracting local motif syntax and nucleotide k-mers.
           <br/>
-          &bull; <strong>3. Transformer Trunk:</strong> 14 Multi-Head Self-Attention (MHSA) transformer layers with 8 attention heads, key/query dimension 64, and relative positional embeddings (RoPE/ALiBi/FIRE). Self-attention propagates distal regulatory signals across the central <Katex tex="196.6\text{ kb}" /> receptive field.
+          &bull; <strong>3. Transformer Trunk:</strong> 14 Multi-Head Self-Attention (MHSA) transformer layers with 8 attention heads, key/query dimension 64, and relative positional embeddings (RoPE/ALiBi/FIRE). Self-attention propagates distal regulatory signals across the central <Katex tex={String.raw`196.6\text{ kb}`} /> receptive field.
           <br/>
-          &bull; <strong>4. Transposed Convolution & U-Net Upsampling:</strong> Transposed convolution layers upsample the latent representation back to <Katex tex="32\text{ bp}" /> spatial resolution, concatenating high-resolution spatial feature maps from early convolutional layers via U-Net skip connections.
+          &bull; <strong>4. Transposed Convolution & U-Net Upsampling:</strong> Transposed convolution layers upsample the latent representation back to <Katex tex={String.raw`32\text{ bp}`} /> spatial resolution, concatenating high-resolution spatial feature maps from early convolutional layers via U-Net skip connections.
           <br/>
-          &bull; <strong>5. Species-Specific Multi-Track Output Heads:</strong> Linear projection followed by softplus activation, generating predicted non-negative read counts <Katex tex="\hat{\mathbf{Y}} \in \mathbb{R}^{6,144 \times 7,611}" /> across <Katex tex="B = 6,144" /> bins of size <Katex tex="32\text{ bp}" /> covering the central <Katex tex="196.6\text{ kb}" /> region.
+          &bull; <strong>5. Species-Specific Multi-Track Output Heads:</strong> Linear projection followed by softplus activation, generating predicted non-negative read counts <Katex tex={String.raw`\hat{\mathbf{Y}} \in \mathbb{R}^{6,144 \times 7,611}`} /> across <Katex tex="B = 6,144" /> bins of size <Katex tex={String.raw`32\text{ bp}`} /> covering the central <Katex tex={String.raw`196.6\text{ kb}`} /> region.
         </p>
       </div>
 
@@ -196,33 +196,33 @@ const readingTime = "22 min read";
           <tbody>
             <tr>
               <td><strong>1. DNA Input</strong></td>
-              <td><Katex tex="524,288 \times 4" /></td>
+              <td><Katex tex={String.raw`524,288 \times 4`} /></td>
               <td>One-hot sequence encoding</td>
-              <td><Katex tex="524,288 \times 4" /></td>
+              <td><Katex tex={String.raw`524,288 \times 4`} /></td>
             </tr>
             <tr>
               <td><strong>2. Residual Conv Stem</strong></td>
-              <td><Katex tex="524,288 \times 4" /></td>
+              <td><Katex tex={String.raw`524,288 \times 4`} /></td>
               <td>7x Conv Blocks (kernel=15/5, pooling=2x)</td>
-              <td><Katex tex="32 \times 1024" /></td>
+              <td><Katex tex={String.raw`32 \times 1024`} /></td>
             </tr>
             <tr>
               <td><strong>3. Transformer Trunk</strong></td>
-              <td><Katex tex="32 \times 1024" /></td>
+              <td><Katex tex={String.raw`32 \times 1024`} /></td>
               <td>14x MHSA Layers (8 heads, rel-pos)</td>
-              <td><Katex tex="32 \times 1024" /></td>
+              <td><Katex tex={String.raw`32 \times 1024`} /></td>
             </tr>
             <tr>
               <td><strong>4. Transposed Conv (U-Net)</strong></td>
-              <td><Katex tex="32 \times 1024" /></td>
+              <td><Katex tex={String.raw`32 \times 1024`} /></td>
               <td>Transposed conv + Skip concatenation</td>
-              <td><Katex tex="6,144 \times 512" /></td>
+              <td><Katex tex={String.raw`6,144 \times 512`} /></td>
             </tr>
             <tr>
               <td><strong>5. Final Track Head</strong></td>
-              <td><Katex tex="6,144 \times 512" /></td>
+              <td><Katex tex={String.raw`6,144 \times 512`} /></td>
               <td>Linear projection + Softplus activation</td>
-              <td><Katex tex="6,144 \times 7,611" /></td>
+              <td><Katex tex={String.raw`6,144 \times 7,611`} /></td>
             </tr>
           </tbody>
         </table>
@@ -233,17 +233,17 @@ const readingTime = "22 min read";
     <section id="variant-stats">
       <h2>4. Mathematical Variant Effect Scoring Statistics</h2>
       <p>
-        To evaluate a genetic variant, Borzoi performs forward passes on both the reference sequence (<Katex tex="\mathbf{X}_{\text{ref}}" />) and alternative sequence (<Katex tex="\mathbf{X}_{\text{alt}}" />), generating predicted coverage profiles <Katex tex="\hat{\mathbf{Y}}_{\text{ref}}" /> and <Katex tex="\hat{\mathbf{Y}}_{\text{alt}}" />. Borzoi then derives specialized statistics to isolate specific regulatory mechanisms:
+        To evaluate a genetic variant, Borzoi performs forward passes on both the reference sequence (<Katex tex={String.raw`\mathbf{X}_{\text{ref}}`} />) and alternative sequence (<Katex tex={String.raw`\mathbf{X}_{\text{alt}}`} />), generating predicted coverage profiles <Katex tex={String.raw`\hat{\mathbf{Y}}_{\text{ref}}`} /> and <Katex tex={String.raw`\hat{\mathbf{Y}}_{\text{alt}}`} />. Borzoi then derives specialized statistics to isolate specific regulatory mechanisms:
       </p>
 
       <!-- Stat 1 -->
       <div class="paper-equation-card">
         <div class="paper-equation-header">1. Gene Expression Effect Size (ΔGene / SUM)</div>
         <div class="paper-equation-body">
-          <Katex tex="\Delta \text{Gene} = \log\left( \sum_{b \in \text{exons}} \hat{y}_{\text{alt}, b} + 1 \right) - \log\left( \sum_{b \in \text{exons}} \hat{y}_{\text{ref}, b} + 1 \right)" display={true} />
+          <Katex tex={String.raw`\Delta \text{Gene} = \log\left( \sum_{b \in \text{exons}} \hat{y}_{\text{alt}, b} + 1 \right) - \log\left( \sum_{b \in \text{exons}} \hat{y}_{\text{ref}, b} + 1 \right)`} display={true} />
         </div>
         <div class="paper-equation-legend">
-          Sums predicted strand-specific RNA-seq coverage across all annotated exonic bins <Katex tex="b \in \text{exons}" /> of the target transcript, isolating overall transcriptional abundance changes.
+          Sums predicted strand-specific RNA-seq coverage across all annotated exonic bins <Katex tex={String.raw`b \in \text{exons}`} /> of the target transcript, isolating overall transcriptional abundance changes.
         </div>
       </div>
 
@@ -251,7 +251,7 @@ const readingTime = "22 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">2. Alternative Promoter Usage (ΔTSS)</div>
         <div class="paper-equation-body">
-          <Katex tex="\Delta \text{TSS} = \log\left( \frac{\max_{b \in \text{TSS}_{\text{3'}}} \hat{y}_{\text{alt}, b}}{\max_{b \in \text{TSS}_{\text{5'}}} \hat{y}_{\text{alt}, b}} \right) - \log\left( \frac{\max_{b \in \text{TSS}_{\text{3'}}} \hat{y}_{\text{ref}, b}}{\max_{b \in \text{TSS}_{\text{5'}}} \hat{y}_{\text{ref}, b}} \right)" display={true} />
+          <Katex tex={String.raw`\Delta \text{TSS} = \log\left( \frac{\max_{b \in \text{TSS}_{\text{3'}}} \hat{y}_{\text{alt}, b}}{\max_{b \in \text{TSS}_{\text{5'}}} \hat{y}_{\text{alt}, b}} \right) - \log\left( \frac{\max_{b \in \text{TSS}_{\text{3'}}} \hat{y}_{\text{ref}, b}}{\max_{b \in \text{TSS}_{\text{5'}}} \hat{y}_{\text{ref}, b}} \right)`} display={true} />
         </div>
         <div class="paper-equation-legend">
           Quantifies the change in coverage ratio between the 9 bins downstream of the 3'-most vs. 5'-most annotated TSS in GENCODE / FANTOM5.
@@ -262,11 +262,11 @@ const readingTime = "22 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">3. Alternative Polyadenylation Effect Size (ΔAPA)</div>
         <div class="paper-equation-body">
-          <Katex tex="\Delta \text{APA} = \log\left( \frac{\bar{y}_{\text{distal, alt}}}{\bar{y}_{\text{proximal, alt}}} \right) - \log\left( \frac{\bar{y}_{\text{distal, ref}}}{\bar{y}_{\text{proximal, ref}}} \right)" display={true} />
+          <Katex tex={String.raw`\Delta \text{APA} = \log\left( \frac{\bar{y}_{\text{distal, alt}}}{\bar{y}_{\text{proximal, alt}}} \right) - \log\left( \frac{\bar{y}_{\text{distal, ref}}}{\bar{y}_{\text{proximal, ref}}} \right)`} display={true} />
         </div>
         <div class="paper-equation-legend">
-          <Katex tex="\bar{y}_{\text{distal}}" /> = Average coverage across the 4 bins immediately upstream of the distal-most poly(A) site in PolyASite 2.0 &emsp;|&emsp;
-          <Katex tex="\bar{y}_{\text{proximal}}" /> = Average coverage across the 4 bins upstream of the proximal-most poly(A) site.
+          <Katex tex={String.raw`\bar{y}_{\text{distal}}`} /> = Average coverage across the 4 bins immediately upstream of the distal-most poly(A) site in PolyASite 2.0 &emsp;|&emsp;
+          <Katex tex={String.raw`\bar{y}_{\text{proximal}}`} /> = Average coverage across the 4 bins upstream of the proximal-most poly(A) site.
         </div>
       </div>
 
@@ -274,7 +274,7 @@ const readingTime = "22 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">4. Splicing Perturbation Statistic (ΔSplicing)</div>
         <div class="paper-equation-body">
-          <Katex tex="S_{\text{splicing}} = \sum_{b \in \text{gene}} \left| \hat{y}_{\text{alt}, b} - \hat{y}_{\text{ref}, b} \right| - \left| \sum_{b \in \text{gene}} \hat{y}_{\text{alt}, b} - \sum_{b \in \text{gene}} \hat{y}_{\text{ref}, b} \right|" display={true} />
+          <Katex tex={String.raw`S_{\text{splicing}} = \sum_{b \in \text{gene}} \left| \hat{y}_{\text{alt}, b} - \hat{y}_{\text{ref}, b} \right| - \left| \sum_{b \in \text{gene}} \hat{y}_{\text{alt}, b} - \sum_{b \in \text{gene}} \hat{y}_{\text{ref}, b} \right|`} display={true} />
         </div>
         <div class="paper-equation-legend">
           Subtracts total net expression change from the sum of absolute bin-level changes, isolating isoform redistribution, exon skipping, and intron retention independent of overall transcriptional upregulation/downregulation.
@@ -285,7 +285,7 @@ const readingTime = "22 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">5. Bin-Level L2 Difference Score (Sniff Fine-Mapping Metric)</div>
         <div class="paper-equation-body">
-          <Katex tex="L_2(t) = \sqrt{\sum_{b=1}^{B} \left( \log(1 + \hat{y}_{\text{alt}, b, t}) - \log(1 + \hat{y}_{\text{ref}, b, t}) \right)^2}" display={true} />
+          <Katex tex={String.raw`L_2(t) = \sqrt{\sum_{b=1}^{B} \left( \log(1 + \hat{y}_{\text{alt}, b, t}) - \log(1 + \hat{y}_{\text{ref}, b, t}) \right)^2}`} display={true} />
         </div>
         <div class="paper-equation-legend">
           Computes the Euclidean norm of log-fold coverage changes across all <Katex tex="B = 6,144" /> bins for track <Katex tex="t" />, serving as the foundational variant feature set for the <strong>Sniff</strong> fine-mapping framework.
@@ -360,7 +360,7 @@ const readingTime = "22 min read";
             Benchmarking distal regulatory interactions against experimental CRISPR perturbation screens:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>CRISPRi-FlowFISH Accuracy:</strong> Matched or outperformed Enformer across tested benchmark loci (*MYC*, *GATA1*, *FADS1*), accurately capturing enhancer activity located up to <Katex tex="100\text{ kb}" /> away from the target TSS.</li>
+            <li><strong>CRISPRi-FlowFISH Accuracy:</strong> Matched or outperformed Enformer across tested benchmark loci (*MYC*, *GATA1*, *FADS1*), accurately capturing enhancer activity located up to <Katex tex={String.raw`100\text{ kb}`} /> away from the target TSS.</li>
             <li><strong>Long-Range Attribution:</strong> Borzoi's transformer attention maps correctly connected distal enhancer clusters to their cognate promoter targets while ignoring intervening non-target promoters.</li>
           </ul>
         </div>
@@ -378,7 +378,7 @@ const readingTime = "22 min read";
           </p>
           <ul class="paper-fig-takeaways">
             <li><strong>Directional Sign Accuracy:</strong> Achieved <strong>> 75% sign accuracy</strong> on high-confidence GTEx eQTLs, substantially outperforming Enformer and Basenji across tissues.</li>
-            <li><strong>Fine-Mapped Causal Variants:</strong> Predicted effect sizes were significantly elevated at SuSiE/CaVEMaN fine-mapped variants (<Katex tex="\text{PIP} \ge 0.9" />) compared to linked non-causal SNPs in the same LD block.</li>
+            <li><strong>Fine-Mapped Causal Variants:</strong> Predicted effect sizes were significantly elevated at SuSiE/CaVEMaN fine-mapped variants (<Katex tex={String.raw`\text{PIP} \ge 0.9`} />) compared to linked non-causal SNPs in the same LD block.</li>
           </ul>
         </div>
       </div>
@@ -394,7 +394,7 @@ const readingTime = "22 min read";
             Evaluating 3' cleavage and polyadenylation regulation:
           </p>
           <ul class="paper-fig-takeaways">
-            <li><strong>PolyASite & paQTL Benchmark:</strong> Borzoi's <Katex tex="\Delta\text{APA}" /> statistic accurately classified 3' polyadenylation QTLs, competing with specialized models (APARENT2, Saluki) while incorporating full gene context.</li>
+            <li><strong>PolyASite & paQTL Benchmark:</strong> Borzoi's <Katex tex={String.raw`\Delta\text{APA}`} /> statistic accurately classified 3' polyadenylation QTLs, competing with specialized models (APARENT2, Saluki) while incorporating full gene context.</li>
             <li><strong>Motif Disruption:</strong> Accurately scored variants disrupting canonical AAUAAA hexamers, upstream UGUA elements, and downstream U/GU-rich cleavage enhancers.</li>
           </ul>
         </div>
@@ -428,7 +428,7 @@ const readingTime = "22 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">Gradient Saliency Attribution</div>
         <div class="paper-equation-body">
-          <Katex tex="S_i(t) = \frac{\partial \hat{Y}_t}{\partial X_i} \cdot X_i" display={true} />
+          <Katex tex={String.raw`S_i(t) = \frac{\partial \hat{Y}_t}{\partial X_i} \cdot X_i`} display={true} />
         </div>
         <div class="paper-equation-legend">
           <Katex tex="S_i(t)" /> = Importance score of nucleotide <Katex tex="i" /> with respect to target output track <Katex tex="t" /> &emsp;|&emsp;
@@ -451,11 +451,11 @@ const readingTime = "22 min read";
       <div class="paper-equation-card">
         <div class="paper-equation-header">Multi-Task Poisson Log-Loss Formulation</div>
         <div class="paper-equation-body">
-          <Katex tex="\mathcal{L}_{\text{Poisson}} = \sum_{b=1}^{B} \sum_{t=1}^{T} \left( \hat{y}_{b, t} - y_{b, t} \log \hat{y}_{b, t} \right)" display={true} />
+          <Katex tex={String.raw`\mathcal{L}_{\text{Poisson}} = \sum_{b=1}^{B} \sum_{t=1}^{T} \left( \hat{y}_{b, t} - y_{b, t} \log \hat{y}_{b, t} \right)`} display={true} />
         </div>
         <div class="paper-equation-legend">
           <Katex tex="y_{b, t}" /> = Normalized sequencing coverage count in bin <Katex tex="b" /> for track <Katex tex="t" /> &emsp;|&emsp;
-          <Katex tex="\hat{y}_{b, t}" /> = Model prediction with softplus activation &emsp;|&emsp;
+          <Katex tex={String.raw`\hat{y}_{b, t}`} /> = Model prediction with softplus activation &emsp;|&emsp;
           <Katex tex="B = 6,144" /> central bins &emsp;|&emsp;
           <Katex tex="T = 7,611" /> human tracks.
         </div>

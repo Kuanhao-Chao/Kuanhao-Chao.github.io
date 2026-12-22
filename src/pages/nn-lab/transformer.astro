@@ -112,7 +112,7 @@ const breadcrumbs = [
           </div>
           <div class="nn-math-chip">
             <Katex
-              tex="\text{Attention}(Q, K, V) = \text{softmax}\left( \frac{Q K^T}{\sqrt{d_k}} + M \right) V"
+              tex={String.raw`\text{Attention}(Q, K, V) = \text{softmax}\left( \frac{Q K^T}{\sqrt{d_k}} + M \right) V`}
               display={true}
             />
           </div>
@@ -225,7 +225,7 @@ const breadcrumbs = [
             <!-- Model Dimension d_model -->
             <div class="nn-param-item">
               <label for="param-d-model" class="nn-param-label">
-                Model Dim (<Katex tex="d_{\text{model}}" />): <span data-transformer-d-model-val class="nn-param-val">64</span>
+                Model Dim (<Katex tex={String.raw`d_{\text{model}}`} />): <span data-transformer-d-model-val class="nn-param-val">64</span>
               </label>
               <input
                 id="param-d-model"
@@ -259,7 +259,7 @@ const breadcrumbs = [
             <!-- KV Heads H_KV -->
             <div class="nn-param-item">
               <label for="param-kv-heads" class="nn-param-label">
-                KV Heads (<Katex tex="H_{\text{KV}}" />): <span data-transformer-kv-heads-val class="nn-param-val">2</span>
+                KV Heads (<Katex tex={String.raw`H_{\text{KV}}`} />): <span data-transformer-kv-heads-val class="nn-param-val">2</span>
               </label>
               <input
                 id="param-kv-heads"
@@ -276,7 +276,7 @@ const breadcrumbs = [
             <!-- FFN Dimension d_ffn -->
             <div class="nn-param-item">
               <label for="param-d-ffn" class="nn-param-label">
-                FFN Dim (<Katex tex="d_{\text{ffn}}" />): <span data-transformer-d-ffn-val class="nn-param-val">256</span>
+                FFN Dim (<Katex tex={String.raw`d_{\text{ffn}}`} />): <span data-transformer-d-ffn-val class="nn-param-val">256</span>
               </label>
               <input
                 id="param-d-ffn"
@@ -384,7 +384,7 @@ const breadcrumbs = [
               <div class="nn-grid-header">
                 <div class="nn-grid-heading">
                   <span class="nn-dot nn-dot--blue"></span>
-                  <span class="nn-grid-title">Softmax Attention Matrix <Katex tex="A \in \mathbb{R}^{N \times N}" /></span>
+                  <span class="nn-grid-title">Softmax Attention Matrix <Katex tex={String.raw`A \in \mathbb{R}^{N \times N}`} /></span>
                 </div>
                 <span class="nn-grid-hint">Click cell to inspect dot product arithmetic</span>
               </div>
@@ -410,7 +410,7 @@ const breadcrumbs = [
                   <span class="nn-dot nn-dot--emerald"></span>
                   <span class="nn-grid-title">Attention Arithmetic X-Ray & Trace</span>
                 </div>
-                <span class="nn-grid-hint"><Katex tex="\mathbf{q}_i \cdot \mathbf{k}_j / \sqrt{d_k}" /></span>
+                <span class="nn-grid-hint"><Katex tex={String.raw`\mathbf{q}_i \cdot \mathbf{k}_j / \sqrt{d_k}`} /></span>
               </div>
               <div class="transformer-xray-container" data-transformer-xray>
                 <!-- Populated dynamically by transformerStudio.ts -->
@@ -426,8 +426,8 @@ const breadcrumbs = [
             <div>
               <h3>Grouped-Query Attention (GQA) Head Topology Visualizer</h3>
               <p class="nn-card-sub">
-                Shows how <Katex tex="H" /> Query heads share <Katex tex="H_{\text{KV}}" /> Key-Value projection heads,
-                reducing KV cache memory footprint by <Katex tex="H / H_{\text{KV}} \times" /> during autoregressive decoding.
+                Shows how <Katex tex="H" /> Query heads share <Katex tex={String.raw`H_{\text{KV}}`} /> Key-Value projection heads,
+                reducing KV cache memory footprint by <Katex tex={String.raw`H / H_{\text{KV}} \times`} /> during autoregressive decoding.
               </p>
             </div>
           </div>
@@ -445,7 +445,7 @@ const breadcrumbs = [
             </div>
             <div class="nn-stat-val" data-transformer-params-total>--</div>
             <div class="nn-stat-formula">
-              <Katex tex="\text{Params}_{\text{layer}} = W_Q + W_K + W_V + W_O + \text{FFN} + 2 \times \text{Norm}" />
+              <Katex tex={String.raw`\text{Params}_{\text{layer}} = W_Q + W_K + W_V + W_O + \text{FFN} + 2 \times \text{Norm}`} />
             </div>
           </div>
 
@@ -456,7 +456,7 @@ const breadcrumbs = [
             </div>
             <div class="nn-stat-val" data-transformer-flops-total>--</div>
             <div class="nn-stat-formula">
-              <Katex tex="\text{FLOPs} = 2N d_{\text{model}} (d_Q + d_K + d_V + d_O) + 4N^2 d_{\text{model}} + 2N d_{\text{model}} d_{\text{ffn}}" />
+              <Katex tex={String.raw`\text{FLOPs} = 2N d_{\text{model}} (d_Q + d_K + d_V + d_O) + 4N^2 d_{\text{model}} + 2N d_{\text{model}} d_{\text{ffn}}`} />
             </div>
           </div>
 
@@ -467,7 +467,7 @@ const breadcrumbs = [
             </div>
             <div class="nn-stat-val" data-transformer-kv-cache>--</div>
             <div class="nn-stat-formula">
-              <Katex tex="\text{VRAM}_{\text{KV}} = 2 \times B \times L \times H_{\text{KV}} \times S \times d_{\text{head}} \times 2\text{ B}" />
+              <Katex tex={String.raw`\text{VRAM}_{\text{KV}} = 2 \times B \times L \times H_{\text{KV}} \times S \times d_{\text{head}} \times 2\text{ B}`} />
             </div>
           </div>
         </div>
@@ -516,7 +516,7 @@ const breadcrumbs = [
             <summary class="nn-accordion-trigger">
               <span class="nn-accordion-title">
                 <span class="nn-acc-icon" aria-hidden="true">📐</span>{' '}
-                Mathematical Proof: Why Scale Dot-Product Attention by <Katex tex="1/\sqrt{d_k}" />?
+                Mathematical Proof: Why Scale Dot-Product Attention by <Katex tex={String.raw`1/\sqrt{d_k}`} />?
               </span>
               <span class="nn-accordion-chevron" aria-hidden="true">▾</span>
             </summary>
@@ -529,18 +529,18 @@ const breadcrumbs = [
 
               <h4>1. Statistical Formulation of the Raw Dot Product</h4>
               <p>
-                Let <Katex tex="\mathbf{q}, \mathbf{k} \in \mathbb{R}^{d_k}" /> be independent random query and key vectors whose components are independent and identically distributed (i.i.d.) random variables with zero mean and unit variance:
+                Let <Katex tex={String.raw`\mathbf{q}, \mathbf{k} \in \mathbb{R}^{d_k}`} /> be independent random query and key vectors whose components are independent and identically distributed (i.i.d.) random variables with zero mean and unit variance:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\mathbb{E}[q_i] = 0, \quad \text{Var}(q_i) = 1, \quad \mathbb{E}[k_i] = 0, \quad \text{Var}(k_i) = 1 \quad \forall i \in \{1, \dots, d_k\}"
+                  tex={String.raw`\mathbb{E}[q_i] = 0, \quad \text{Var}(q_i) = 1, \quad \mathbb{E}[k_i] = 0, \quad \text{Var}(k_i) = 1 \quad \forall i \in \{1, \dots, d_k\}`}
                   display={true}
                 />
               </div>
 
               <p>The unscaled dot product <Katex tex="S" /> is given by the sum of pairwise products:</p>
               <div class="nn-equation-box">
-                <Katex tex="S = \mathbf{q} \cdot \mathbf{k} = \sum_{i=1}^{d_k} q_i k_i" display={true} />
+                <Katex tex={String.raw`S = \mathbf{q} \cdot \mathbf{k} = \sum_{i=1}^{d_k} q_i k_i`} display={true} />
               </div>
 
               <h4>2. Expectation and Variance of Each Component Product</h4>
@@ -548,47 +548,47 @@ const breadcrumbs = [
                 For each term <Katex tex="X_i = q_i k_i" />, using the independence of <Katex tex="q_i" /> and <Katex tex="k_i" />:
               </p>
               <div class="nn-equation-box">
-                <Katex tex="\mathbb{E}[X_i] = \mathbb{E}[q_i k_i] = \mathbb{E}[q_i] \cdot \mathbb{E}[k_i] = 0 \cdot 0 = 0" display={true} />
+                <Katex tex={String.raw`\mathbb{E}[X_i] = \mathbb{E}[q_i k_i] = \mathbb{E}[q_i] \cdot \mathbb{E}[k_i] = 0 \cdot 0 = 0`} display={true} />
               </div>
               <p>The variance of each individual product term is:</p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{Var}(X_i) = \mathbb{E}[X_i^2] - (\mathbb{E}[X_i])^2 = \mathbb{E}[q_i^2 k_i^2] - 0 = \mathbb{E}[q_i^2] \cdot \mathbb{E}[k_i^2] = 1 \cdot 1 = 1"
+                  tex={String.raw`\text{Var}(X_i) = \mathbb{E}[X_i^2] - (\mathbb{E}[X_i])^2 = \mathbb{E}[q_i^2 k_i^2] - 0 = \mathbb{E}[q_i^2] \cdot \mathbb{E}[k_i^2] = 1 \cdot 1 = 1`}
                   display={true}
                 />
               </div>
 
               <h4>3. Variance of the Total Sum</h4>
               <p>
-                Because all <Katex tex="d_k" /> terms <Katex tex="X_1, \dots, X_{d_k}" /> are mutually independent, the variance of the sum is the sum of the variances:
+                Because all <Katex tex="d_k" /> terms <Katex tex={String.raw`X_1, \dots, X_{d_k}`} /> are mutually independent, the variance of the sum is the sum of the variances:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{Var}(S) = \text{Var}\left(\sum_{i=1}^{d_k} q_i k_i\right) = \sum_{i=1}^{d_k} \text{Var}(q_i k_i) = \sum_{i=1}^{d_k} 1 = d_k"
+                  tex={String.raw`\text{Var}(S) = \text{Var}\left(\sum_{i=1}^{d_k} q_i k_i\right) = \sum_{i=1}^{d_k} \text{Var}(q_i k_i) = \sum_{i=1}^{d_k} 1 = d_k`}
                   display={true}
                 />
               </div>
               <p>
-                Consequently, the standard deviation is <Katex tex="\sigma_S = \sqrt{d_k}" />.
-                In modern models where <Katex tex="d_k = 128" />, the standard deviation of raw scores is <Katex tex="\sqrt{128} \approx 11.31" />.
+                Consequently, the standard deviation is <Katex tex={String.raw`\sigma_S = \sqrt{d_k}`} />.
+                In modern models where <Katex tex="d_k = 128" />, the standard deviation of raw scores is <Katex tex={String.raw`\sqrt{128} \approx 11.31`} />.
               </p>
 
               <h4>4. Vanishing Softmax Gradients Under High Variance</h4>
               <p>
-                Consider the softmax function <Katex tex="p_i = \text{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}" />.
+                Consider the softmax function <Katex tex={String.raw`p_i = \text{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}`} />.
                 Its partial derivative with respect to any input logit <Katex tex="z_j" /> is:
               </p>
               <div class="nn-equation-box">
-                <Katex tex="\frac{\partial p_i}{\partial z_j} = p_i (\delta_{ij} - p_j)" display={true} />
+                <Katex tex={String.raw`\frac{\partial p_i}{\partial z_j} = p_i (\delta_{ij} - p_j)`} display={true} />
               </div>
               <p>
-                When logits have large variance (<Katex tex="\sigma \approx 11.3" />), the maximum logit <Katex tex="z_{\max}" /> severely outstrips all others, causing the softmax probability distribution to saturate into a one-hot distribution:
-                <Katex tex="p_{\max} \approx 1.0" /> and <Katex tex="p_k \approx 0.0" /> for all <Katex tex="k \neq \max" />.
+                When logits have large variance (<Katex tex={String.raw`\sigma \approx 11.3`} />), the maximum logit <Katex tex={String.raw`z_{\max}`} /> severely outstrips all others, causing the softmax probability distribution to saturate into a one-hot distribution:
+                <Katex tex={String.raw`p_{\max} \approx 1.0`} /> and <Katex tex={String.raw`p_k \approx 0.0`} /> for all <Katex tex={String.raw`k \neq \max`} />.
                 Substituting these saturated probabilities back into the derivative:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\frac{\partial p_{\max}}{\partial z_{\max}} = p_{\max}(1 - p_{\max}) \approx 1 \times (1 - 1) = 0, \quad \frac{\partial p_k}{\partial z_k} \approx 0 \times (1 - 0) = 0"
+                  tex={String.raw`\frac{\partial p_{\max}}{\partial z_{\max}} = p_{\max}(1 - p_{\max}) \approx 1 \times (1 - 1) = 0, \quad \frac{\partial p_k}{\partial z_k} \approx 0 \times (1 - 0) = 0`}
                   display={true}
                 />
               </div>
@@ -598,16 +598,16 @@ const breadcrumbs = [
 
               <h4>5. Temperature Rescaling to Unit Variance</h4>
               <p>
-                By dividing the raw dot product by <Katex tex="\sqrt{d_k}" />, the variance of the scaled attention scores becomes:
+                By dividing the raw dot product by <Katex tex={String.raw`\sqrt{d_k}`} />, the variance of the scaled attention scores becomes:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{Var}\left(\frac{\mathbf{q} \cdot \mathbf{k}}{\sqrt{d_k}}\right) = \frac{1}{(\sqrt{d_k})^2} \text{Var}(\mathbf{q} \cdot \mathbf{k}) = \frac{1}{d_k} \cdot d_k = 1"
+                  tex={String.raw`\text{Var}\left(\frac{\mathbf{q} \cdot \mathbf{k}}{\sqrt{d_k}}\right) = \frac{1}{(\sqrt{d_k})^2} \text{Var}(\mathbf{q} \cdot \mathbf{k}) = \frac{1}{d_k} \cdot d_k = 1`}
                   display={true}
                 />
               </div>
               <p class="nn-callout-text">
-                <strong>Key Takeaway:</strong> Scaling by <Katex tex="1/\sqrt{d_k}" /> guarantees that the variance of the attention logits remains precisely <Katex tex="1.0" /> regardless of projection dimension, maintaining softmax sensitivity and preventing gradient collapse across arbitrarily deep networks.
+                <strong>Key Takeaway:</strong> Scaling by <Katex tex={String.raw`1/\sqrt{d_k}`} /> guarantees that the variance of the attention logits remains precisely <Katex tex="1.0" /> regardless of projection dimension, maintaining softmax sensitivity and preventing gradient collapse across arbitrarily deep networks.
               </p>
             </div>
           </details>
@@ -630,7 +630,7 @@ const breadcrumbs = [
                 <div class="nn-layout-col">
                   <h4>1. Classical Post-LN (Vaswani et al. 2017)</h4>
                   <div class="nn-equation-box">
-                    <Katex tex="x_l = \text{LayerNorm}(x_{l-1} + \text{SubLayer}(x_{l-1}))" display={true} />
+                    <Katex tex={String.raw`x_l = \text{LayerNorm}(x_{l-1} + \text{SubLayer}(x_{l-1}))`} display={true} />
                   </div>
                   <p>
                     The residual stream passes directly <em>through</em> the normalization operator at every single layer.
@@ -638,12 +638,12 @@ const breadcrumbs = [
                   </p>
                   <div class="nn-equation-box">
                     <Katex
-                      tex="\frac{\partial x_L}{\partial x_0} = \prod_{l=1}^{L} \left[ J_{\text{LN}}(z_l) \cdot \left( I + J_{\text{SubLayer}}(x_{l-1}) \right) \right]"
+                      tex={String.raw`\frac{\partial x_L}{\partial x_0} = \prod_{l=1}^{L} \left[ J_{\text{LN}}(z_l) \cdot \left( I + J_{\text{SubLayer}}(x_{l-1}) \right) \right]`}
                       display={true}
                     />
                   </div>
                   <p>
-                    Because LayerNorm rescales activations by <Katex tex="1/\sigma" />, gradient norms decay exponentially with depth as <Katex tex="O(1/\sqrt{L})" />.
+                    Because LayerNorm rescales activations by <Katex tex={String.raw`1/\sigma`} />, gradient norms decay exponentially with depth as <Katex tex={String.raw`O(1/\sqrt{L})`} />.
                     Training Post-LN models requires an ultra-delicate learning rate warmup schedule, and training often destabilizes beyond 12 layers.
                   </p>
                 </div>
@@ -651,14 +651,14 @@ const breadcrumbs = [
                 <div class="nn-layout-col">
                   <h4>2. Modern Pre-LN (Radford et al. 2019 / LLaMA)</h4>
                   <div class="nn-equation-box">
-                    <Katex tex="x_l = x_{l-1} + \text{SubLayer}(\text{Norm}(x_{l-1}))" display={true} />
+                    <Katex tex={String.raw`x_l = x_{l-1} + \text{SubLayer}(\text{Norm}(x_{l-1}))`} display={true} />
                   </div>
                   <p>
                     The residual connection is purely additive and completely bypasses the normalization step:
                   </p>
                   <div class="nn-equation-box">
                     <Katex
-                      tex="x_L = x_0 + \sum_{l=1}^{L} \text{SubLayer}(\text{Norm}(x_{l-1}))"
+                      tex={String.raw`x_L = x_0 + \sum_{l=1}^{L} \text{SubLayer}(\text{Norm}(x_{l-1}))`}
                       display={true}
                     />
                   </div>
@@ -667,7 +667,7 @@ const breadcrumbs = [
                   </p>
                   <div class="nn-equation-box">
                     <Katex
-                      tex="\frac{\partial x_L}{\partial x_0} = I + \sum_{l=1}^{L} \frac{\partial \text{SubLayer}(\text{Norm}(x_{l-1}))}{\partial x_0}"
+                      tex={String.raw`\frac{\partial x_L}{\partial x_0} = I + \sum_{l=1}^{L} \frac{\partial \text{SubLayer}(\text{Norm}(x_{l-1}))}{\partial x_0}`}
                       display={true}
                     />
                   </div>
@@ -678,7 +678,7 @@ const breadcrumbs = [
               </div>
 
               <p class="nn-callout-text">
-                <strong>Why Modern LLMs Use Pre-RMSNorm:</strong> Pre-LN eliminates the need for delicate warmups and enables training networks with hundreds of layers (e.g. LLaMA 70B with 80 layers). Furthermore, replacing LayerNorm with RMSNorm (<Katex tex="x / \text{RMS}(x)" />) discards mean centering, saving <Katex tex="\approx 10\%" /> to <Katex tex="15\%" /> of memory bandwidth without any degradation in perplexity.
+                <strong>Why Modern LLMs Use Pre-RMSNorm:</strong> Pre-LN eliminates the need for delicate warmups and enables training networks with hundreds of layers (e.g. LLaMA 70B with 80 layers). Furthermore, replacing LayerNorm with RMSNorm (<Katex tex={String.raw`x / \text{RMS}(x)`} />) discards mean centering, saving <Katex tex={String.raw`\approx 10\%`} /> to <Katex tex={String.raw`15\%`} /> of memory bandwidth without any degradation in perplexity.
               </p>
             </div>
           </details>
@@ -703,48 +703,48 @@ const breadcrumbs = [
                 Modern accelerators feature a multi-tier memory hierarchy:
               </p>
               <ul class="nn-simple-list">
-                <li><strong>High-Bandwidth Memory (HBM):</strong> Large capacity (80 GB), but relatively slow bandwidth (<Katex tex="\approx 3.35\text{ TB/s}" /> on H100 SXM).</li>
-                <li><strong>On-Chip Static RAM (SRAM):</strong> Ultra-fast (<Katex tex="\approx 33\text{ TB/s}" />, <Katex tex="10\times" /> faster), but small capacity (<Katex tex="\approx 228\text{ KB}" /> per Streaming Multiprocessor, <Katex tex="\approx 50\text{ MB}" /> total).</li>
+                <li><strong>High-Bandwidth Memory (HBM):</strong> Large capacity (80 GB), but relatively slow bandwidth (<Katex tex={String.raw`\approx 3.35\text{ TB/s}`} /> on H100 SXM).</li>
+                <li><strong>On-Chip Static RAM (SRAM):</strong> Ultra-fast (<Katex tex={String.raw`\approx 33\text{ TB/s}`} />, <Katex tex={String.raw`10\times`} /> faster), but small capacity (<Katex tex={String.raw`\approx 228\text{ KB}`} /> per Streaming Multiprocessor, <Katex tex={String.raw`\approx 50\text{ MB}`} /> total).</li>
               </ul>
 
               <p>Standard attention materializes intermediate matrices in HBM at each step:</p>
               <ol class="nn-ordered-list">
-                <li>Read <Katex tex="Q, K" /> from HBM <Katex tex="\to" /> compute <Katex tex="S = Q K^T \in \mathbb{R}^{N \times N}" /> in SRAM <Katex tex="\to" /> <strong>write <Katex tex="S" /> back to HBM</strong> (<Katex tex="O(N^2)" /> memory access).</li>
-                <li>Read <Katex tex="S" /> from HBM <Katex tex="\to" /> compute <Katex tex="A = \text{softmax}(S)" /> in SRAM <Katex tex="\to" /> <strong>write <Katex tex="A" /> back to HBM</strong> (<Katex tex="O(N^2)" /> memory access).</li>
-                <li>Read <Katex tex="A, V" /> from HBM <Katex tex="\to" /> compute <Katex tex="O = A V \in \mathbb{R}^{N \times d}" /> <Katex tex="\to" /> write <Katex tex="O" /> to HBM.</li>
+                <li>Read <Katex tex="Q, K" /> from HBM <Katex tex={String.raw`\to`} /> compute <Katex tex={String.raw`S = Q K^T \in \mathbb{R}^{N \times N}`} /> in SRAM <Katex tex={String.raw`\to`} /> <strong>write <Katex tex="S" /> back to HBM</strong> (<Katex tex="O(N^2)" /> memory access).</li>
+                <li>Read <Katex tex="S" /> from HBM <Katex tex={String.raw`\to`} /> compute <Katex tex={String.raw`A = \text{softmax}(S)`} /> in SRAM <Katex tex={String.raw`\to`} /> <strong>write <Katex tex="A" /> back to HBM</strong> (<Katex tex="O(N^2)" /> memory access).</li>
+                <li>Read <Katex tex="A, V" /> from HBM <Katex tex={String.raw`\to`} /> compute <Katex tex={String.raw`O = A V \in \mathbb{R}^{N \times d}`} /> <Katex tex={String.raw`\to`} /> write <Katex tex="O" /> to HBM.</li>
               </ol>
 
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{VRAM}_{\text{Standard}}(N = 32\text{k}, H = 32) = 32 \times (32{,}768)^2 \times 2\text{ bytes} \approx 68.7\text{ GB of intermediate storage!}"
+                  tex={String.raw`\text{VRAM}_{\text{Standard}}(N = 32\text{k}, H = 32) = 32 \times (32{,}768)^2 \times 2\text{ bytes} \approx 68.7\text{ GB of intermediate storage!}`}
                   display={true}
                 />
               </div>
 
               <h4>2. FlashAttention Tiling & Online Softmax Algorithm</h4>
               <p>
-                FlashAttention (Dao et al. 2022, 2023) completely avoids materializing the quadratic <Katex tex="N \times N" /> attention matrix in HBM.
-                It partitions inputs into blocks <Katex tex="Q_i \in \mathbb{R}^{B_r \times d}" /> and <Katex tex="K_j, V_j \in \mathbb{R}^{B_c \times d}" /> that fit entirely within fast on-chip SRAM.
+                FlashAttention (Dao et al. 2022, 2023) completely avoids materializing the quadratic <Katex tex={String.raw`N \times N`} /> attention matrix in HBM.
+                It partitions inputs into blocks <Katex tex={String.raw`Q_i \in \mathbb{R}^{B_r \times d}`} /> and <Katex tex={String.raw`K_j, V_j \in \mathbb{R}^{B_c \times d}`} /> that fit entirely within fast on-chip SRAM.
                 To compute softmax without seeing all tokens at once, it utilizes the <strong>Online Softmax</strong> recurrence (Milakov & Gimelshein 2018):
               </p>
 
               <div class="nn-equation-box">
                 <Katex
-                  tex="m^{\text{new}} = \max\left(m^{(old)}, \max(x_j)\right)"
+                  tex={String.raw`m^{\text{new}} = \max\left(m^{(old)}, \max(x_j)\right)`}
                   display={true}
                 />
                 <Katex
-                  tex="d^{\text{new}} = d^{(old)} \cdot e^{m^{(old)} - m^{\text{new}}} + \sum_{k} e^{x_{j,k} - m^{\text{new}}}"
+                  tex={String.raw`d^{\text{new}} = d^{(old)} \cdot e^{m^{(old)} - m^{\text{new}}} + \sum_{k} e^{x_{j,k} - m^{\text{new}}}`}
                   display={true}
                 />
                 <Katex
-                  tex="O^{\text{new}} = O^{(old)} \cdot \left(\frac{d^{(old)} \cdot e^{m^{(old)} - m^{\text{new}}}}{d^{\text{new}}}\right) + \frac{\sum_k e^{x_{j,k} - m^{\text{new}}} v_{j,k}}{d^{\text{new}}}"
+                  tex={String.raw`O^{\text{new}} = O^{(old)} \cdot \left(\frac{d^{(old)} \cdot e^{m^{(old)} - m^{\text{new}}}}{d^{\text{new}}}\right) + \frac{\sum_k e^{x_{j,k} - m^{\text{new}}} v_{j,k}}{d^{\text{new}}}`}
                   display={true}
                 />
               </div>
 
               <p class="nn-callout-text">
-                <strong>Theoretical IO Complexity:</strong> FlashAttention reduces total HBM data transfers from <Katex tex="O(N^2)" /> down to <Katex tex="O(N)" /> while computing mathematically <em>exact</em> (non-approximate) attention. This yields a <Katex tex="2\times" /> to <Katex tex="4\times" /> wall-clock speedup and enables context windows of <Katex tex="128\text{k}" /> to <Katex tex="1\text{M}" /> tokens.
+                <strong>Theoretical IO Complexity:</strong> FlashAttention reduces total HBM data transfers from <Katex tex="O(N^2)" /> down to <Katex tex="O(N)" /> while computing mathematically <em>exact</em> (non-approximate) attention. This yields a <Katex tex={String.raw`2\times`} /> to <Katex tex={String.raw`4\times`} /> wall-clock speedup and enables context windows of <Katex tex={String.raw`128\text{k}`} /> to <Katex tex={String.raw`1\text{M}`} /> tokens.
               </p>
             </div>
           </details>
@@ -766,12 +766,12 @@ const breadcrumbs = [
 
               <h4>1. Arithmetic Intensity of Autoregressive Decoding</h4>
               <p>
-                To generate token <Katex tex="t+1" />, the query is a single vector <Katex tex="\mathbf{q}_{t+1} \in \mathbb{R}^{1 \times d_{\text{model}}}" />.
+                To generate token <Katex tex="t+1" />, the query is a single vector <Katex tex={String.raw`\mathbf{q}_{t+1} \in \mathbb{R}^{1 \times d_{\text{model}}}`} />.
                 However, to attend to all preceding context tokens, the GPU must fetch all previously computed Key and Value vectors for all layers from HBM:
               </p>
               <div class="nn-equation-box">
                 <Katex
-                  tex="\text{Arithmetic Intensity} = \frac{\text{Floating Point Operations (FLOPs)}}{\text{Bytes Transferred (HBM)}} \approx \frac{2 \times d_{\text{model}}}{2 \times d_{\text{model}}} \approx 1\text{ FLOP / byte}"
+                  tex={String.raw`\text{Arithmetic Intensity} = \frac{\text{Floating Point Operations (FLOPs)}}{\text{Bytes Transferred (HBM)}} \approx \frac{2 \times d_{\text{model}}}{2 \times d_{\text{model}}} \approx 1\text{ FLOP / byte}`}
                   display={true}
                 />
               </div>
@@ -782,20 +782,20 @@ const breadcrumbs = [
 
               <h4>2. Memory Scaling Comparison: MHA vs MQA vs GQA</h4>
               <p>
-                Consider serving a 70B parameter model (<Katex tex="L = 80" /> layers, <Katex tex="H = 64" /> heads, <Katex tex="d_{\text{head}} = 128" />) with sequence length <Katex tex="S = 4096" /> and batch size <Katex tex="B = 16" /> in FP16 precision (2 bytes):
+                Consider serving a 70B parameter model (<Katex tex="L = 80" /> layers, <Katex tex="H = 64" /> heads, <Katex tex={String.raw`d_{\text{head}} = 128`} />) with sequence length <Katex tex="S = 4096" /> and batch size <Katex tex="B = 16" /> in FP16 precision (2 bytes):
               </p>
 
               <div class="nn-layout-comparison">
                 <div class="nn-layout-col">
                   <h4>Multi-Head Attention (MHA)</h4>
-                  <p>Each Query head possesses its own Key and Value projection (<Katex tex="H_{\text{KV}} = H = 64" />):</p>
+                  <p>Each Query head possesses its own Key and Value projection (<Katex tex={String.raw`H_{\text{KV}} = H = 64`} />):</p>
                   <div class="nn-equation-box">
                     <Katex
-                      tex="\text{VRAM}_{\text{MHA}} = 2 \times B \times L \times H \times S \times d_{\text{head}} \times 2\text{ B}"
+                      tex={String.raw`\text{VRAM}_{\text{MHA}} = 2 \times B \times L \times H \times S \times d_{\text{head}} \times 2\text{ B}`}
                       display={true}
                     />
                     <Katex
-                      tex="\text{VRAM} = 2 \times 16 \times 80 \times 64 \times 4096 \times 128 \times 2 \approx \mathbf{171.8\text{ GB}}"
+                      tex={String.raw`\text{VRAM} = 2 \times 16 \times 80 \times 64 \times 4096 \times 128 \times 2 \approx \mathbf{171.8\text{ GB}}`}
                       display={true}
                     />
                   </div>
@@ -804,18 +804,18 @@ const breadcrumbs = [
 
                 <div class="nn-layout-col">
                   <h4>Grouped-Query Attention (GQA)</h4>
-                  <p>Multiple Query heads share a single Key/Value head (<Katex tex="H_{\text{KV}} = 8" />, an 8:1 sharing ratio):</p>
+                  <p>Multiple Query heads share a single Key/Value head (<Katex tex={String.raw`H_{\text{KV}} = 8`} />, an 8:1 sharing ratio):</p>
                   <div class="nn-equation-box">
                     <Katex
-                      tex="\text{VRAM}_{\text{GQA}} = 2 \times B \times L \times H_{\text{KV}} \times S \times d_{\text{head}} \times 2\text{ B}"
+                      tex={String.raw`\text{VRAM}_{\text{GQA}} = 2 \times B \times L \times H_{\text{KV}} \times S \times d_{\text{head}} \times 2\text{ B}`}
                       display={true}
                     />
                     <Katex
-                      tex="\text{VRAM} = 2 \times 16 \times 80 \times 8 \times 4096 \times 128 \times 2 \approx \mathbf{21.5\text{ GB}}"
+                      tex={String.raw`\text{VRAM} = 2 \times 16 \times 80 \times 8 \times 4096 \times 128 \times 2 \approx \mathbf{21.5\text{ GB}}`}
                       display={true}
                     />
                   </div>
-                  <p>An <Katex tex="8\times" /> reduction in memory bandwidth and storage with near-identical modeling performance.</p>
+                  <p>An <Katex tex={String.raw`8\times`} /> reduction in memory bandwidth and storage with near-identical modeling performance.</p>
                 </div>
               </div>
 
@@ -861,7 +861,7 @@ const breadcrumbs = [
               </div>
 
               <p class="nn-callout-text">
-                <strong>The Architectural Verdict:</strong> While MQA achieves maximum bandwidth reduction, empirical research demonstrates quality degradation on complex reasoning and long-context retrieval tasks. GQA strikes the optimal Pareto frontier, achieving <Katex tex="95\%" /> of MQA's speed with <Katex tex="100\%" /> of MHA's quality.
+                <strong>The Architectural Verdict:</strong> While MQA achieves maximum bandwidth reduction, empirical research demonstrates quality degradation on complex reasoning and long-context retrieval tasks. GQA strikes the optimal Pareto frontier, achieving <Katex tex={String.raw`95\%`} /> of MQA's speed with <Katex tex={String.raw`100\%`} /> of MHA's quality.
               </p>
             </div>
           </details>

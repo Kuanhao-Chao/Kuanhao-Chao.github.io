@@ -214,10 +214,10 @@ const readingTime = "26 min read";
       <h3>Pretraining</h3>
       <p>
         Masked language modelling at base resolution over a window of length <Katex tex="L" /> up to
-        <Katex tex="10^6" />, with masked index set <Katex tex="\mathcal{M}" />:
+        <Katex tex="10^6" />, with masked index set <Katex tex={String.raw`\mathcal{M}`} />:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\mathcal{L}_{\text{MLM}} = -\sum_{i \in \mathcal{M}} \log p_{\theta}\big(x_i \mid x_{\setminus \mathcal{M}}\big), \qquad x_i \in \{A, C, G, T\}" />
+        <Katex tex={String.raw`\mathcal{L}_{\text{MLM}} = -\sum_{i \in \mathcal{M}} \log p_{\theta}\big(x_i \mid x_{\setminus \mathcal{M}}\big), \qquad x_i \in \{A, C, G, T\}`} />
       </div>
       <p>
         Note the vocabulary against its predecessor's <Katex tex="4^6 = 4096" /> six-mers: four tokens, one
@@ -229,10 +229,10 @@ const readingTime = "26 min read";
         Self-supervision is retained alongside supervised track and annotation prediction:
       </p>
       <div class="paper-equation-block">
-        <Katex tex="\mathcal{L}_{\text{joint}} = \lambda_{\text{ssl}}\,\mathcal{L}_{\text{MLM}} + \lambda_{\text{track}}\,\mathcal{L}_{\text{track}} + \lambda_{\text{ann}}\,\mathcal{L}_{\text{annotation}}" />
+        <Katex tex={String.raw`\mathcal{L}_{\text{joint}} = \lambda_{\text{ssl}}\,\mathcal{L}_{\text{MLM}} + \lambda_{\text{track}}\,\mathcal{L}_{\text{track}} + \lambda_{\text{ann}}\,\mathcal{L}_{\text{annotation}}`} />
       </div>
       <p>
-        The <Katex tex="\mathcal{L}_{\text{MLM}}" /> term surviving into post-training is the structural
+        The <Katex tex={String.raw`\mathcal{L}_{\text{MLM}}`} /> term surviving into post-training is the structural
         difference from a conventional fine-tune, and it is what keeps one backbone serving representation,
         prediction and generation at once.
       </p>

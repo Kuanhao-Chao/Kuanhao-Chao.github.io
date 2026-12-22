@@ -127,7 +127,7 @@ const readingTime = "22 min read";
             <tr>
               <td><strong>Complex Trait Heritability (S-LDSC)</strong></td>
               <td>Moderate enrichment.</td>
-              <td>Low conditional informativeness (<Katex tex="\tau^*" />).</td>
+              <td>Low conditional informativeness (<Katex tex={String.raw`\tau^*`} />).</td>
               <td><strong>Outperforms Enformer and Borzoi on tissue-agnostic trait heritability.</strong></td>
             </tr>
             <tr>
@@ -164,7 +164,7 @@ const readingTime = "22 min read";
     <section id="architecture">
       <h2>3. The Phylogeny-Aware Transformer Core</h2>
       <p>
-        GPN-Star processes multi-species alignment blocks <Katex tex="\mathbf{X} \in \mathbb{R}^{N_S \times L}" />, where <Katex tex="N_S" /> is the number of species (e.g. 241 mammals in Zoonomia or 44 primates) and <Katex tex="L" /> is the sequence context window (<Katex tex="128\text{ bp}" /> to <Katex tex="256\text{ bp}" />).
+        GPN-Star processes multi-species alignment blocks <Katex tex={String.raw`\mathbf{X} \in \mathbb{R}^{N_S \times L}`} />, where <Katex tex="N_S" /> is the number of species (e.g. 241 mammals in Zoonomia or 44 primates) and <Katex tex="L" /> is the sequence context window (<Katex tex={String.raw`128\text{ bp}`} /> to <Katex tex={String.raw`256\text{ bp}`} />).
       </p>
 
       <div class="paper-callout callout-biology">
@@ -172,13 +172,13 @@ const readingTime = "22 min read";
           <Icon name="cpu" size={15} /> Layer-by-Layer Architecture Pipeline
         </div>
         <p>
-          &bull; <strong>1. Target & Non-Target Decomposition:</strong> The target genome sequence (e.g. human hg38) is embedded into <Katex tex="E^{(T)} \in \mathbb{R}^{N_T \times L \times D}" />, while non-target species sequences are embedded into <Katex tex="E^{(S)} \in \mathbb{R}^{N_S \times L \times D}" />.
+          &bull; <strong>1. Target & Non-Target Decomposition:</strong> The target genome sequence (e.g. human hg38) is embedded into <Katex tex={String.raw`E^{(T)} \in \mathbb{R}^{N_T \times L \times D}`} />, while non-target species sequences are embedded into <Katex tex={String.raw`E^{(S)} \in \mathbb{R}^{N_S \times L \times D}`} />.
           <br/>
-          &bull; <strong>2. Clade Attention Pooling:</strong> Non-target species within each predefined phylogenetic clade are condensed along the species axis into clade representative embeddings <Katex tex="E^{(C)} \in \mathbb{R}^{N_C \times L \times D}" />.
+          &bull; <strong>2. Clade Attention Pooling:</strong> Non-target species within each predefined phylogenetic clade are condensed along the species axis into clade representative embeddings <Katex tex={String.raw`E^{(C)} \in \mathbb{R}^{N_C \times L \times D}`} />.
           <br/>
           &bull; <strong>3. Sequence-wise Self-Attention with RoPE:</strong> Standard transformer attention along the spatial sequence axis <Katex tex="L" /> using Rotational Position Embeddings (RoPE), updating target token representations.
           <br/>
-          &bull; <strong>4. Phylogeny-Informed Cross-Attention with FIRE:</strong> Target representations attend across all clade representations at each spatial column <Katex tex="j" />, with attention logits modulated by species tree branch length distance biases <Katex tex="b(\Phi)" />.
+          &bull; <strong>4. Phylogeny-Informed Cross-Attention with FIRE:</strong> Target representations attend across all clade representations at each spatial column <Katex tex="j" />, with attention logits modulated by species tree branch length distance biases <Katex tex={String.raw`b(\Phi)`} />.
         </p>
       </div>
     </section>
@@ -189,37 +189,37 @@ const readingTime = "22 min read";
 
       <h3>Clade Attention Pooling</h3>
       <p>
-        To prevent closely related species from dominating computation and skewing representations, GPN-Star partitions non-target species into <Katex tex="N_C" /> clades based on a phylogenetic distance threshold <Katex tex="\phi_{\text{clade}}" />. For each clade <Katex tex="c" />, member species at alignment column <Katex tex="j" /> are condensed into a single representative embedding:
+        To prevent closely related species from dominating computation and skewing representations, GPN-Star partitions non-target species into <Katex tex="N_C" /> clades based on a phylogenetic distance threshold <Katex tex={String.raw`\phi_{\text{clade}}`} />. For each clade <Katex tex="c" />, member species at alignment column <Katex tex="j" /> are condensed into a single representative embedding:
       </p>
 
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Clade Attention Pooling Formulation</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{Attn}_{\text{pool}}(x^{(s)}_j, s \in c) = \sum_{s \in c} \text{softmax}\left( x^{(s)}_j W_{\alpha} + b(\phi_{c,s}) \right) x^{(s)}_j W_v" display={true} />
+          <Katex tex={String.raw`\text{Attn}_{\text{pool}}(x^{(s)}_j, s \in c) = \sum_{s \in c} \text{softmax}\left( x^{(s)}_j W_{\alpha} + b(\phi_{c,s}) \right) x^{(s)}_j W_v`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
           <Katex tex="x^{(s)}_j" /> = Embedding of species <Katex tex="s" /> at column <Katex tex="j" /> &emsp;|&emsp;
-          <Katex tex="\phi_{c, s}" /> = Evolutionary distance from species <Katex tex="s" /> to the clade root &emsp;|&emsp;
-          <Katex tex="b(\cdot)" /> = Learnable continuous distance bias.
+          <Katex tex={String.raw`\phi_{c, s}`} /> = Evolutionary distance from species <Katex tex="s" /> to the clade root &emsp;|&emsp;
+          <Katex tex={String.raw`b(\cdot)`} /> = Learnable continuous distance bias.
         </div>
       </div>
 
       <h3>Phylogeny-Informed Cross-Attention with FIRE</h3>
       <p>
-        <strong>Functional Interpolation for Relative Positional Encoding (FIRE)</strong> maps continuous phylogenetic distances <Katex tex="\phi" /> (substitutions per neutral site) into attention biases through a two-layer Multi-Layer Perceptron (MLP) with SiLU activation:
+        <strong>Functional Interpolation for Relative Positional Encoding (FIRE)</strong> maps continuous phylogenetic distances <Katex tex={String.raw`\phi`} /> (substitutions per neutral site) into attention biases through a two-layer Multi-Layer Perceptron (MLP) with SiLU activation:
       </p>
 
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Phylogeny-Informed Cross-Attention & FIRE Bias</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{Attn}_{\text{phy}}(E^{(T)}_j, E^{(C)}_j) = \text{softmax}\left( \frac{(E^{(T)}_j W_Q^{\text{phy}})(E^{(C)}_j W_K^{\text{phy}})^T}{\sqrt{D}} + b(\Phi) \right) E^{(C)}_j W_V^{\text{phy}}" display={true} />
+          <Katex tex={String.raw`\text{Attn}_{\text{phy}}(E^{(T)}_j, E^{(C)}_j) = \text{softmax}\left( \frac{(E^{(T)}_j W_Q^{\text{phy}})(E^{(C)}_j W_K^{\text{phy}})^T}{\sqrt{D}} + b(\Phi) \right) E^{(C)}_j W_V^{\text{phy}}`} display={true} />
         </div>
         <div class="deep-dive-equation-body" style="margin-top: var(--space-3);">
-          <Katex tex="b(\phi) = f_{\theta}\left( \frac{\log(c\phi + 1)}{\log(c\phi_{\max} + 1)} \right), \quad f_{\theta}(x) = v_2^T \text{SiLU}(v_1 x)" display={true} />
+          <Katex tex={String.raw`b(\phi) = f_{\theta}\left( \frac{\log(c\phi + 1)}{\log(c\phi_{\max} + 1)} \right), \quad f_{\theta}(x) = v_2^T \text{SiLU}(v_1 x)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
-          <Katex tex="\Phi_{s_1, s_2}" /> = Evolutionary tree distance between species <Katex tex="s_1" /> and <Katex tex="s_2" /> &emsp;|&emsp;
-          <Katex tex="c, \phi_{\max}" /> = Scaling constants &emsp;|&emsp;
+          <Katex tex={String.raw`\Phi_{s_1, s_2}`} /> = Evolutionary tree distance between species <Katex tex="s_1" /> and <Katex tex="s_2" /> &emsp;|&emsp;
+          <Katex tex={String.raw`c, \phi_{\max}`} /> = Scaling constants &emsp;|&emsp;
           <Katex tex="v_1, v_2" /> = Learnable MLP projection vectors.
         </div>
       </div>
@@ -307,9 +307,9 @@ const readingTime = "22 min read";
           </p>
           <ul class="paper-fig-takeaways">
             <li><strong>ClinVar Missense Pathogenicity:</strong> GPN-Star outperforms classical scores (phyloP, phastCons, CADD, REVEL) and unaligned gLMs (Evo, Nucleotide Transformer).</li>
-            <li><strong>ProteinGym DMS Fitness:</strong> Highest mean Spearman <Katex tex="\rho" /> across 31 human deep mutational scanning assays.</li>
+            <li><strong>ProteinGym DMS Fitness:</strong> Highest mean Spearman <Katex tex={String.raw`\rho`} /> across 31 human deep mutational scanning assays.</li>
             <li><strong>Non-Coding Pathogenicity (OMIM & HGMD):</strong> Primate GPN-Star achieves the highest AUPRC in classifying regulatory pathogenic mutations from common gnomAD variants.</li>
-            <li><strong>GWAS Fine-Mapped Causal Variants:</strong> Accurately prioritizes SuSiE fine-mapped causal variants (<Katex tex="\text{PIP} > 0.9" />) over non-causal linked variants (<Katex tex="\text{PIP} < 0.01" />) across 66 missense and 84 non-coding UK Biobank traits.</li>
+            <li><strong>GWAS Fine-Mapped Causal Variants:</strong> Accurately prioritizes SuSiE fine-mapped causal variants (<Katex tex={String.raw`\text{PIP} > 0.9`} />) over non-causal linked variants (<Katex tex={String.raw`\text{PIP} < 0.01`} />) across 66 missense and 84 non-coding UK Biobank traits.</li>
           </ul>
         </div>
       </div>
@@ -326,7 +326,7 @@ const readingTime = "22 min read";
           </p>
           <ul class="paper-fig-takeaways">
             <li><strong>Massive Heritability Enrichment:</strong> The top 0.1% most constrained common variants prioritized by Primate GPN-Star explain a disproportionate share of SNP heritability across 106 independent GWAS traits.</li>
-            <li><strong>Highest Conditional Informativeness (<Katex tex="\tau^*" />):</strong> In S-LDSC conditioned on 96 baseline features, GPN-Star yields significantly higher <Katex tex="\tau^*" /> than Enformer and Borzoi on tissue-agnostic traits.</li>
+            <li><strong>Highest Conditional Informativeness (<Katex tex={String.raw`\tau^*`} />):</strong> In S-LDSC conditioned on 96 baseline features, GPN-Star yields significantly higher <Katex tex={String.raw`\tau^*`} /> than Enformer and Borzoi on tissue-agnostic traits.</li>
           </ul>
         </div>
       </div>
@@ -398,7 +398,7 @@ const readingTime = "22 min read";
         <p>
           Integrating GPN-Star variant effect predictions into DeepRVAT across 34 quantitative traits:
           <br/>
-          &bull; <strong>Increased Gene Discovery:</strong> Boosted gene-level discoveries from <strong>383 to 402 significant genes</strong> (<Katex tex="\text{FWER} < 0.05" />).
+          &bull; <strong>Increased Gene Discovery:</strong> Boosted gene-level discoveries from <strong>383 to 402 significant genes</strong> (<Katex tex={String.raw`\text{FWER} < 0.05`} />).
           <br/>
           &bull; <strong>High Replication Rate:</strong> 353 of the 402 genes replicated in independent larger cohorts (compared to 338 for baseline annotations).
         </p>
@@ -412,10 +412,10 @@ const readingTime = "22 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Repeat-Masked & Conservation-Weighted MLM Loss</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\mathcal{L}_{\text{MLM}} = - \frac{1}{|\mathcal{M}|} \sum_{(t, j) \in \mathcal{M}} w_j \log \hat{p}\left( \acute{x}^{(t)}_j \mid \{\tilde{x}^{(t)}\}_{t \in T}, \{\tilde{x}^{(s)}\}_{s \in S} \right)" display={true} />
+          <Katex tex={String.raw`\mathcal{L}_{\text{MLM}} = - \frac{1}{|\mathcal{M}|} \sum_{(t, j) \in \mathcal{M}} w_j \log \hat{p}\left( \acute{x}^{(t)}_j \mid \{\tilde{x}^{(t)}\}_{t \in T}, \{\tilde{x}^{(s)}\}_{s \in S} \right)`} display={true} />
         </div>
         <div class="deep-dive-equation-body" style="margin-top: var(--space-3);">
-          <Katex tex="w_j \propto (0.1 \cdot \mathbb{I}_{\text{repeat}} + \mathbb{I}_{\neg\text{repeat}}) \cdot \max(\text{phyloP}_j, 1) \cdot (\text{phastCons}_{M, j} + 0.1)" display={true} />
+          <Katex tex={String.raw`w_j \propto (0.1 \cdot \mathbb{I}_{\text{repeat}} + \mathbb{I}_{\neg\text{repeat}}) \cdot \max(\text{phyloP}_j, 1) \cdot (\text{phastCons}_{M, j} + 0.1)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
           Downweights repetitive transposable elements while upweighting conserved functional sites during masked token training.
@@ -425,10 +425,10 @@ const readingTime = "22 min read";
       <div class="deep-dive-equation-card">
         <div class="deep-dive-equation-header">Zero-Shot Variant Scoring Statistics</div>
         <div class="deep-dive-equation-body">
-          <Katex tex="\text{LLR}(v) = \log\frac{p(\text{alt})}{p(\text{ref})}, \qquad H(p) = - \sum_{x \in \{A,C,G,T\}} p(x) \log p(x)" display={true} />
+          <Katex tex={String.raw`\text{LLR}(v) = \log\frac{p(\text{alt})}{p(\text{ref})}, \qquad H(p) = - \sum_{x \in \{A,C,G,T\}} p(x) \log p(x)`} display={true} />
         </div>
         <div class="deep-dive-equation-legend">
-          <Katex tex="\text{LLR}(v)" /> measures directional allelic deleteriousness &emsp;|&emsp;
+          <Katex tex={String.raw`\text{LLR}(v)`} /> measures directional allelic deleteriousness &emsp;|&emsp;
           <Katex tex="H(p)" /> measures site constraint / mutational tolerance.
         </div>
       </div>
