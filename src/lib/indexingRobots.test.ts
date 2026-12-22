@@ -37,7 +37,7 @@ describe('robots.txt crawl policy', () => {
     expect(
       allowsCrawl('/downloads/full-snv-concordance-20260910-r2/figures/main01_progress.pdf', rules)
     ).toBe(false);
-    expect(allowsCrawl('/downloads/full-snv-concordance-20260909.zip', rules)).toBe(false);
+    expect(allowsCrawl('/downloads/full-snv-concordance-20260911-figures.zip', rules)).toBe(false);
   });
 
   it('lets crawlers read noindex on personal pages, and never names those pages', async () => {

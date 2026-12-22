@@ -338,7 +338,7 @@ async function auditRobots() {
     '/reports/unlisted-report/',
     '/reports/full-snv-scoring-technical-report/full-snv-scoring-technical-report.pdf',
     '/downloads/full-snv-concordance-20260910-r2/figures/main01_progress.pdf',
-    '/downloads/full-snv-concordance-20260909.zip',
+    '/downloads/full-snv-concordance-20260911-figures.zip',
   ]) {
     if (allowsCrawl(path, rules)) errors.push(`Restricted or non-Scholar PDF path is crawlable at ${path}`);
   }

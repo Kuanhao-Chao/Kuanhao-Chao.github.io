@@ -115,7 +115,6 @@ const SAFE_SET_HTML_FILES = new Set([
 ]);
 
 const SAFE_INNER_HTML_FILES = new Set([
-  'public/wedding/index.html',
   'src/components/WGIndexQuery.astro',
   'src/pages/search.astro',
   'src/scripts/cnnStudio.ts',
@@ -287,7 +286,7 @@ function scanPrivacy(rel, text) {
 }
 
 function scanInviteNoindex(rel, text) {
-  if (!/^(public|dist)\/(housewarming|wedding|thesis-defense)\/index\.html$/.test(rel)) return;
+  if (!/^(public|dist)\/(housewarming|thesis-defense)\/index\.html$/.test(rel)) return;
   if (
     !/<meta\s+name=["']robots["']\s+content=["'][^"']*noindex[^"']*nofollow[^"']*["']/i.test(text)
   ) {

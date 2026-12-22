@@ -10,7 +10,6 @@ export const noindexPaths = [
   '/logo-options/',
   '/housewarming/',
   '/thesis-defense/',
-  '/wedding/',
 ];
 
 const excludedSections = [...noindexPaths.map((path) => path.split('/')[1]), 'search'];

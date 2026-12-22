@@ -3229,6 +3229,27 @@ they all import.
   before the copy was removed. A drifted shuffle is invisible — it still returns a plausible
   sequence, just one that preserves the wrong thing.
 
+### What the site no longer publishes
+
+December 2026, by the owner's decision. Both sets of files stay in this repository's public history,
+so nothing is lost; they are simply no longer served.
+
+- **Seven of the eight SNV-concordance archives are gone**, 242 MB, leaving
+  `full-snv-concordance-20260911-figures.zip`. Five held tables published nowhere else and were
+  removed knowingly. The report pages stay, say the archives were withdrawn, and point at the
+  September 11 bundle, **which no page linked to before**. `dist` falls from about 750 MB to 510.
+- **A `SHA256SUMS.txt` must be regenerated when its release's HTML changes**, which is not automatic:
+  every one of the four lists failed verification on its HTML entries before this, because the pages
+  were regenerated in December and the lists were written in September. They all verify now.
+- **The wedding page and its eight photos are gone.** The page, an offline copy with its photo paths
+  rewritten, and the photos were copied to `~/Documents/wedding-page-backup` and compared by hash
+  first. `/wedding/` now 404s. Its entries in `src/data/indexingPolicy.mjs` and the two in
+  `scripts/audit-security.mjs` went with it; the housewarming and thesis-defense pages stay, and the
+  security check still requires `noindex,nofollow` on both.
+- **A robots-rules check needs a published archive to point at.** `audit-indexing.mjs` and
+  `indexingRobots.test.ts` asserted that `/downloads/…-20260909.zip` is not crawlable; they name the
+  September 11 archive now, because a rule about a file that does not exist proves nothing.
+
 ### Paper summaries and the rest of the site (`src/data/paperLinks.ts`)
 
 The eighteen `/papers/` summaries had no inbound links, so nothing on the site pointed at them and
