@@ -19,7 +19,7 @@ import {
   softEraseAlpha,
   type VeilKind,
 } from '../lib/readingVeil';
-import { getLivingCellsEngine } from '../lib/livingCellsEngine';
+import type { LivingCellsEngine } from '../lib/livingCellsEngine';
 import type { SceneRenderer } from '../lib/sceneRenderer';
 import {
   MORPH_STAGES,
@@ -31,6 +31,8 @@ import {
 let preference: BackgroundPreference = { scene: DEFAULT_SCENE, motion: 'ambient' };
 let finale: FinaleVariant = 'motif';
 let renderer: SceneRenderer | null = null;
+/** Downloaded the first time Living Cells is shown; most visitors never choose it. */
+let cellsEngine: LivingCellsEngine | null = null;
 let canvas: HTMLCanvasElement | null = null;
 let generation = 0;
 let installed = false;
@@ -163,8 +165,7 @@ function applyAmbientRunning() {
     selecting ||
     preference.motion === 'paused' ||
     reduced();
-  if (preference.scene === 'cells' && active())
-    getLivingCellsEngine().setBackgroundSuspended(suspended);
+  if (preference.scene === 'cells' && active()) cellsEngine?.setBackgroundSuspended(suspended);
   renderer?.setRunning(!suspended && !getSelection()?.toString());
 }
 function applyRunning() {
@@ -319,7 +320,7 @@ function detach() {
   resizeObserver = null;
   renderer?.dispose();
   renderer = null;
-  getLivingCellsEngine().detach();
+  cellsEngine?.detach();
   canvas = null;
   mask = null;
   veilLayer = null;
@@ -328,6 +329,10 @@ function detach() {
   storyChapters = [];
   cancelAnimationFrame(maskRaf);
   maskRaf = 0;
+}
+function loadFailed() {
+  const hint = $('[data-background-hint]');
+  if (hint) hint.textContent = 'This background could not load. Choose another scene to retry.';
 }
 async function attach() {
   const token = ++generation;
@@ -342,15 +347,23 @@ async function attach() {
   if (cells) cells.hidden = true;
   // Dedicated labs own the singleton on their route, regardless of listener order.
   if (!active()) return;
-  getLivingCellsEngine().detach();
+  cellsEngine?.detach();
   // HeroArt.astro draws Diffusion, and follows `khc:background-change`.
   if (!canvas || !cells || ['off', 'diffusion'].includes(preference.scene)) return;
   if (preference.scene === 'cells') {
-    cells.hidden = false;
-    const engine = getLivingCellsEngine();
-    engine.setMode(preference.motion === 'calm' ? 'calm' : 'ambient');
-    engine.setBackgroundSuspended(preference.motion === 'paused' || reduced() || !!dialog?.open);
-    engine.attach(cells);
+    try {
+      const { getLivingCellsEngine } = await import('../lib/livingCellsEngine');
+      if (token !== generation) return;
+      cells.hidden = false;
+      cellsEngine = getLivingCellsEngine();
+      cellsEngine.setMode(preference.motion === 'calm' ? 'calm' : 'ambient');
+      cellsEngine.setBackgroundSuspended(
+        preference.motion === 'paused' || reduced() || !!dialog?.open
+      );
+      cellsEngine.attach(cells);
+    } catch {
+      if (token === generation) loadFailed();
+    }
   } else {
     try {
       const { createMorphRenderer } = await import('../lib/morphRenderer');
@@ -375,8 +388,7 @@ async function attach() {
     } catch {
       if (token !== generation) return;
       if (canvas) canvas.hidden = true;
-      const hint = $('[data-background-hint]');
-      if (hint) hint.textContent = 'This background could not load. Choose another scene to retry.';
+      loadFailed();
     }
   }
   applyRunning();
@@ -394,7 +406,7 @@ async function select(patch: Partial<BackgroundPreference>) {
     notify();
     if (active()) {
       if (preference.scene === 'cells' && preference.motion !== 'paused')
-        getLivingCellsEngine().setMode(preference.motion === 'calm' ? 'calm' : 'ambient');
+        cellsEngine?.setMode(preference.motion === 'calm' ? 'calm' : 'ambient');
       renderer?.setMotion(preference.motion);
       applyRunning();
     }
@@ -403,7 +415,7 @@ async function select(patch: Partial<BackgroundPreference>) {
   const token = ++generation;
   selecting = true;
   renderer?.setRunning(false);
-  getLivingCellsEngine().setBackgroundSuspended(true);
+  cellsEngine?.setBackgroundSuspended(true);
   document.documentElement.dataset.backgroundSwitching = 'true';
   notify();
   if (!reduced()) await new Promise((resolve) => setTimeout(resolve, 140));

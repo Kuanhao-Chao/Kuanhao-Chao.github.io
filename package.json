@@ -16,6 +16,8 @@
     "build:site": "astro build",
     "pdf:posts": "node scripts/gen-post-pdfs.mjs",
     "audit:indexing": "node scripts/audit-indexing.mjs",
+    "audit:load": "node scripts/audit-load.mjs",
+    "audit:load:ci": "node scripts/audit-load.mjs --ci",
     "audit:links": "node scripts/audit-links.mjs",
     "audit:links:live": "node scripts/audit-links.mjs --live",
     "audit:refs": "node scripts/verify-references.mjs",

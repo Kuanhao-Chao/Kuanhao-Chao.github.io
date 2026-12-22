@@ -238,8 +238,12 @@ const breadcrumbs = [{ name: 'Terminal', path: '/terminal/' }];
   let controller: TerminalController | null = null;
 
   // Idempotent mount: initTerminal also guards per-element, so double calls are safe.
+  // This module outlives a view transition, so astro:page-load fires here on other pages too: mount
+  // only where the full-screen shell is. The homepage card is inline and brings its own controller,
+  // and a second one would answer its first click before the card's own loader could.
   function mount() {
     if (controller) return;
+    if (!document.querySelector('[data-terminal]:not(.term--inline)')) return;
     controller = initTerminal(document);
   }
   function unmount() {

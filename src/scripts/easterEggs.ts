@@ -10,12 +10,7 @@
  * - 🎹 DNA Polyphonic Synthesizer
  * - 🌧️ Matrix DNA Rain
  */
-import { startCrisprMode, stopCrisprMode } from './crisprMode';
-import { startZeroGravity, stopZeroGravity } from './domPhysics';
-import { startCrtMode, stopCrtMode } from './retroCrt';
-import { openRibosomeGame, closeRibosomeGame } from './ribosomeGameVisualizer';
-import { startDnaSynth, stopDnaSynth } from './dnaSynth';
-import { startDnaRain } from './dnaRain';
+import { extras, stopExtras, type Phosphor } from './extras';
 
 const KONAMI_CODE = [
   'ArrowUp',
@@ -30,30 +25,30 @@ const KONAMI_CODE = [
   'a',
 ];
 
-const KEYWORD_MAP: Record<string, () => void> = {
+const KEYWORD_MAP: Record<string, () => unknown> = {
   motif: () => window.dispatchEvent(new CustomEvent('khc:toggle-motif-finale')),
-  crispr: startCrisprMode,
-  cas9: startCrisprMode,
-  cut: startCrisprMode,
-  gravity: startZeroGravity,
-  zerog: startZeroGravity,
-  physics: startZeroGravity,
-  antigravity: startZeroGravity,
-  crt: () => startCrtMode('amber'),
-  retro: () => startCrtMode('green'),
-  '1988': () => startCrtMode('amber'),
-  fallout: () => startCrtMode('green'),
-  ribosome: openRibosomeGame,
-  splice: openRibosomeGame,
-  rush: openRibosomeGame,
-  synth: startDnaSynth,
-  piano: startDnaSynth,
-  music: startDnaSynth,
-  chords: startDnaSynth,
-  dna: startDnaRain,
-  matrix: startDnaRain,
-  rain: startDnaRain,
-  helix: startDnaRain,
+  crispr: extras.crispr,
+  cas9: extras.crispr,
+  cut: extras.crispr,
+  gravity: extras.zeroGravity,
+  zerog: extras.zeroGravity,
+  physics: extras.zeroGravity,
+  antigravity: extras.zeroGravity,
+  crt: () => extras.crt('amber'),
+  retro: () => extras.crt('green'),
+  '1988': () => extras.crt('amber'),
+  fallout: () => extras.crt('green'),
+  ribosome: extras.ribosome,
+  splice: extras.ribosome,
+  rush: extras.ribosome,
+  synth: extras.synth,
+  piano: extras.synth,
+  music: extras.synth,
+  chords: extras.synth,
+  dna: extras.dnaRain,
+  matrix: extras.dnaRain,
+  rain: extras.dnaRain,
+  helix: extras.dnaRain,
 };
 
 let charBuffer: string[] = [];
@@ -79,7 +74,7 @@ function onGlobalKeyDown(e: KeyboardEvent) {
       if (typed.endsWith(kw)) {
         charBuffer = [];
         konamiSequence = [];
-        action();
+        void action();
         return;
       }
     }
@@ -97,7 +92,7 @@ function onGlobalKeyDown(e: KeyboardEvent) {
     if (konamiSequence.length === KONAMI_CODE.length) {
       konamiSequence = [];
       charBuffer = [];
-      startDnaRain();
+      void extras.dnaRain();
     }
   } else {
     konamiSequence = key === KONAMI_CODE[0] ? [KONAMI_CODE[0]] : [];
@@ -105,18 +100,13 @@ function onGlobalKeyDown(e: KeyboardEvent) {
 }
 
 export function initEasterEggs(): () => void {
-  const onCrispr = () => startCrisprMode();
-  const onZeroG = () => startZeroGravity();
-  const onCrt = (e: CustomEvent<{ mode?: 'off' | 'amber' | 'green' }>) => {
-    if (e.detail?.mode === 'off') {
-      stopCrtMode();
-    } else {
-      startCrtMode(e.detail?.mode || 'amber');
-    }
-  };
-  const onRibosome = () => openRibosomeGame();
-  const onSynth = () => startDnaSynth();
-  const onDnaRain = () => startDnaRain();
+  const onCrispr = () => void extras.crispr();
+  const onZeroG = () => void extras.zeroGravity();
+  const onCrt = (e: CustomEvent<{ mode?: 'off' | Phosphor }>) =>
+    void (e.detail?.mode === 'off' ? extras.crtOff() : extras.crt(e.detail?.mode || 'amber'));
+  const onRibosome = () => void extras.ribosome();
+  const onSynth = () => void extras.synth();
+  const onDnaRain = () => void extras.dnaRain();
 
   window.addEventListener('keydown', onGlobalKeyDown);
   window.addEventListener('khc:start-crispr', onCrispr as EventListener);
@@ -135,10 +125,6 @@ export function initEasterEggs(): () => void {
     window.removeEventListener('khc:start-synth', onSynth as EventListener);
     window.removeEventListener('khc:start-dna-rain', onDnaRain as EventListener);
 
-    stopCrisprMode();
-    stopZeroGravity();
-    stopCrtMode();
-    closeRibosomeGame();
-    stopDnaSynth();
+    stopExtras();
   };
 }

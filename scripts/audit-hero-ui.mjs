@@ -469,14 +469,19 @@ async function type(browser, engine) {
 }
 
 async function cost() {
-  await check('download size', async () => {
-    const files = (await readdir('dist/_astro')).filter((f) => /^(HeroArt|diffusionRenderer)\..*js$/.test(f));
-    assert.ok(files.length >= 1, 'no compiled files found');
-    let total = 0;
-    for (const file of files) total += gzipSync(await readFile(join('dist/_astro', file))).length;
-    assert.ok(total < 20 * 1024, `${total} bytes`);
-    return `${(total / 1024).toFixed(1)} KB compressed in ${files.length} files`;
-  });
+  // Two budgets, because the worker is fetched beside the page rather than before it. It carries
+  // its own copy of the shape arithmetic: the main thread keeps one for the fallback.
+  const sized = async (name, pattern, limit) =>
+    check(`download size: ${name}`, async () => {
+      const files = (await readdir('dist/_astro')).filter((f) => pattern.test(f));
+      assert.ok(files.length >= 1, 'no compiled files found');
+      let total = 0;
+      for (const file of files) total += gzipSync(await readFile(join('dist/_astro', file))).length;
+      assert.ok(total < limit * 1024, `${total} bytes`);
+      return `${(total / 1024).toFixed(1)} KB compressed in ${files.length} files`;
+    });
+  await sized('the page', /^(HeroArt|diffusionRenderer)[.-].*js$/, 20);
+  await sized('the shapes worker', /^dustShapes[.-].*js$/, 10);
   const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu'] });
   try {
     const { context, page } = await open(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });

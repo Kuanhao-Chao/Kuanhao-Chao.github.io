@@ -93,6 +93,7 @@ needed, for example `gh workflow run site-audit.yml --ref main`.
 For the fifteen-game listing and shared illustrated icons alone, run
 `npm run audit:software` after a build (Chromium/WebKit at 320, 390, and 1440 px).
 For the homepage's opening screen and its Diffusion background, run `npm run audit:hero` after a build.
+For what a page downloads before anyone touches it, run `npm run audit:load` after a build.
 
 First-time setup on the new repository:
 

@@ -66,24 +66,17 @@ import Icon from './Icon.astro';
 </dialog>
 
 <script>
-  import { initCommandPalette } from '../scripts/commandPalette';
+  import { installPaletteLauncher } from '../scripts/paletteLauncher';
   import { initEasterEggs } from '../scripts/easterEggs';
 
-  let cleanupPalette: (() => void) | undefined;
   let cleanupEasterEggs: (() => void) | undefined;
 
-  function setup() {
-    cleanupPalette?.();
+  installPaletteLauncher();
+  document.addEventListener('astro:page-load', () => {
     cleanupEasterEggs?.();
-    cleanupPalette = initCommandPalette();
     cleanupEasterEggs = initEasterEggs();
-  }
-
-  document.addEventListener('astro:page-load', setup);
-  document.addEventListener('astro:before-swap', () => {
-    cleanupPalette?.();
-    cleanupEasterEggs?.();
   });
+  document.addEventListener('astro:before-swap', () => cleanupEasterEggs?.());
 </script>
 
 <style>

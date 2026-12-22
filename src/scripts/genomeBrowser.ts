@@ -4964,8 +4964,9 @@ export function initGenomeBrowser(host: HTMLElement): void {
   host.dataset.gbMinView = String(MIN_VIEW_BP);
 }
 
-function mount(): void {
-  document.querySelectorAll<HTMLElement>('[data-genome-browser]').forEach((host) => {
+/** A host marked `data-gb-wait` is left alone until whoever marked it says it is needed. */
+export function mount(): void {
+  document.querySelectorAll<HTMLElement>('[data-genome-browser]:not([data-gb-wait])').forEach((host) => {
     if (host.dataset.gbBound === '1') return;
     host.dataset.gbBound = '1';
     initGenomeBrowser(host);

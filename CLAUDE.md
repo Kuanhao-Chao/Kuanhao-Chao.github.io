@@ -16,6 +16,7 @@ Astro 7 static site for the personal academic website `khchao.com` (Kuan-Hao Cha
 - `npm run build` — `astro build` then `pdf:posts`. Needs Playwright Chromium (run `npx playwright install chromium` once on a new machine).
 - `npm run pdf:posts` — regenerate per-page PDFs from an existing `dist/` (requires a prior build).
 - `npm run audit:indexing` — post-build SEO/indexing invariant checker (see below). Run after `npm run build`.
+- `npm run audit:load` — post-build first-load gate (`scripts/audit-load.mjs`): the deferred modules and data files must not be fetched on arrival, the terminal shell and the command list must arrive when their control is used, first-screen text must not be waiting on the reveal script, and four pages stay under element/height/script budgets. Proven against the pre-December-2026 build, which fails thirteen of its checks.
 - `npm run audit:posts` — Playwright-driven visual/behavioral audit of interactive post animations (`scripts/audit-post-ui.mjs`): boots a preview server, drives chromium+webkit across desktop/phone × light/dark, and checks figure zoom, animation playback, `prefers-reduced-motion`, and print output against a per-post `inventory` of expected animation/figure counts. Update `inventory` when a post's interactive component count changes.
 - `npm run audit:deep-dives` — Playwright rendering gate for the statistical-genetics curriculum (see below); `audit:deep-dives:ci` is the chromium-only smoke form.
 - `npm run audit:narrow` — the 320px profile alone, chromium, both themes, every deep-dive route: document overflow (naming the unclipped elements), KaTeX errors, empty SVGs and un-typeset `$…$`. Exists because the full gate does not fit in a ten-minute budget and the smoke form's matrix is desktop and phone only — **it never opens a 320px viewport**, which is the one width this curriculum actually breaks at. Takes a substring filter: `npm run audit:narrow statgen`.
@@ -3223,6 +3224,47 @@ they all import.
   `common.py` owns it and `make_receptive.py` re-exports, verified byte-identical over 200 seeds
   before the copy was removed. A drifted shuffle is invisible — it still returns a plausible
   sequence, just one that preserves the wrong thing.
+
+### What a page loads before anyone touches it
+
+December 2026. The homepage shipped 769 KB and 584 ms of blocked time because every heavy module
+was imported at the top of a component: the shell, the cell engine, the genome browser and the
+command list all arrived whether or not the reader went near them. `npm run audit:load` is the gate
+and the rules below are what it enforces; it fails thirteen checks against the build that preceded
+this work, which is the only proof that any of them bites.
+
+- **A deferred module needs two assertions, not one.** "It was not fetched on arrival" passes just as
+  well when the feature is broken, so the gate also opens the terminal card and the palette and
+  requires the chunk to arrive then. Both halves, or neither is evidence.
+- **A delegated click on `document` runs AFTER the view-transition router's own listener**, which is
+  already navigating by the time `preventDefault()` is called. The palette's trigger is an `<a
+  href="/search/">`, so the launcher listens in the **capture** phase; in the bubble phase the page
+  swapped under the open dialog, the dialog went with it, and the keystrokes that followed landed on
+  the document — where a lone `motif` toggles the background finale. The old code bound each button
+  directly, which runs before any document listener, which is why this never happened before.
+- **A module that mounts on `astro:page-load` outlives its own page.** `terminal.astro`'s script stays
+  loaded across a client-side navigation, so its `mount()` ran on the *homepage* and quietly took the
+  card's first click — the card's own loader then re-dispatched that click and collapsed it again. It
+  now mounts only where the full-screen shell is (`[data-terminal]:not(.term--inline)`), and the
+  card's loader skips the re-dispatch when `initTerminal` returns null, which is what "someone else
+  owns this shell" looks like.
+- **The reveal animation must hide what is below the fold, never what is already on screen.** The
+  pre-paint script used to put every `[data-reveal]` section away and wait for the observer; `/talks/`,
+  `/news/` and `/fun-lab/` spent 2.0 s with their text invisible. `reveal()` now marks everything
+  intersecting the first screen visible *before* arming the observers, so a failed or slow script
+  leaves a readable page rather than an empty one.
+- **The dust shapes are built in a module worker** (`src/workers/dustShapes.worker.ts`), with the
+  main-thread build kept as the fallback, so the worker carries its own copy of the arithmetic. That
+  is why `audit:hero` has two budgets — the page's 20 KB and the worker's 10 KB — rather than one: a
+  single total hid which side grew.
+- **The font extras file is generated, not hand-made.** `scripts/gen-font-extras.py` subsets Inter and
+  Hanken Grotesk to the handful of characters the site uses outside Basic Latin (Ž, ℓ, †, the KaTeX
+  tone marks) and writes `src/styles/fontExtras.css`. It must import the woff2 with `?no-inline`, or
+  Vite inlines the font into the stylesheet and the saving disappears. The 83 KB `latin-ext` file is
+  no longer loaded by the 37 pages that used to pull it, and `audit:load` fails if it comes back.
+- **The homepage genome browser starts when it is approached**, within 600 px or on focus or a click,
+  through `onVisible` in `src/scripts/motion.ts`. Its space is reserved, so nothing moves when it
+  does.
 
 ### Other non-obvious things
 - **Math (KaTeX)** is wired in `astro.config.mjs` (`remark-math` + `rehype-katex`) for the LaTeX-heavy reports; the report slug page imports `katex/dist/katex.min.css` so both the page and its printed PDF typeset math. Posts currently use no math.

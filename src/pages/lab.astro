@@ -1906,7 +1906,15 @@ const breadcrumbs = [{ name: 'Cell Lab', path: '/lab/' }];
       document.removeEventListener('khc:cell-inspect', syncInspector as EventListener);
     };
     window.addEventListener('pagehide', cleanup, { once: true });
-    document.addEventListener('astro:before-swap', cleanup, { once: true });
+    // The site background no longer loads this engine to stop it, so the lab hands it back itself.
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        cleanup();
+        engine.detach();
+      },
+      { once: true }
+    );
   }
 
   // Bind on Astro page loads

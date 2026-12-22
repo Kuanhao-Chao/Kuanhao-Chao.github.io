@@ -29,9 +29,9 @@ describe('deployment workflow policy', () => {
     ]);
     expect(deploy.jobs.build['timeout-minutes']).toBe(15);
     expect(
-      deploy.jobs.build.steps.some((step) => step.uses === 'actions/upload-pages-artifact@v3')
+      deploy.jobs.build.steps.some((step) => step.uses === 'actions/upload-pages-artifact@v5')
     ).toBe(true);
-    expect(deploy.jobs.deploy.steps.some((step) => step.uses === 'actions/deploy-pages@v4')).toBe(
+    expect(deploy.jobs.deploy.steps.some((step) => step.uses === 'actions/deploy-pages@v5')).toBe(
       true
     );
   });

@@ -38,6 +38,9 @@ jobs:
           PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
       - name: Audit indexing
         run: npm run audit:indexing
+      - name: Audit first-load weight and deferred modules
+        timeout-minutes: 5
+        run: npm run audit:load:ci
       - name: Test game audit lifecycle and interaction regressions
         timeout-minutes: 3
         run: npm run test:game-audit-runtime

@@ -224,6 +224,10 @@ export function createDiffusionRenderer(
   const uniforms: Record<string, WebGLUniformLocation | null> = {};
   let shapes: Float32Array[] = [];
   let shapedFor = '';
+  let shaper: Worker | null = null;
+  /** The space being worked out, and the newest one asked for. A resize asks many times a second. */
+  let shaping: Space | null = null;
+  let wanted: Space | null = null;
   let calm = false;
   let layout: Layout | null = null;
   let { colours, scale } = palette();
@@ -284,6 +288,45 @@ export function createDiffusionRenderer(
     );
   }
 
+  /**
+   * The shapes take a tenth of a second on a laptop and most of one on a slow phone, so a worker
+   * does it and the page stays free. The last shapes stay up until the new ones are ready.
+   */
+  function shape(space: Space) {
+    wanted = space;
+    if (shaping) return;
+    if (!shaper) return shaped(buildShapes(space));
+    shaping = space;
+    shaper.postMessage(space);
+  }
+  function shaped(next: Float32Array[]) {
+    if (disposed) return;
+    shapes = next;
+    uploadShapes();
+    draw();
+  }
+  function startShaper() {
+    const fail = () => {
+      shaper?.terminate();
+      shaper = null;
+      if (!shaping) return;
+      shaping = null;
+      shape(wanted!);
+    };
+    try {
+      shaper = new Worker(new URL('../workers/dustShapes.worker.ts', import.meta.url), { type: 'module' });
+      shaper.onerror = fail;
+      shaper.onmessage = ({ data }: MessageEvent<Float32Array[]>) => {
+        const done = shaping;
+        shaping = null;
+        shaped(data);
+        if (wanted !== done) shape(wanted!);
+      };
+    } catch {
+      fail();
+    }
+  }
+
   function draw() {
     if (disposed || !program || !layout || !shapes.length || gl.isContextLost()) return;
     const dpr = canvas.width / layout.width;
@@ -332,6 +375,8 @@ export function createDiffusionRenderer(
   function tick(time: number) {
     frame = 0;
     if (disposed || !running) return;
+    // Nothing to show yet: the opening waits for the first shapes instead of running unseen.
+    if (!shapes.length) return void (frame = requestAnimationFrame(tick));
     const elapsed = last ? time - last : 16;
     last = time;
     const dt = Math.min(0.1, elapsed / 1000) * (calm ? 0.6 : 1);
@@ -373,15 +418,15 @@ export function createDiffusionRenderer(
     canvas.removeEventListener('webglcontextrestored', restored);
     return null;
   }
+  startShaper();
 
   return {
     setLayout(next) {
       layout = next;
       const key = JSON.stringify(next.space);
       if (key !== shapedFor) {
-        shapes = buildShapes(next.space);
         shapedFor = key;
-        uploadShapes();
+        shape(next.space);
       }
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const [w, h] = [Math.round(next.width * dpr), Math.round(next.height * dpr)];
@@ -418,6 +463,7 @@ export function createDiffusionRenderer(
     },
     dispose() {
       disposed = true;
+      shaper?.terminate();
       cancelAnimationFrame(frame);
       clearTimeout(lostTimer);
       canvas.removeEventListener('webglcontextlost', lost);

@@ -1,15 +1,10 @@
 /**
- * Global Spotlight Command Palette (⌘K / Ctrl+K)
+ * The list inside the command palette (⌘K / Ctrl+K): commands, pages and search results.
+ * `paletteLauncher.ts` opens the box and downloads this file the first time it is needed.
  */
 import { ALGORITHMS } from '../data/algorithms';
-import { DEEP_DIVES } from '../data/deepDives';
 import { PAPERS } from '../data/papers';
-import { startDnaRain } from './dnaRain';
-import { startCrisprMode } from './crisprMode';
-import { startZeroGravity } from './domPhysics';
-import { startCrtMode, stopCrtMode } from './retroCrt';
-import { openRibosomeGame } from './ribosomeGameVisualizer';
-import { startDnaSynth } from './dnaSynth';
+import { extras } from './extras';
 
 export interface CommandItem {
   id: string;
@@ -160,7 +155,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: 'Vintage NIH Alpha VAX Amber CRT display with scanlines',
     badge: 'Display',
     action: () => {
-      startCrtMode('amber');
+      void extras.crt('amber');
     },
     keywords: ['crt', 'retro', '1988', 'amber', 'phosphor', 'terminal', 'scanlines', 'display'],
   },
@@ -171,7 +166,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: 'Classic 1988 Supercomputer Green CRT display with scanlines',
     badge: 'Display',
     action: () => {
-      startCrtMode('green');
+      void extras.crt('green');
     },
     keywords: ['crt', 'retro', '1988', 'green', 'phosphor', 'terminal', 'scanlines', 'display'],
   },
@@ -182,7 +177,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: 'Vintage DEC VT220 Vector Cyan CRT display with scanlines',
     badge: 'Display',
     action: () => {
-      startCrtMode('cyan');
+      void extras.crt('cyan');
     },
     keywords: [
       'crt',
@@ -203,7 +198,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: 'Disable CRT scanlines and return to modern display',
     badge: 'Display',
     action: () => {
-      stopCrtMode();
+      void extras.crtOff();
     },
     keywords: ['crt off', 'modern', 'disable crt', 'normal display', 'turn off crt'],
   },
@@ -347,7 +342,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: "Precision Cas9 PAM cleavage mode (or type 'crispr' anywhere)",
     badge: 'Easter Egg',
     action: () => {
-      startCrisprMode();
+      void extras.crispr();
     },
     keywords: ['crispr', 'cas9', 'cut', 'scissors', 'cleave', 'pam', 'genome', 'easter egg'],
   },
@@ -358,7 +353,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: "Detaches page elements into a 2D physics sandbox (type 'gravity')",
     badge: 'Easter Egg',
     action: () => {
-      startZeroGravity();
+      void extras.zeroGravity();
     },
     keywords: ['gravity', 'zerog', 'physics', 'sandbox', 'float', 'black hole', 'easter egg'],
   },
@@ -369,7 +364,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: "Playable mRNA codon translation & splicing game (type 'ribosome')",
     badge: 'Game',
     action: () => {
-      openRibosomeGame();
+      void extras.ribosome();
     },
     keywords: ['ribosome', 'translation', 'splice', 'game', 'arcade', 'mrna', 'trna', 'easter egg'],
   },
@@ -380,7 +375,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: "Play nucleotide harmonic frequencies with oscilloscope (type 'synth')",
     badge: 'Audio',
     action: () => {
-      startDnaSynth();
+      void extras.synth();
     },
     keywords: [
       'synth',
@@ -409,7 +404,7 @@ const STATIC_ACTIONS: CommandItem[] = [
     subtitle: "Digital rain of cascading nucleotides (or type 'dna' anywhere)",
     badge: 'Easter Egg',
     action: () => {
-      startDnaRain();
+      void extras.dnaRain();
     },
     keywords: [
       'matrix',
@@ -597,25 +592,6 @@ const ALGORITHM_ITEMS: CommandItem[] = ALGORITHMS.map((algo) => ({
   keywords: [algo.id, algo.area, algo.category, algo.tag, algo.cliCommand ?? ''].filter(Boolean),
 }));
 
-const DEEP_DIVE_ITEMS: CommandItem[] = DEEP_DIVES.filter((d) => d.status === 'published').map(
-  (d) => ({
-    id: `deep-dive-${d.id}`,
-    category: 'Deep Dives',
-    title: d.title,
-    subtitle: d.summary,
-    badge: d.tag,
-    href: d.href,
-    keywords: [
-      d.id,
-      d.area,
-      d.category,
-      d.tag,
-      ...(d.highlights || []),
-      ...(d.equations || []),
-    ].filter(Boolean),
-  })
-);
-
 const PAPER_ITEMS: CommandItem[] = PAPERS.filter((p) => p.status === 'published').map((p) => ({
   id: `paper-${p.id}`,
   category: 'Publications',
@@ -680,39 +656,35 @@ async function fetchSearchIndex(): Promise<CommandItem[]> {
   return searchIndexPromise;
 }
 
-export function initCommandPalette() {
+/** Lists results in the open palette. The first call for a page also wires up its box. */
+export function fillCommandPalette(): void {
   const dialog = document.getElementById('command-palette-dialog') as HTMLDialogElement | null;
+  if (!dialog) return;
+  const render = wired.get(dialog) ?? wire(dialog);
+  if (!render) return;
+  wired.set(dialog, render);
+  render();
+  void fetchSearchIndex().then(() => {
+    if (dialog.open) render();
+  });
+}
+
+/** Each page brings its own box, so the wiring is kept per box. */
+const wired = new WeakMap<HTMLDialogElement, () => void>();
+
+function wire(dialog: HTMLDialogElement): (() => void) | undefined {
   const input = document.getElementById('command-palette-input') as HTMLInputElement | null;
   const resultsContainer = document.getElementById('command-palette-results') as HTMLElement | null;
   const emptyState = document.getElementById('command-palette-empty') as HTMLElement | null;
   const backdrop = document.getElementById('command-palette-backdrop') as HTMLElement | null;
   const closeBtn = document.getElementById('command-palette-close') as HTMLElement | null;
 
-  if (!dialog || !input || !resultsContainer) return;
+  if (!input || !resultsContainer) return;
 
   let activeIndex = 0;
   let currentFilteredItems: CommandItem[] = [];
 
-  function openPalette() {
-    if (!dialog) return;
-    input!.value = '';
-    dialog.showModal();
-    input!.setAttribute('aria-expanded', 'true');
-    document.body.style.overflow = 'hidden';
-    renderResults('');
-    input!.focus();
-    void fetchSearchIndex().then(() => {
-      if (dialog.open) renderResults(input!.value);
-    });
-  }
-
-  function closePalette() {
-    if (!dialog) return;
-    dialog.close();
-    input!.setAttribute('aria-expanded', 'false');
-    input!.removeAttribute('aria-activedescendant');
-    document.body.style.overflow = '';
-  }
+  const closePalette = () => dialog.close();
 
   function executeItem(item: CommandItem) {
     closePalette();
@@ -749,7 +721,6 @@ export function initCommandPalette() {
     const allBaseItems = [
       ...STATIC_ACTIONS,
       ...ALGORITHM_ITEMS,
-      ...DEEP_DIVE_ITEMS,
       ...PAPER_ITEMS,
       ...STATIC_NAV,
       ...(searchIndexCache || []),
@@ -901,34 +872,5 @@ export function initCommandPalette() {
     closeBtn.addEventListener('click', closePalette);
   }
 
-  // Global key shortcuts: Cmd+K, Ctrl+K, or Slash (/) when not in text input
-  function onGlobalKeyDown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null;
-    const isTyping =
-      target &&
-      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if (dialog!.open) closePalette();
-      else openPalette();
-    } else if (e.key === '/' && !isTyping) {
-      e.preventDefault();
-      openPalette();
-    }
-  }
-
-  window.addEventListener('keydown', onGlobalKeyDown);
-
-  // Wire search buttons across the page
-  document.querySelectorAll('[data-open-command-palette]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      openPalette();
-    });
-  });
-
-  return () => {
-    window.removeEventListener('keydown', onGlobalKeyDown);
-  };
+  return () => renderResults(input.value);
 }

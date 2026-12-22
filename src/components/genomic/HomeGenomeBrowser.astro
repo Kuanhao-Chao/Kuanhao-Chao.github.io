@@ -37,6 +37,7 @@ const PRESET_LOCI = [
 <div
   class="home-gb-card"
   data-genome-browser
+  data-gb-wait
   data-gb-minimal="1"
   data-gb-no-hash="1"
   data-gb-tracks="lm-masked,genes,sequence,tfbs_chip,tfbs_pwm"
@@ -128,7 +129,54 @@ const PRESET_LOCI = [
 </div>
 
 <script>
-  import '../../scripts/genomeBrowser';
+  import { onVisible } from '../../scripts/motion';
+
+  // The browser and its data are most of what the homepage could download, and the card sits far
+  // down the page. It starts when a visitor is within a screen or so of it, or tabs into it.
+  let disarm = () => {};
+
+  function arm() {
+    disarm();
+    const card = document.querySelector<HTMLElement>('.home-gb-card[data-gb-wait]');
+    if (!card) return;
+    const stop = new AbortController();
+    let pressed: HTMLButtonElement | null = null;
+    let loading = false;
+    async function start() {
+      if (loading) return;
+      loading = true;
+      unwatch();
+      try {
+        const { mount } = await import('../../scripts/genomeBrowser');
+        if (stop.signal.aborted) return;
+        stop.abort();
+        card!.removeAttribute('data-gb-wait');
+        mount();
+        // A locus picked while the script was on its way.
+        pressed?.click();
+      } catch {
+        // Offline, perhaps. Reaching for the card again retries; the full browser is one link away.
+        loading = false;
+      }
+    }
+    const unwatch = onVisible(card, start, undefined, { rootMargin: '600px 0px' });
+    card.addEventListener('focusin', start, { signal: stop.signal });
+    card.addEventListener(
+      'click',
+      (event) => {
+        pressed = (event.target as Element).closest<HTMLButtonElement>('[data-gb-chip]') ?? pressed;
+        void start();
+      },
+      { signal: stop.signal }
+    );
+    disarm = () => {
+      stop.abort();
+      unwatch();
+    };
+  }
+
+  document.addEventListener('astro:page-load', arm);
+  document.addEventListener('astro:before-swap', () => disarm());
 </script>
 
 <style>

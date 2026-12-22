@@ -1,0 +1,35 @@
+/* Written by scripts/gen-font-extras.py. The special characters this site uses, in place of
+   each font's 83 KB extended file. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../assets/fonts/inter-extras.woff2?no-inline') format('woff2-variations');
+  unicode-range: U+0107, U+010D, U+0117, U+011B, U+011F, U+0141, U+0160, U+0177, U+017D, U+0232, U+1D47, U+1D62, U+2020, U+2113, U+2C7C;
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-weight: 100 900;
+  src: local('Segoe UI'), local('Arial'), local('Roboto'), local('Liberation Sans'),
+    local('DejaVu Sans');
+  unicode-range: U+1D40, U+1D66, U+1D69;
+}
+
+@font-face {
+  font-family: 'Hanken Grotesk Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../assets/fonts/hanken-grotesk-extras.woff2?no-inline') format('woff2-variations');
+  unicode-range: U+0107, U+010D, U+0117, U+011B, U+011F, U+0141, U+0160, U+0177, U+017D, U+0232, U+2020;
+}
+
+@font-face {
+  font-family: 'Hanken Grotesk Variable';
+  font-weight: 100 900;
+  src: local('Segoe UI'), local('Arial'), local('Roboto'), local('Liberation Sans'),
+    local('DejaVu Sans');
+  unicode-range: U+1D40, U+1D47, U+1D62, U+1D66, U+1D69, U+2113, U+2C7C;
+}

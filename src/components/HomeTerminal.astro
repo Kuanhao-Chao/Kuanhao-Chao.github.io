@@ -203,30 +203,60 @@ const boot = {
 </div>
 
 <script>
-  import { initTerminal, type TerminalController, type DemoStep } from '../scripts/terminal';
+  import type { DemoStep, TerminalController } from '../scripts/terminal';
 
+  // The card starts as a title bar, so the shell behind it is fetched only when someone reaches for
+  // it. Their click is then given to the shell, which owns what each button does.
+  const load = () => import('../scripts/terminal');
   let controller: TerminalController | null = null;
+  let page: AbortController | null = null;
 
-  function mount() {
-    if (controller) return;
+  function arm() {
+    page?.abort();
     const host = document.querySelector<HTMLElement>('[data-terminal][data-terminal-demo]');
-    if (!host) return;
-    let demo: DemoStep[] = [];
-    try {
-      demo = JSON.parse(host.dataset.terminalDemo ?? '[]') as DemoStep[];
-    } catch {
-      demo = [];
+    const shell = host?.closest<HTMLElement>('.term-shell');
+    if (!host || !shell || controller) return;
+    page = new AbortController();
+    const { signal } = page;
+
+    async function open(pressed: HTMLElement) {
+      const { initTerminal } = await load();
+      if (signal.aborted) return;
+      page?.abort();
+      let demo: DemoStep[] = [];
+      try {
+        demo = JSON.parse(host!.dataset.terminalDemo ?? '[]') as DemoStep[];
+      } catch {
+        demo = [];
+      }
+      controller = initTerminal(document, { boot: false, demo, exitHref: '/terminal/' });
+      // null means the card was already mounted by someone else, who has the click as well.
+      if (controller) pressed.click();
     }
-    controller = initTerminal(document, { boot: false, demo, exitHref: '/terminal/' });
+    shell.addEventListener(
+      'click',
+      (event) => {
+        const target = event.target as Element;
+        if (target.closest('a')) return;
+        const pressed = target.closest<HTMLElement>('button') ?? target.closest<HTMLElement>('[data-terminal-bar]');
+        // Without the script there is still the full page, which has a shell of its own to fetch.
+        if (pressed) open(pressed).catch(() => location.assign('/terminal/'));
+      },
+      { signal }
+    );
+    // Hovering, touching or tabbing to it is a good sign that a click is coming.
+    for (const hint of ['pointerover', 'touchstart', 'focusin'])
+      shell.addEventListener(hint, () => void load().catch(() => {}), { signal, once: true, passive: true });
   }
-  function unmount() {
+  function leave() {
+    page?.abort();
     controller?.destroy();
     controller = null;
   }
 
-  document.addEventListener('astro:page-load', mount);
-  document.addEventListener('astro:before-swap', unmount);
-  // Also mount now: a bundled module can finish loading *after* astro:page-load
-  // has already fired on the first view-transition visit (the filter-island race).
-  mount();
+  document.addEventListener('astro:page-load', arm);
+  document.addEventListener('astro:before-swap', leave);
+  // Also arm now: a bundled module can finish loading *after* astro:page-load has already fired on
+  // the first view-transition visit, and then nothing would be listening for the first click.
+  arm();
 </script>

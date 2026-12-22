@@ -10,6 +10,7 @@ Astro static site for `khchao.com` (Node 22 — see `.nvmrc`). No client-side fr
 - `npm run build` — runs `build:site` (`astro build`) then `pdf:posts`. Run this before submitting changes to routes, assets, MD, or config.
 - `npm run pdf:posts` — regenerates `dist/<section>/<slug>/<slug>.pdf` from an **existing** build (needs `dist/posts` to exist).
 - `npm run audit:hero` checks the homepage's opening screen, its Diffusion dust, and the type sizes of the eight main pages. Run it after a build whenever you change `Hero.astro`, `HeroArt.astro`, `background.ts`, `src/lib/diffusion*` or `.page-roomy` in `global.css`. `docs/background-scenes.md` has the details.
+- `npm run audit:load` — post-build first-load checker: the heavy modules (terminal shell, Living Cells engine, genome browser, command list) and the data files must not be fetched on arrival, the shell and the list *must* arrive when the card or the palette is opened, no first-screen text may be waiting on the reveal script, and `/`, `/deep_dives/`, `/talks/` and `/papers/` stay under their element, height and script budgets. `audit:load:ci` is the desktop-only form, and it runs in `site-audit.yml`.
 - `npm run audit:indexing` — post-build SEO/indexing invariant checker. Runs against the built `dist/` directory. **Always run this after `npm run build` to verify indexing and PDF standards.**
 - `npm run preview` — serve the built site.
 

@@ -1,6 +1,7 @@
 /* Fonts (self-hosted variable fonts) */
 @import '@fontsource-variable/hanken-grotesk';
 @import '@fontsource-variable/inter';
+@import './fontExtras.css';
 
 @import './tokens.css';
 
@@ -337,17 +338,21 @@ body:not(:has(.main--bare)) main [id] {
 }
 
 /* ── Scroll reveal ───────────────────────────────────────────────
-   Opt-in via [data-reveal]. The hidden state only applies once JS adds
-   `reveal-ready` to <html> (and only when motion is allowed), so no-JS
-   and reduced-motion users always see fully-visible content. */
-.reveal-ready [data-reveal] {
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.55s ease, transform 0.55s ease;
-}
-.reveal-ready [data-reveal].is-visible {
-  opacity: 1;
-  transform: none;
+   Opt-in via [data-reveal]. The hidden state only applies once JS has marked
+   what is on screen and added `reveal-ready` to <html> (and only when motion
+   is allowed), so the first screen, no-JS and reduced-motion visitors always
+   see fully-visible content. So does paper: a section nobody scrolled to
+   would otherwise print blank. */
+@media screen {
+  .reveal-ready [data-reveal] {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  .reveal-ready [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
 }
 
 /* ── View transitions ────────────────────────────────────────────

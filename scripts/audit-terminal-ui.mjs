@@ -347,7 +347,8 @@ async function readHomeShell(page) {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       barHeight: rect(bar)?.height ?? 0,
       shellHeight: rect(shell)?.height ?? 0,
-      demoing: window.__terminal.demoing(),
+      demoing: window.__terminal?.demoing() ?? false,
+      loaded: Boolean(window.__terminal),
       // Typed-but-unsent characters count too: a demo mid-sentence has written no line yet.
       progress: (input?.value.length ?? 0) + (screen?.textContent ?? '').length,
       text: screen?.textContent ?? '',
@@ -355,6 +356,14 @@ async function readHomeShell(page) {
     };
   });
 }
+
+/** The first click on the homepage card downloads the shell, then gives it the click. */
+const openedShell = (page) =>
+  page.waitForFunction(
+    () => window.__terminal && !document.querySelector('[data-terminal]').matches('.term--min, .term--closed'),
+    null,
+    { timeout: 5_000 }
+  );
 
 /**
  * The homepage card lives collapsed under "About my name", and its demo is owned by its
@@ -396,10 +405,12 @@ async function assertHomeLifecycle(page, scope, profile, indexRequests) {
   if (indexRequests.length) {
     fail(s, `terminal.json was requested ${indexRequests.length}x before the card was opened`);
   }
+  if (keyed.loaded) fail(s, 'the shell was started before anyone reached for the card');
 
   // Opening it (by the title bar) starts the demo, and the prompt is measured for real:
   // a pane that was hidden when it mounted reads 24 columns, which is the short prompt.
   await page.locator('.term-bar-title').click();
+  await openedShell(page);
   const opened = await readHomeShell(page);
   if (opened.collapsed || opened.expanded !== 'true') fail(s, 'the title bar did not open the card');
   if (opened.cardRight > opened.viewportWidth + 1 || opened.cardLeft < -1) {
@@ -512,11 +523,11 @@ async function assertReducedHomeLifecycle(page, scope) {
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__terminal));
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1200);
   const collapsed = await readHomeShell(page);
   if (!collapsed.collapsed || collapsed.demoing || collapsed.progress) fail(scope, 'reduced-motion demo painted while collapsed');
   await page.locator('[data-terminal-min]').press('Enter');
+  await openedShell(page);
   const opened = await readHomeShell(page);
   if (opened.collapsed || opened.demoing || !opened.text.includes('whoami')) {
     fail(scope, 'reduced motion did not show a static transcript on restore');
@@ -546,8 +557,8 @@ async function auditPage(page, scope, profile, route) {
   // makes the audit needlessly sensitive to a third-party font or an analytics
   // request that keeps a connection open on hosted runners.
   await page.goto(route.path, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__terminal));
   if (route.name === 'home') await assertHomeLifecycle(page, scope, profile, indexRequests);
+  else await page.waitForFunction(() => Boolean(window.__terminal));
   await page.evaluate(() => {
     window.__terminal.skipBoot?.();
     window.__terminal.takeOver?.();
