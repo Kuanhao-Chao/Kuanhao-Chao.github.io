@@ -3,6 +3,7 @@ import process from 'node:process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit, firefox } from 'playwright';
+import { isObserverLoopNotice } from './lib/browserNotices.mjs';
 import { newAuditContext } from './lib/builtSiteBrowser.mjs';
 import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
@@ -181,7 +182,7 @@ async function expect(scope, condition, message) {
 async function auditGame(page, scope, profile, game) {
   const browserErrors = [];
   page.on('pageerror', (error) => {
-    if (error.message.includes('Transition was aborted')) return;
+    if (error.message.includes('Transition was aborted') || isObserverLoopNotice(error.message)) return;
     browserErrors.push(`pageerror: ${error.message}`);
   });
   page.on('console', (message) => {
@@ -938,7 +939,8 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     // continuous screencasts of animated backgrounds are needlessly expensive.
     await context.tracing.start({ screenshots: false, snapshots: true });
     const failureCount = failures.length;
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    const errors = [];
+    page.on('pageerror', error => { if (!isObserverLoopNotice(error.message)) errors.push(error.message); });
     try {
       await page.goto(`/games/${game.slug}/${game.query}`);
       await page.waitForFunction(name => Boolean(window[name]), game.global);
