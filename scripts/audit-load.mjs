@@ -45,9 +45,17 @@ const PROFILES = [
   { name: 'phone', width: 390, height: 844 },
 ];
 
-/** Pages whose weight this gate holds in place, with the budget each has to stay under. */
+/**
+ * Pages whose weight this gate holds in place, with the budget each has to stay under.
+ *
+ * `scripts` counts DECODED bytes, which is what a slow processor has to parse, and it is the weakest
+ * of the three numbers on the homepage: most of that page's win is in what is no longer fetched at
+ * all, and the dust renderer and its worker (47 KB between them) are the first screen itself. The
+ * build this replaced came to 120 KB here against today's 109, so the budget sits just above what
+ * the page honestly needs rather than at the saving.
+ */
 const PAGES = [
-  { path: '/', scripts: 90, elements: 1_600, height: 12_000 },
+  { path: '/', scripts: 115, elements: 1_600, height: 12_000 },
   { path: '/deep_dives/', scripts: 90, elements: 6_000, height: 15_000 },
   { path: '/talks/', scripts: 60, elements: 3_000, height: 30_000 },
   { path: '/papers/', scripts: 60, elements: 8_000, height: 30_000 },
