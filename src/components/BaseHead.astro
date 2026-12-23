@@ -1,5 +1,5 @@
 ---
-import { site, identity } from '../data/site';
+import { site, identity, cloudflareAnalyticsToken } from '../data/site';
 import { profileDateModifiedFor } from '../data/indexingDates.mjs';
 import { buildBreadcrumbLd, inferBreadcrumbs, type BreadcrumbItem } from '../lib/breadcrumbs';
 import type { ScholarMeta } from '../lib/scholar';
@@ -218,12 +218,13 @@ const structuredData = {
    *   blob: in script-src — ORT instantiates its backend from a blob URL.
    *   worker-src self blob: — ORT spawns a worker for the WASM backend.
    * Everything is same-origin: the model and the .wasm are served from /models/ and /ort/, so
-   * connect-src stays 'self' and no third party is contacted at runtime.
+   * they contact no third party at runtime.
+   * The two cloudflareinsights.com entries are Cloudflare Web Analytics, loaded at the end of this file.
    */
   import.meta.env.PROD && (
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' data: blob: https://maps.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://server.arcgisonline.com https://maps.googleapis.com https://maps.gstatic.com https://*.ggpht.com; font-src 'self' data:; frame-src https://storage.googleapis.com; connect-src 'self' https://khchao-ask.khchao.workers.dev https://maps.googleapis.com https://*.googleapis.com https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' data: blob: https://maps.googleapis.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://server.arcgisonline.com https://maps.googleapis.com https://maps.gstatic.com https://*.ggpht.com; font-src 'self' data:; frame-src https://storage.googleapis.com; connect-src 'self' https://khchao-ask.khchao.workers.dev https://cloudflareinsights.com https://maps.googleapis.com https://*.googleapis.com https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'"
     />
   )
 }
@@ -287,3 +288,59 @@ const structuredData = {
 <meta name="theme-color" content="#fafaf8" data-theme-color />
 
 <script type="application/ld+json" is:inline set:html={JSON.stringify(structuredData).replaceAll('<', '\\u003c')} />
+
+{
+  /*
+   * Cloudflare Web Analytics. Loads only for a person on the published site: the host test keeps out
+   * dev, previews, PDF printing and the audits, and the webdriver test keeps out scripted browsers.
+   * Opening any page with #count-me-out stops this browser from being counted, and #count-me-in undoes
+   * it. Route changes need nothing here, because Cloudflare's script follows them itself.
+   */
+  import.meta.env.PROD && cloudflareAnalyticsToken && (
+    <script is:inline define:vars={{ token: cloudflareAnalyticsToken }}>
+      if (location.hostname === 'khchao.com' && !navigator.webdriver) {
+        const key = 'khc-not-counted';
+        const choice = location.hash.match(/^#count-me-(in|out)$/)?.[1];
+        let excluded = false;
+        let message = '';
+        try {
+          if (choice === 'out') localStorage.setItem(key, '1');
+          if (choice === 'in') localStorage.removeItem(key);
+          excluded = localStorage.getItem(key) === '1';
+          message = excluded
+            ? 'Visits from this browser are not counted.'
+            : 'Visits from this browser are counted.';
+        } catch {
+          message = 'This browser blocks storage, so the choice could not be saved.';
+        }
+        if (choice) {
+          history.replaceState(history.state, '', location.pathname + location.search);
+          document.addEventListener('DOMContentLoaded', () => {
+            const note = document.createElement('p');
+            note.dataset.countNotice = '';
+            note.setAttribute('role', 'status');
+            note.textContent = message;
+            note.style.cssText =
+              'position:fixed;inset:auto 1rem 1rem;z-index:9999;width:fit-content;max-width:calc(100% - 2rem);margin:0 auto;padding:.75rem 1rem;border-radius:8px;background:var(--color-ink);color:var(--color-bg)';
+            document.body.append(note);
+          });
+        }
+        // Typed into an open tab, only the hash changes. Start again so the choice applies at once.
+        addEventListener('hashchange', () => {
+          if (/^#count-me-(in|out)$/.test(location.hash)) location.reload();
+        });
+        if (!excluded) {
+          const beacon = document.createElement('script');
+          beacon.type = 'module';
+          beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+          beacon.dataset.cfBeacon = JSON.stringify({ token });
+          document.head.append(beacon);
+          // A page change replaces the head. Keep the tag, which is where the script reads its token.
+          document.addEventListener('astro:after-swap', () => {
+            if (!beacon.isConnected) document.head.append(beacon);
+          });
+        }
+      }
+    </script>
+  )
+}

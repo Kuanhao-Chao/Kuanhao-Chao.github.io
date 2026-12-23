@@ -22,6 +22,8 @@ Astro 7 static site for the personal academic website `khchao.com` (Kuan-Hao Cha
 - `npm run audit:narrow` — the 320px profile alone, chromium, both themes, every deep-dive route: document overflow (naming the unclipped elements), KaTeX errors, empty SVGs and un-typeset `$…$`. Exists because the full gate does not fit in a ten-minute budget and the smoke form's matrix is desktop and phone only — **it never opens a 320px viewport**, which is the one width this curriculum actually breaks at. Takes a substring filter: `npm run audit:narrow statgen`.
 - `npm run audit:hero` — the homepage's opening screen, its Diffusion dust, and the type sizes of the eight main pages, in Chromium and WebKit, desktop and phone, light and dark. Needs a build; about a minute.
 - `npm run audit:security` — static scan (`scripts/audit-security.mjs`) over `src/`, `public/`, `scripts/`, `.github/`, and config files for `target="_blank"` without `rel=noopener`, plain-`http://` links, hardcoded secrets, unsanitized `set:html`/`innerHTML` sinks (outside an allowlist), iframe issues, privacy leaks, missing `noindex` on invite pages, and `javascript:`/`data:` protocol usage. `npm run audit:security:live` additionally fetches the live site to check response headers.
+- `npm run audit:analytics` — who Cloudflare Web Analytics counts, in Chromium and WebKit, after a build. It serves `dist/` as `https://khchao.com` inside the browser, runs Cloudflare's real script and answers for its collector, so nothing reaches the real numbers.
+- `npm run watch:live` — is the published site up, and is anything about to lapse. `live-watch.yml` runs it every Monday; `WATCH_SITE=<address>` is how to see it fail.
 - `npm run preview` — serve the built site.
 
 Local validation remains whole-repo: `check`, unit tests, then relevant `audit:*` gates after a build. Push deployments intentionally run only build/PDF generation followed by indexing, built-link, and static-security audits. The comprehensive type, unit, runtime, and browser gates now live in manual-only `.github/workflows/site-audit.yml`; `.github/workflows/game-audit.yml` retains the full game matrix. See `README.md` for invocation and `AGENTS.md` for mandatory local gates.
@@ -3348,6 +3350,16 @@ this work, which is the only proof that any of them bites.
 - **The homepage genome browser starts when it is approached**, within 600 px or on focus or a click,
   through `onVisible` in `src/scripts/motion.ts`. Its space is reserved, so nothing moves when it
   does.
+
+### Visitor counts (Cloudflare Web Analytics)
+
+One token, `cloudflareAnalyticsToken` in `src/data/site.ts`, and one inline script at the end of `BaseHead.astro`. An empty token loads nothing.
+
+- **The host and `navigator.webdriver` tests are what keep our own tools out of the numbers.** The PDF printer and several audits serve `dist/` as `https://khchao.com`, so a host test alone would count them. An audit that wants to be counted must override `webdriver`, and `audit:analytics` is the only one that should.
+- **`ClientRouter` replaces the head, and the script tag carries the token.** The tag is put back on `astro:after-swap`. Adding the snippet to the page body or to each route would load it twice.
+- **The security policy needs two hosts**: `static.cloudflareinsights.com` in `script-src` and `cloudflareinsights.com` in `connect-src`. The policy is production-only, so a missing one shows only after a build.
+- **`#count-me-out` is the owner's private switch** (local storage, one browser at a time). Pages copied verbatim from `public/` do not use `BaseHead`, so they are not counted.
+- **The OpenSpliceAI genome browser lives at `https://ccb.jhu.edu/openspliceai/genome/`** since December 2026. `/OpenSpliceAI/genome/` is a forwarding page in the OpenSpliceAI repo, and `watch:live` checks both ends.
 
 ### Other non-obvious things
 - **KaTeX stays on 0.16, and 0.19 is not an upgrade this repo can take alone.** 0.19 renames its

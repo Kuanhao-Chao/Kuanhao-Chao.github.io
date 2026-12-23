@@ -90,10 +90,25 @@ The longer checks remain available on demand from the Actions **Run workflow** m
 
 Neither audit runs on push or a schedule, nor can it deploy Pages. Run them when
 needed, for example `gh workflow run site-audit.yml --ref main`.
+
+**Weekly live site watch** (`live-watch.yml`) is the one scheduled job. Every Monday it runs
+`npm run watch:live`, which reads the published site and fails if a page, a project docs site,
+the genome browser's forwarding address or the chatbot stops answering, if the analytics token
+goes missing, or if the HTTPS certificate or the domain is about to lapse. GitHub emails you when
+it fails, and pauses the schedule after 60 days without activity in the repository.
+
 For the fifteen-game listing and shared illustrated icons alone, run
 `npm run audit:software` after a build (Chromium/WebKit at 320, 390, and 1440 px).
 For the homepage's opening screen and its Diffusion background, run `npm run audit:hero` after a build.
 For what a page downloads before anyone touches it, run `npm run audit:load` after a build.
+For who is counted as a visitor, run `npm run audit:analytics` after a build.
+
+### Visitor counts
+
+Cloudflare Web Analytics counts visits to `khchao.com`; the numbers are in the Cloudflare
+dashboard under **Web Analytics**. The token is `cloudflareAnalyticsToken` in `src/data/site.ts`,
+and an empty string turns counting off. Open `https://khchao.com/#count-me-out` once in each
+browser you use to leave your own visits out, and `#count-me-in` to undo it.
 
 First-time setup on the new repository:
 
