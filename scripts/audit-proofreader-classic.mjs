@@ -280,7 +280,17 @@ async function editionsAndFooter(browser, baseURL, engine) {
       await page.goto(route, { waitUntil: 'networkidle' });
       await waitForPageReady(page);
       const footer = page.locator('.site-footer');
-      for (const name of ['Deep Dives', 'Papers', 'NN Lab', 'Fun Lab', 'Photos', 'Projects', 'CV'])
+      for (const name of [
+        'Algorithms',
+        'Cell Lab',
+        'Deep Dives',
+        'Papers',
+        'NN Lab',
+        'Fun Lab',
+        'Photos',
+        'Projects',
+        'CV',
+      ])
         assert.equal(
           await footer.getByRole('link', { name, exact: true }).count(),
           0,
@@ -294,8 +304,6 @@ async function editionsAndFooter(browser, baseURL, engine) {
         'Teaching',
         'Posts',
         'News',
-        'Algorithms',
-        'Cell Lab',
         'Shorkie Lab',
         'Terminal',
         'Search',
@@ -305,8 +313,8 @@ async function editionsAndFooter(browser, baseURL, engine) {
           1,
           `${route}: missing ${name}`
         );
-      // Desktop and mobile header menus both retain this destination.
-      assert.ok(await page.locator('header a[href="/deep_dives/"]').count() >= 1);
+      // The footer leaves this one out, so the desktop and mobile header menus must keep it.
+      assert.ok((await page.locator('header a[href="/algorithms/"]').count()) >= 1);
       if (route === '/') await footer.screenshot({ path: `${evidence}/${engine}-footer.png` });
     }
     assert.deepEqual(errors, []);
