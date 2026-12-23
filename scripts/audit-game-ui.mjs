@@ -65,6 +65,7 @@ const games = [
     global: '__proofreader',
     instances: '__proofreaderInstances',
     canvas: '[data-proof-canvas]',
+    webgl: true,
     controls:
       '[data-proof-fire], [data-proof-share], [data-proof-pause], [data-proof-restart], [data-proof-sound]',
     drive: driveProofreader,
@@ -179,6 +180,21 @@ async function expect(scope, condition, message) {
   if (!(typeof condition === 'function' ? await condition() : await condition)) fail(scope, message);
 }
 
+/**
+ * Firefox on the GitHub runner has no WebGL2, so the 3D game cannot start there. It must say so and
+ * offer a retry, and that is what this checks. Chromium and WebKit do have WebGL2 on the runner, so
+ * for them a missing context is still a failure.
+ */
+async function explainsMissingWebGL(page, scope, game) {
+  if (!game.webgl || page.context().browser().browserType().name() !== 'firefox') return false;
+  if (await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))) return false;
+  await page.waitForSelector('[data-proof-unavailable="true"]');
+  await expect(scope, () => page.getByRole('heading', { name: '3D graphics unavailable' }).isVisible(), 'missing WebGL2 is not explained');
+  await expect(scope, () => page.getByRole('button', { name: 'Retry graphics' }).isVisible(), 'missing WebGL2 offers no retry');
+  console.log(`[game-ui] ${scope}: no WebGL2 in this browser, checked the explanation instead`);
+  return true;
+}
+
 async function auditGame(page, scope, profile, game) {
   const browserErrors = [];
   page.on('pageerror', (error) => {
@@ -190,6 +206,7 @@ async function auditGame(page, scope, profile, game) {
   });
 
   await page.goto(`/games/${game.slug}/${game.query}`, { waitUntil: 'networkidle' });
+  if (await explainsMissingWebGL(page, scope, game)) return;
   await page.waitForFunction((name) => Boolean(window[name]), game.global);
   await waitForPageReady(page);
   const surface = page.locator(game.surface || game.canvas);
@@ -943,6 +960,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     page.on('pageerror', error => { if (!isObserverLoopNotice(error.message)) errors.push(error.message); });
     try {
       await page.goto(`/games/${game.slug}/${game.query}`);
+      if (await explainsMissingWebGL(page, scope, game)) continue;
       await page.waitForFunction(name => Boolean(window[name]), game.global);
       await waitForPageReady(page);
       await clickControl(page.locator(actions[game.slug]));
