@@ -184,7 +184,7 @@ export const askEndpoint = 'https://khchao-ask.khchao.workers.dev';
  * who is counted, `npm run audit:analytics` tests them, and the weekly live watch checks that the
  * published homepage still carries this value.
  */
-export const cloudflareAnalyticsToken = '';
+export const cloudflareAnalyticsToken = '5a0bfec539b148b781759fb6e735b992';
 
 export type NavGroup = 'pages' | 'labs';
 
