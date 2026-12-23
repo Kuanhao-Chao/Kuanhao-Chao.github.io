@@ -55,7 +55,13 @@ async function visitor(browser, { automated = false, storage = true, blocked = f
     }
     if (url.startsWith(COLLECTOR)) {
       if (route.request().method() === 'POST') seen.reports.push(route.request().postData());
-      return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': builtAuditOrigin,
+          'access-control-allow-credentials': 'true',
+        },
+      });
     }
     const file = builtFileForUrl(url.replace(PREVIEW, builtAuditOrigin));
     if (!file || !(await stat(file).catch(() => null))?.isFile())
@@ -65,7 +71,8 @@ async function visitor(browser, { automated = false, storage = true, blocked = f
   const page = await context.newPage();
   page.on('pageerror', (error) => seen.errors.push(error.message));
   page.on('console', (message) => {
-    if (/Content.Security.Policy/i.test(message.text())) seen.errors.push(message.text());
+    if (/Content.Security.Policy|CORS|Access-Control/i.test(message.text()))
+      seen.errors.push(message.text());
   });
   return { context, page, seen };
 }
