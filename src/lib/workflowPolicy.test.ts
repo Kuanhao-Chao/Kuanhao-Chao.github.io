@@ -98,4 +98,18 @@ describe('deployment workflow policy', () => {
     );
     expect(audit.jobs.audit.steps.some((step) => step.uses?.includes('pages'))).toBe(false);
   });
+  it('watches the live site weekly without installing, publishing or blocking a deploy', () => {
+    const watch = workflow('live-watch.yml');
+    expect(Object.keys(watch.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+    const crons = (watch.on.schedule as { cron: string }[]).map(({ cron }) => cron);
+    expect(crons).toHaveLength(1);
+    // Minute, hour, any date, any month, one weekday: once a week.
+    expect(crons[0]).toMatch(/^\d{1,2} \d{1,2} \* \* [0-6]$/);
+    expect(watch.permissions).toEqual({ contents: 'read' });
+    expect(watch.concurrency.group).not.toBe('pages');
+    expect(Object.keys(watch.jobs)).toEqual(['watch']);
+    expect(watch.jobs.watch['timeout-minutes']).toBeLessThanOrEqual(10);
+    expect(commands(watch.jobs.watch.steps)).toEqual(['npm run watch:live']);
+    expect(watch.jobs.watch.steps.some((step) => step.uses?.includes('pages'))).toBe(false);
+  });
 });

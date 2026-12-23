@@ -177,6 +177,15 @@ export const identity = {
  */
 export const askEndpoint = 'https://khchao-ask.khchao.workers.dev';
 
+/**
+ * Cloudflare Web Analytics token for khchao.com. It is public: every visitor's browser sends it.
+ *
+ * Empty string means nobody is counted and nothing is loaded. `BaseHead.astro` holds the rules for
+ * who is counted, `npm run audit:analytics` tests them, and the weekly live watch checks that the
+ * published homepage still carries this value.
+ */
+export const cloudflareAnalyticsToken = '';
+
 export type NavGroup = 'pages' | 'labs';
 
 export type NavItem = {

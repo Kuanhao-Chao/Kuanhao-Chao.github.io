@@ -62,6 +62,8 @@
     "audit:terminal:ci": "node scripts/audit-terminal-ui.mjs --smoke",
     "audit:security": "node scripts/audit-security.mjs",
     "audit:security:live": "node scripts/audit-security.mjs --live",
+    "audit:analytics": "node scripts/audit-analytics.mjs",
+    "watch:live": "node scripts/watch-live.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "format": "prettier --write .",
