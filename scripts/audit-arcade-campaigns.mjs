@@ -171,7 +171,7 @@ async function presentationCheck(browser, baseURL, engine, game, quick) {
           `${engine}/${game.slug}/${width}/${theme}: overflow`
         );
         for (const control of await page
-          .locator('.arcade-controls button, .arcade-fields select, .arcade-action-row button')
+          .locator('.game-bar button, .arcade-fields select, .arcade-action-row button')
           .all()) {
           if (!(await control.isVisible())) continue;
           const box = await control.boundingBox();
