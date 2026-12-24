@@ -37,6 +37,10 @@ const scrollTop = (page) => page.evaluate(() => Math.round(scrollY));
 
 async function open(context, baseURL, game, query = '?seed=2026') {
   const page = await context.newPage();
+  // GitHub's runner draws 3D in software, where one key press can take four seconds to arrive.
+  const slow = Number(process.env.GAME_CONTROLS_CPU_THROTTLE);
+  if (slow && context.browser().browserType().name() === 'chromium')
+    await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slow });
   await page.goto(`${baseURL}/games/${game.slug}/${query}`, { waitUntil: 'load' });
   await page.waitForFunction((api) => Boolean(window[api]), game.api);
   await waitForPageReady(page);
@@ -49,19 +53,33 @@ const showBoard = (page, game) => page.evaluate((selector) => {
   document.activeElement?.blur?.();
 }, game.canvas);
 
-async function endRun(page, game) {
-  await page.evaluate(async ([api, slug]) => {
+async function endRun(page, game, thenPress = '') {
+  const after = await page.evaluate(([api, slug, canvas, key]) => {
     const game = window[api];
+    // In the same step as the loss: a key sent from out here can arrive seconds later on a slow machine.
+    const press = () => {
+      if (key) document.querySelector(canvas).dispatchEvent(new KeyboardEvent('keydown', { key, code: 'Space', bubbles: true, cancelable: true }));
+      return game.state().status;
+    };
     if (game.endRun) {
       if (game.state().status === 'ready') (game.start ?? game.jump)();
-      return game.endRun();
+      game.endRun();
+      return press();
     }
-    if (slug === 'dino-run') return game.tick(36_000);
+    if (slug === 'dino-run') { game.tick(36_000); return press(); }
     // Snake: hold one direction into the wall.
     game.start();
     for (let i = 0; i < 400 && game.state().status === 'playing'; i++) game.tick();
-  }, [game.api, game.slug]);
-  if (await status(page, game) !== 'over') throw new Error(`${game.slug}: could not end the run`);
+    return press();
+  }, [game.api, game.slug, game.canvas, thenPress]);
+  if (!thenPress && after !== 'over') throw new Error(`${game.slug}: could not end the run`);
+  return after;
+}
+
+/** The pause runs from the frame that shows the result, and a slow machine takes its time over that. */
+async function resultReadable(page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.waitForTimeout(RESTART_DELAY_MS + 150);
 }
 
 async function arrival(context, baseURL, scope, game) {
@@ -117,10 +135,8 @@ async function afterLosing(context, baseURL, scope, game) {
   const page = await open(context, baseURL, game);
   await showBoard(page, game);
   await page.locator(game.canvas).focus().catch(() => {});
-  await endRun(page, game);
-  await page.keyboard.press('Space');
-  check(scope, await status(page, game) === 'over', 'Space straight after losing threw the result away');
-  await page.waitForTimeout(RESTART_DELAY_MS + 150);
+  check(scope, await endRun(page, game, ' ') === 'over', 'Space straight after losing threw the result away');
+  await resultReadable(page);
   for (const key of game.move) {
     await page.keyboard.press(key);
     check(scope, await status(page, game) === 'over', `${key} after losing started a new run`);
@@ -135,12 +151,12 @@ async function tapAfterLosing(context, baseURL, scope, game) {
   const page = await open(context, baseURL, game);
   await showBoard(page, game);
   await endRun(page, game);
-  await page.waitForTimeout(RESTART_DELAY_MS + 150);
+  await resultReadable(page);
   const box = await page.locator(game.canvas).boundingBox();
   await page.touchscreen.tap(box.x + box.width * 0.12, box.y + box.height * 0.9);
   await page.waitForTimeout(120);
   check(scope, await status(page, game) === 'over', 'a steering tap on the board after losing started a new run');
-  await page.locator('[data-game-again]:visible, [data-arcade-primary]:visible').first().tap({ timeout: 3000 })
+  await page.locator('[data-game-again]:visible, [data-arcade-primary]:visible').first().tap({ timeout: 20_000 })
     .catch(() => check(scope, false, 'the result has no Play again button'));
   await page.waitForTimeout(60);
   check(scope, await status(page, game) === 'playing', 'Play again did not start a run');

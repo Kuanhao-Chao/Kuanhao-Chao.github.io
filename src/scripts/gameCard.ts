@@ -2,27 +2,58 @@ import { setLabel } from '../lib/domLabel';
 import { RESTART_DELAY_MS } from '../lib/gameInput';
 
 /**
+ * How long a result has been on screen. It counts from the frame that shows it: on a slow phone,
+ * working the result out can take longer than the whole pause, and nobody has seen it yet.
+ */
+export function createResultClock() {
+  let shownAt = Infinity;
+  let frame = 0;
+  const reset = () => {
+    cancelAnimationFrame(frame);
+    shownAt = Infinity;
+  };
+  return {
+    reset,
+    start(onShown?: () => void) {
+      reset();
+      frame = requestAnimationFrame(() => {
+        shownAt = performance.now();
+        onShown?.();
+      });
+    },
+    /** Milliseconds up at a given moment: an event's own `timeStamp`, or now. Below zero if not yet up. */
+    age: (at = performance.now()) => at - shownAt,
+  };
+}
+
+/**
  * Holds a result's buttons for a moment after it appears. A tap or click already on its way when the
  * run ended is not an answer to a card the player has not seen yet.
  */
 export function holdAnswers(card: HTMLElement) {
   let timer = 0;
+  const clock = createResultClock();
   const buttons = () => card.querySelectorAll('button');
   const block = (event: Event) => {
     if (event.target instanceof Element && event.target.closest('[aria-disabled="true"]'))
       event.stopImmediatePropagation();
   };
   card.addEventListener('click', block, true);
-  function release() {
+  function free() {
     clearTimeout(timer);
     for (const button of buttons()) button.removeAttribute('aria-disabled');
   }
+  function release() {
+    clock.reset();
+    free();
+  }
   return {
     release,
+    age: clock.age,
     hold() {
       release();
       for (const button of buttons()) button.setAttribute('aria-disabled', 'true');
-      timer = window.setTimeout(release, RESTART_DELAY_MS);
+      clock.start(() => (timer = window.setTimeout(free, RESTART_DELAY_MS)));
     },
     destroy() {
       release();
@@ -65,7 +96,7 @@ export interface CardView {
 /** Drives a `GameCard`. `onPrimary` starts, resumes or plays again, whichever the card is asking. */
 export function createGameCard(root: ParentNode, onPrimary: () => void) {
   const overlay = root.querySelector<HTMLElement>('[data-game-card]');
-  if (!overlay) return { show: (_view: CardView | null) => {}, destroy() {} };
+  if (!overlay) return { show: (_view: CardView | null) => {}, age: () => Infinity, destroy() {} };
   const part = (name: string) => overlay.querySelector<HTMLElement>(`[data-game-card-${name}]`);
   const answers = holdAnswers(overlay);
   let shown: CardView['state'] | null = 'ready';
@@ -100,6 +131,8 @@ export function createGameCard(root: ParentNode, onPrimary: () => void) {
   }
   return {
     show,
+    /** How long the result had been up when an event happened. */
+    age: answers.age,
     destroy() {
       answers.destroy();
       overlay.removeEventListener('click', onClick);

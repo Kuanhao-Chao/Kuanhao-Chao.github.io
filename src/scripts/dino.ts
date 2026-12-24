@@ -147,7 +147,6 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
   let last = 0;
   let acc = 0;
   let paused = false;
-  let endedAt = 0;
   let newBest = false;
   let duckReleaseTimer = 0;
 
@@ -492,7 +491,6 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     }
     if (state.status !== 'playing') {
       paused = false;
-      endedAt = performance.now();
     }
 
     const dt = STEP_MS / 1000;
@@ -656,7 +654,7 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     if (state.status === 'over') {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      if (restartsRun(event, performance.now() - endedAt)) restart(true);
+      if (restartsRun(event, card.age(event.timeStamp))) restart(true);
       return;
     }
     if (event.key === 'ArrowUp' || key === 'w' || event.key === ' ') {

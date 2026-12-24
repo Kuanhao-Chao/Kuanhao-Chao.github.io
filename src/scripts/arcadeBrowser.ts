@@ -181,7 +181,6 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   let lastPaint = 0;
   let alpha = 1;
   let recorded = false;
-  let endedAt = 0;
   let newBest = false;
   const answers = holdAnswers(q('[data-arcade-overlay]')!);
   let assisted = false;
@@ -395,7 +394,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   }
   /** The result's own buttons and keys. A press still in flight from the run is not an answer to it. */
   function afterResult(action: () => void) {
-    if (!ended() || performance.now() - endedAt >= RESTART_DELAY_MS) action();
+    if (!ended() || answers.age() >= RESTART_DELAY_MS) action();
   }
   /** Any game control: starts or resumes a run, and does nothing once the run has ended. */
   function engage(): boolean {
@@ -437,7 +436,6 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     if ((status === 'won' || status === 'over') && !recorded) {
       release();
       recorded = true;
-      endedAt = performance.now();
       answers.hold();
       const before = progress.records[recordKey(options, assisted)]?.score ?? 0;
       progress = recordResult(progress, options, driver.result(), assisted);
@@ -732,7 +730,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (ended() && (key === 'Enter' || key === ' ')) {
       event.preventDefault();
-      if (restartsRun(event, performance.now() - endedAt)) hasNext() ? nextStage() : begin();
+      if (restartsRun(event, answers.age(event.timeStamp))) hasNext() ? nextStage() : begin();
       return;
     }
     if (key === 'p' || key === 'Escape') {

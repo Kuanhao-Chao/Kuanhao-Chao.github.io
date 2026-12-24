@@ -220,7 +220,6 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   const state = createGame(freshSeed());
   let best = readNumber(BEST_KEY);
   let newBest = false;
-  let endedAt = 0;
   const legacy = readNumber('khc-genome-jumper-best');
   const legacyEl = root.querySelector('[data-jumper-legacy]');
   if (legacyEl && legacy) legacyEl.textContent = `Legacy rules best: ${legacy.toLocaleString()} · retained separately from pickup-streak scoring.`;
@@ -1086,8 +1085,6 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   }
 
   function updateHud() {
-    if (state.status === 'over') endedAt ||= performance.now();
-    else endedAt = 0;
     card.show(cardView());
     if (scoreEl) scoreEl.textContent = state.score.toLocaleString('en-US');
     if (heightEl) heightEl.textContent = `${state.height} m`;
@@ -1250,7 +1247,7 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     if (state.status === 'over') {
       if (key !== 'Enter' && key !== ' ') return;
       event.preventDefault();
-      if (restartsRun(event, performance.now() - endedAt)) restart();
+      if (restartsRun(event, card.age(event.timeStamp))) restart();
       return;
     }
     if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'a' || key === 'd') {
