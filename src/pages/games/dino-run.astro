@@ -12,7 +12,7 @@ const gameLd = {
   '@type': 'VideoGame',
   name: 'Dino Run',
   description:
-    'A fast browser runner where you guide a velociraptor along a genomic track: jump over variant blocks, duck under splice arches, and maintain speed.',
+    'A browser runner along a gene: jump the blocks, duck the arches, leap the missing track, and meet something new in each of five places.',
   url: `${site.url}/games/dino-run/`,
   author: { '@id': `${site.url}/#person` },
   applicationCategory: 'Game',
@@ -25,9 +25,9 @@ const gameLd = {
 
 <GameLayout
   title="Dino Run"
-  lead="Sprint along a genomic track: jump the blocks, duck the splice arches, and keep the reading frame moving."
+  lead="Run along a gene from promoter to poly-A tail: jump the blocks, duck the arches, and leap the missing track."
   image="/og/games/dino-run.jpg"
-  description="Dino Run — a mobile-friendly browser runner by Kuan-Hao Chao, with a subtle genomics riff and responsive canvas gameplay."
+  description="Dino Run is a browser runner by Kuan-Hao Chao. Run a feathered dinosaur along a gene, with five places to pass and three small goals in every run."
 >
   <DinoRunLogo slot="logo" size={42} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
@@ -38,7 +38,7 @@ const gameLd = {
         <div class="game-stats" role="group" aria-label="Current run">
           <div class="game-stat"><span>Distance</span><strong><span data-dino-score>0</span> bp</strong></div>
           <div class="game-stat"><span>Best</span><strong><span data-dino-best>0</span> bp</strong></div>
-          <div class="game-stat game-stat--extra"><span>Speed</span><strong data-dino-speed>310</strong></div>
+          <div class="game-stat game-stat--extra"><span>Repair</span><strong data-dino-repair>0 / 12</strong></div>
         </div>
         <div class="game-bar-actions">
           <GameBarButton icon="pause" activeIcon="play" label="Pause" data-dino-pause disabled />
@@ -52,11 +52,11 @@ const gameLd = {
           data-game-board
           tabindex="0"
           role="img"
-          aria-label="Dino Run game board. Jump over low blocks and duck under high arches."
+          aria-label="Dino Run game board. Jump over blocks, stacks and gaps, and duck under the loops."
         ></canvas>
-        <GameCard title="Ready to run?" detail="Jump the blocks. Duck the arches." primary="Start">
-          <Fragment slot="keyboard"><kbd>Space</kbd> or <kbd>↑</kbd> jumps · <kbd>↓</kbd> ducks · <kbd>P</kbd> pauses</Fragment>
-          <Fragment slot="touch">Tap or swipe up to jump. Swipe down, or hold Duck, to duck.</Fragment>
+        <GameCard title="Ready to run?" detail="Five places, something new in each." primary="Start">
+          <Fragment slot="keyboard"><kbd>Space</kbd> jumps, hold for higher · <kbd>↓</kbd> ducks, or drops fast in the air</Fragment>
+          <Fragment slot="touch">Right side jumps, hold for higher. Left side ducks, or drops fast in the air.</Fragment>
         </GameCard>
       </div>
       <div class="game-touch">
@@ -68,6 +68,7 @@ const gameLd = {
     <p class="game-status" data-dino-status role="status" aria-live="polite">
       Ready when you are.
     </p>
+    <p class="game-status" data-dino-earlier hidden></p>
     <div class="game-actions">
       <select data-dino-mode aria-label="Dino Run mode"><option value="ranked">Classic</option><option value="practice">Practice · unranked</option></select>
       <button type="button" class="game-btn" data-dino-retry-seed>Same course again</button>
@@ -76,21 +77,25 @@ const gameLd = {
     </div>
 
     <details class="game-help game-below">
-      <summary>How to Play & Controls</summary>
+      <summary>How to play</summary>
       <div class="help-grid muted">
         <p>
-          <strong>Jump:</strong> Press <code>Space</code>, <code>↑</code>, or <code>W</code>. On mobile touch screens, tap the board, swipe up, or use the Jump button.
-        </p>
-        <p><strong>Rhythm & fairness:</strong> A jump pressed within 120 ms before landing is buffered. Spacing includes a full jump and recovery time even at maximum speed. Practice is gentler and does not update your classic best. Copy a challenge to replay the same seeded course.</p>
-        <p><strong>Genomics riff:</strong> Variant blocks, tandem-repeat stacks, splice-site arches and “bp” distance are playful metaphors. Mutations are not inherently harmful obstacles, and the dinosaur is an illustration, not a paleontological reconstruction.</p>
-        <p>
-          <strong>Duck:</strong> Press <code>↓</code> or <code>S</code>. On mobile, swipe down or hold the Duck button.
+          <strong>Jump:</strong> press <code>Space</code>, <code>↑</code> or <code>W</code>, and hold it to go higher. By touch, press the right side of the board or the Jump button.
         </p>
         <p>
-          <strong>Obstacles:</strong> Leap over low variant blocks and tandem repeats; duck underneath high splice-site junction arches.
+          <strong>Duck:</strong> hold <code>↓</code> or <code>S</code>. In the air it drops you fast, already ducking. By touch, use the left side of the board or the Duck button.
         </p>
         <p>
-          <strong>Pause & Restart:</strong> Press <code>P</code> or <code>Enter</code> to toggle pause; click Restart at any time.
+          <strong>The gene:</strong> five places in order, each adding one thing. Blocks in the promoter, tall repeat stacks in the exon, arches in the intron, missing track at the splice site, and all of it mixed along the poly-A tail. Then the next gene, faster.
+        </p>
+        <p>
+          <strong>Bases:</strong> twelve make a repair, and a repair mends your next mistake. They spell short signals found in real genes: TATAAA in some promoters, ATG where a protein starts, GTAAGT and TTTCAG at the two ends of an intron, and AATAAA before the tail.
+        </p>
+        <p>
+          <strong>Practice and challenges:</strong> Practice is slower with more room, and does not change your best. Copy a challenge to send someone the same course. <code>P</code> pauses.
+        </p>
+        <p>
+          <strong>What is made up:</strong> the obstacles are a game, not biology. Most sequence variants do no harm, spliced introns are not dangerous loops, and the poly-A tail is added to the RNA rather than written in the gene. The dinosaur is an illustration, not a reconstruction.
         </p>
       </div>
     </details>
@@ -119,5 +124,5 @@ const gameLd = {
 
 <style>
   .dino .game-frame { --game-ratio: 2.2857; }
-  @media (max-width: 600px) { .dino .game-frame { --game-ratio: 1.1429; } }
+  @media (max-width: 600px) { .dino .game-frame { --game-ratio: 1; } }
 </style>

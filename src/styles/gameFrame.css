@@ -47,6 +47,11 @@
 .game-facts { display: flex; justify-content: center; gap: 1.6rem; margin: .75rem 0 0; }
 .game-facts dt { font-size: .75rem; color: var(--color-muted); }
 .game-facts dd { margin: 0; font: 700 1.25rem var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.game-goals { display: grid; gap: .3rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .88rem; }
+.game-goals li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: .3rem .65rem; border-radius: .45rem; background: color-mix(in srgb, var(--color-ink) 5%, transparent); }
+.game-goals li > span:last-child { flex: 0 0 auto; color: var(--color-muted); font: 600 .78rem var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.game-goals li[data-met='true'] { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
+.game-goals li[data-met='true'] > span:last-child { color: var(--color-ink); }
 .game-card .game-tip, .game-card .game-keys p { color: var(--color-muted); font-size: .82rem; }
 .game-overlay[data-state='over'] .game-keys { display: none; }
 .game-keys-touch { display: none; }
@@ -96,16 +101,32 @@
   .game-keys-touch { display: block; }
   .game-frame .game-touch { position: absolute; z-index: 5; inset: auto 0 0; justify-content: space-between; padding: .55rem; border: 0; pointer-events: none; }
   .game-frame .game-touch button { pointer-events: auto; min-width: 4.75rem; min-height: 3.5rem; border-radius: 1.1rem; background: color-mix(in srgb, var(--color-surface) 82%, transparent); color: var(--color-ink); border: 1px solid var(--color-rule); }
-  .game-frame:has(.game-overlay[data-state='over']:not([hidden])) .game-touch { display: none; }
+  .game-frame:has(.game-overlay:not([hidden])) .game-touch { display: none; }
 }
 /* A phone on its side: once scrolled to, the board fills the window. */
-@media (max-height: 500px) { .game-frame { --game-chrome: 5rem; min-width: 12rem; } }
+@media (max-height: 500px) {
+  .game-frame { --game-chrome: 5rem; min-width: 12rem; }
+  .game-overlay { padding: .3rem; }
+  .game-card { width: min(100%, 30rem); padding: .5rem .8rem .6rem; }
+  .game-card h2 { font-size: 1.1rem; }
+  .game-card p { margin-top: .15rem; }
+  .game-facts { margin-top: .25rem; }
+  .game-facts dd { font-size: 1rem; }
+  .game-goals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; margin-top: .35rem; font-size: .75rem; }
+  .game-goals li { flex-direction: column; justify-content: center; gap: 0; padding: .1rem .3rem; }
+  .game-overlay[data-state='over'] .game-tip { display: none; }
+  .game-card-actions { margin-top: .4rem; }
+}
 @container game-frame (max-width: 15.5rem) { .game-stat + .game-stat { display: none; } }
 @media (max-width: 600px) {
   .game-frame { --game-chrome: 11.75rem; }
   .game-card { padding: .75rem .9rem .85rem; }
   .game-card h2 { font-size: 1.2rem; }
   .game-card p { font-size: .85rem; }
+  .game-facts { margin-top: .4rem; }
+  .game-facts dd { font-size: 1.1rem; }
+  .game-goals { gap: .15rem; margin-top: .45rem; font-size: .82rem; }
+  .game-goals li { padding: .1rem .55rem; }
   .game-card-actions { gap: .4rem; margin-top: .65rem; }
   .game-card-actions .game-btn { min-width: 0; padding-inline: .85rem; }
 }

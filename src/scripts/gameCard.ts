@@ -84,12 +84,41 @@ export function showFacts(list: HTMLElement | null, facts: readonly Fact[]) {
   );
 }
 
+export interface CardGoal {
+  label: string;
+  done: number;
+  target: number;
+  met: boolean;
+}
+
+/** Fills a card's list of goals. The words say whether each is met, so the tick is only decoration. */
+export function showGoals(list: HTMLElement | null, goals: readonly CardGoal[]) {
+  if (!list) return;
+  list.hidden = !goals.length;
+  const text = JSON.stringify(goals);
+  if (list.dataset.goals === text) return;
+  list.dataset.goals = text;
+  list.replaceChildren(
+    ...goals.map((goal) => {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      const count = document.createElement('span');
+      row.dataset.met = String(goal.met);
+      label.textContent = goal.label;
+      count.textContent = goal.met ? 'Done' : `${goal.done} / ${goal.target}`;
+      row.append(label, count);
+      return row;
+    })
+  );
+}
+
 export interface CardView {
   state: 'ready' | 'paused' | 'over';
   title: string;
   detail: string;
   primary: string;
   facts?: readonly Fact[];
+  goals?: readonly CardGoal[];
   tip?: string;
 }
 
@@ -128,6 +157,7 @@ export function createGameCard(root: ParentNode, onPrimary: () => void) {
       setLabel(tip, view.tip ?? '');
     }
     showFacts(part('facts'), view.facts ?? []);
+    showGoals(part('goals'), view.goals ?? []);
   }
   return {
     show,

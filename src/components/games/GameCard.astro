@@ -15,6 +15,7 @@ const { title, detail, primary } = Astro.props;
     <h2 data-game-card-title>{title}</h2>
     <p data-game-card-detail>{detail}</p>
     <dl class="game-facts" data-game-card-facts hidden></dl>
+    <ul class="game-goals" data-game-card-goals hidden></ul>
     <p class="game-tip" data-game-card-tip hidden></p>
     <div class="game-keys" data-game-card-keys>
       <p class="game-keys-keyboard"><slot name="keyboard" /></p>

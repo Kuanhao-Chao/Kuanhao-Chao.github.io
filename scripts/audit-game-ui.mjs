@@ -742,9 +742,10 @@ async function driveDinoRun(page, scope, profile) {
   const canvas = page.locator('[data-dino-canvas]');
   await expect(scope, () => canvas.isVisible(), 'Dino canvas is not visible');
 
-  // Jump
-  await clickControl(page.locator('[data-dino-jump]'));
+  await clickControl(page.locator('[data-game-again]'));
   await page.waitForFunction(() => window.__dinoRun.state().status === 'playing');
+  await clickControl(page.locator('[data-dino-jump]'));
+  await page.waitForFunction(() => window.__dinoRun.state().jumps > 0);
 
   // Tick physics
   await page.evaluate(() => window.__dinoRun?.tick(10));
@@ -941,7 +942,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     '100-floor-descent': '[data-descent-primary]',
     'proofreader-classic': '[data-arcade-primary]',
     'crispr-commander': '[data-crispr-start]', 'phage-defense': '[data-phage-next-wave]',
-    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-dino-jump]',
+    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-game-again]',
     'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };
   for (const game of selected.filter(game => actions[game.slug])) {
