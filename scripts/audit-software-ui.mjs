@@ -50,6 +50,8 @@ const expectedURLs = [
   '/games/bay-route/',
 ];
 const headerSizes = {
+  'Dino Run': 42,
+  'Genome Jumper': 42,
   Proofreader: 42,
   'Proofreader Classic': 42,
   Snake: 42,

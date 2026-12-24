@@ -941,7 +941,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     '100-floor-descent': '[data-descent-primary]',
     'proofreader-classic': '[data-arcade-primary]',
     'crispr-commander': '[data-crispr-start]', 'phage-defense': '[data-phage-next-wave]',
-    'genome-jumper': '[data-jumper-canvas]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-dino-jump]',
+    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-dino-jump]',
     'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };
   for (const game of selected.filter(game => actions[game.slug])) {

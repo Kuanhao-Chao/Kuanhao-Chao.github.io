@@ -70,9 +70,11 @@ async function arrival(context, baseURL, scope, game) {
   const top = await scrollTop(page);
   const before = await page.evaluate((api) => JSON.stringify(window[api].state()), game.api);
   await page.keyboard.press(game.start === ' ' ? 'Space' : game.start);
+  // 2048 deals at random, and two tiles already on the left have no move to the left.
+  if (game.turnBased) await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(120);
   check(scope, await scrollTop(page) === top, `${JSON.stringify(game.start)} on arrival scrolled the page`);
-  if (game.turnBased) check(scope, before !== await page.evaluate((api) => JSON.stringify(window[api].state()), game.api), 'the first arrow key did not make a move');
+  if (game.turnBased) check(scope, before !== await page.evaluate((api) => JSON.stringify(window[api].state()), game.api), 'the arrow keys did not make a move');
   else check(scope, await status(page, game) === 'playing', `${JSON.stringify(game.start)} on arrival did not start the game`);
   await page.close();
 }
@@ -89,9 +91,12 @@ async function pageKeys(context, baseURL, scope, game) {
     return [Math.round(scrollY), document.documentElement.scrollHeight - innerHeight - scrollY, now.bottom / now.height];
   }, game.canvas);
   if (room < 40 || showing > 0.4) throw new Error(`${scope}: could not scroll the board away (${Math.round(room)}px left, ${showing.toFixed(2)} showing)`);
+  await page.evaluate(() => addEventListener('keydown', (event) => setTimeout(() => {
+    window.__spacePress = `sent to ${event.target.tagName}, ${event.defaultPrevented ? 'taken by the page' : 'left to the browser'}`;
+  }), { capture: true, once: true }));
   await page.keyboard.press('Space');
-  const scrolled = await page.waitForFunction((from) => scrollY > from + 1, top, { timeout: 4000 }).then(() => true, () => false);
-  check(scope, scrolled, 'Space no longer scrolls the page away from the board');
+  const scrolled = await page.waitForFunction((from) => scrollY > from + 1, top, { timeout: 10_000 }).then(() => true, () => false);
+  check(scope, scrolled, `Space no longer scrolls the page away from the board (${await page.evaluate(() => window.__spacePress ?? 'never arrived')})`);
   check(scope, await status(page, game) === 'ready', 'Space started a game that was off screen');
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -220,12 +225,13 @@ const preview = process.env.GAME_UI_AUDIT_BASE_URL ? null : await startPreview({
 const baseURL = process.env.GAME_UI_AUDIT_BASE_URL ?? preview.baseURL;
 try {
   await Promise.all(browsers.map(async (name) => {
-    const browser = await engines[name].launch();
-    try {
-      // Three games at a time: enough to be quick, few enough that nobody's frame clock starves.
-      const queue = [...chosen];
-      await Promise.all(Array.from({ length: 3 }, async () => { while (queue.length) await auditGame(browser, name, baseURL, queue.shift()); }));
-    } finally { await browser.close(); }
+    // Three games at a time, each in a browser of its own: pages of one browser share its graphics
+    // process, and the 3D game kept another page's scroll from moving for four seconds.
+    const queue = [...chosen];
+    await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
+      const browser = await engines[name].launch();
+      try { while (queue.length) await auditGame(browser, name, baseURL, queue.shift()); } finally { await browser.close(); }
+    }));
   }));
 } finally { await preview?.stop(); }
 if (failures.length) {

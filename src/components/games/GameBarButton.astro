@@ -10,4 +10,4 @@ interface Props {
 }
 const { icon, activeIcon, label, ...rest } = Astro.props;
 ---
-<button type="button" class="game-bar-btn" aria-label={label} {...rest}><Icon name={icon} size={18} class="game-icon" />{activeIcon && <Icon name={activeIcon} size={18} class="game-icon game-icon--active" />}<span data-button-label>{label}</span></button>
+<button type="button" class="game-bar-btn" aria-label={label} {...rest}><Icon name={icon} size={18} class="bar-icon" />{activeIcon && <Icon name={activeIcon} size={18} class="bar-icon bar-icon--active" />}<span data-button-label>{label}</span></button>
