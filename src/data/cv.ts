@@ -339,7 +339,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Genome Jumper',
     detail:
-      'Climb four chromatin chapters in an RNA-themed platformer, collecting A, C, G, and U ribonucleotides for streak bonuses on replayable seeds.',
+      'Climb a gene as a small RNA polymerase, through four chapters that each bring their own footing, hazards and goal, on replayable seeds.',
     url: '/games/genome-jumper/',
   },
   {

@@ -403,7 +403,7 @@ async function driveGenomeJumper(page, scope, profile) {
   );
   await expect(
     scope,
-    () => page.evaluate(() => Number(localStorage.getItem('khc-genome-jumper-best-v2')) > 0),
+    () => page.evaluate(() => Number(localStorage.getItem('khc-genome-jumper-best-v3')) > 0),
     'best score was not persisted'
   );
   await page.locator('[data-jumper-share]').click();

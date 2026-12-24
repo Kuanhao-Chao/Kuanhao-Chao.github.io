@@ -7,33 +7,26 @@ interface Props {
 const { size = 64, class: className = '' } = Astro.props;
 ---
 
+<!-- The climber of `src/scripts/genomeJumperArt.ts`, leaving a rung with the bases it collected. -->
 <GameIconFrame
   size={size}
   class={`genome-jumper-logo ${className}`}
-  label="Genome Jumper — a polymerase and RNA trail above stepping stones"
-  accent="#5c896f"
+  label="Genome Jumper — a small green climber leaping from a rung, trailing RNA bases"
+  accent="#2f8a57"
 >
-  <rect x="15" y="70" width="22" height="8" rx="3" fill="var(--gi-accent)"></rect>
-  <rect x="40" y="78" width="23" height="8" rx="3" fill="var(--gi-mid)"></rect>
-  <rect x="67" y="56" width="19" height="8" rx="3" fill="var(--gi-accent)"></rect>
-  <path
-    d="M34 51 Q22 42 30 29 Q34 22 43 24 Q45 14 57 18 Q63 20 63 28 Q74 27 75 37 Q76 46 67 50 L56 44 47 50Z"
-    fill="var(--gi-mid)"
-    stroke="var(--gi-deep)"
-    stroke-width="3"></path>
-  <path
-    d="M35 32 Q34 27 42 28 M49 24 Q54 19 58 25"
-    fill="none"
-    stroke="var(--gi-light)"
-    stroke-width="3"></path>
-  <path d="M39 48 Q43 40 50 42 L60 48" fill="none" stroke="var(--gi-deep)" stroke-width="4"></path>
-  <path d="M50 46 Q47 58 55 62 Q65 68 59 74" fill="none" stroke="#b78b50" stroke-width="3"></path>
-  <g stroke="#ffffff" stroke-width="1.5">
-    <circle cx="50" cy="51" r="3.5" fill="#c78965"></circle>
-    <circle cx="51" cy="59" r="3.5" fill="#548da1"></circle>
-    <circle cx="59" cy="64" r="3.5" fill="#b79b4b"></circle>
-    <circle cx="62" cy="72" r="3.5" fill="#779b73"></circle>
+  <rect x="38" y="80" width="44" height="7.5" rx="3.7" fill="var(--gi-deep)"></rect>
+  <path d="M41 68 Q30 75 20 74" fill="none" stroke="var(--gi-deep)" stroke-width="2.4"></path>
+  <path d="M41 63.4V72.4h5M59 63.4V72.4h5M33.2 47.7L22 39.9M67.9 47.7L79.1 39.9" fill="none" stroke="var(--gi-deep)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"></path>
+  <path d="M32.1 63.4C29.8 60.6 29.1 54.4 28.7 50C28.3 45.5 28.9 41 29.8 36.5C30.8 32 31.9 25.5 34.3 23.1C36.7 20.7 42 20.5 44.4 22C46.8 23.5 47.2 30.4 48.9 32C50.6 33.7 52.6 34.1 54.5 32C56.3 30 57.7 21.4 60.1 19.7C62.5 18 67 19.3 69 22C71.1 24.6 72 30.5 72.4 35.4C72.8 40.3 72.2 46.4 71.3 51.1C70.3 55.7 69.2 60.8 66.8 63.4C64.4 66 60.8 66.2 56.7 66.8C52.6 67.3 46.3 67.3 42.2 66.8C38.1 66.2 34.3 66.2 32.1 63.4Z" fill="var(--gi-accent)"></path>
+  <ellipse cx="51.7" cy="55.6" rx="12.3" ry="10" fill="var(--gi-light)"></ellipse>
+  <ellipse cx="47.2" cy="42.1" rx="5.6" ry="6" fill="#fff"></ellipse>
+  <circle cx="48.8" cy="40.6" r="3" fill="#18221f"></circle>
+  <ellipse cx="61.2" cy="42.1" rx="5.6" ry="6" fill="#fff"></ellipse>
+  <circle cx="62.8" cy="40.6" r="3" fill="#18221f"></circle>
+  <path d="M50.8 52.6Q54.5 57.4 58.2 52.6" fill="none" stroke="var(--gi-deep)" stroke-width="2.3" stroke-linecap="round"></path>
+  <g stroke="#fff" stroke-width="1.6">
+    <circle cx="33.5" cy="70.5" r="5" fill="#e08a1e"></circle>
+    <circle cx="24" cy="74.5" r="5" fill="#9a5cc6"></circle>
+    <circle cx="14.5" cy="71" r="5" fill="#2f86d0"></circle>
   </g>
-  <path d="M22 60 V47 M17 52 L22 47 27 52" fill="none" stroke="var(--gi-accent)" stroke-width="3"
-  ></path>
 </GameIconFrame>

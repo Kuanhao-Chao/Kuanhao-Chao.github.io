@@ -1,539 +1,623 @@
 /**
- * Pure, deterministic Genome Jumper engine.
+ * Genome Jumper: the rules. Pure and deterministic; drawing, input, sound and storage belong to
+ * `src/scripts/genomeJumper.ts` and `genomeJumperArt.ts`.
  *
- * World coordinates use an upward-positive Y axis. The player position is the
- * centre of their feet, and each platform's Y coordinate is its top surface.
- * Rendering, wall-clock timing, browser input, persistence, audio, and sharing
- * belong to the controller in `src/scripts/genomeJumper.ts`.
+ * World coordinates point up. The climber's position is the centre of its feet, and a rung's y is its
+ * top. Everything the climb is made of comes from the seed alone, never from how it is played, so a
+ * shared climb is the same climb. What moves, moves by the clock.
  */
 
 export const WORLD_WIDTH = 420;
 export const VIEW_HEIGHT = 600;
+export const UNITS_PER_METRE = 5;
+export const CHAPTER_METRES = 600;
+export const BASES_PER_CAP = 12;
+export const HAZARD_RADIUS = 15;
+export const TORPEDO_WARNING = 1.15;
+const START_Y = 60;
 
 export const PHYSICS = {
-  playerWidth: 34,
-  playerHeight: 42,
-  gravity: -1120,
-  jumpVelocity: 720,
-  springVelocity: 920,
-  jetpackVelocity: 470,
-  jetpackDuration: 2.25,
-  horizontalAcceleration: 1750,
-  horizontalDrag: 2100,
-  maxHorizontalSpeed: 285,
-  terminalVelocity: -900,
-  projectileSpeed: 560,
-  shotCooldown: 0.28,
+  width: 34,
+  height: 42,
+  gravity: 1400,
+  jumpVelocity: 810,
+  springVelocity: 1060,
+  boostVelocity: 660,
+  boostSeconds: 1.7,
+  acceleration: 2300,
+  drag: 2700,
+  maxSpeed: 335,
+  fastestFall: 960,
+  shotSpeed: 820,
+  shotPause: 0.26,
+  torpedoSpeed: 560,
 } as const;
 
 export type GameStatus = 'ready' | 'playing' | 'paused' | 'over';
-export type PlatformKind = 'static' | 'moving' | 'breakable' | 'disappearing';
 export type Base = 'A' | 'C' | 'G' | 'U';
-export type PowerUpKind = 'jetpack';
+export type RungKind = 'solid' | 'false-start' | 'slider' | 'bead' | 'bubble';
+export type HazardKind = 'lesion' | 'crosser' | 'torpedo';
+export type Cause = HazardKind | 'fall';
+export type ChapterId = 'initiation' | 'elongation' | 'chromatin' | 'runway';
 
-export interface Player {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  width: number;
-  height: number;
+export interface Chapter {
+  id: ChapterId;
+  name: string;
+  /** The kind of rung and the hazard this chapter adds. */
+  rung: RungKind;
+  hazard: HazardKind | null;
 }
 
-export interface Platform {
+export const CHAPTERS: readonly Chapter[] = [
+  { id: 'initiation', name: 'Initiation', rung: 'false-start', hazard: null },
+  { id: 'elongation', name: 'Elongation', rung: 'slider', hazard: 'lesion' },
+  { id: 'chromatin', name: 'Chromatin traffic', rung: 'bead', hazard: 'crosser' },
+  { id: 'runway', name: 'Beyond the runway', rung: 'bubble', hazard: 'torpedo' },
+];
+
+export interface Rung {
   id: number;
-  x: number;
+  kind: RungKind;
   y: number;
+  /** The middle, and for a slider how far it goes to each side and where in its swing it starts. */
+  home: number;
+  reach: number;
+  phase: number;
   width: number;
-  kind: PlatformKind;
-  vx: number;
-  removed: boolean;
-  disappearAt: number | null;
   spring: boolean;
+  landedAt: number | null;
 }
-
-export interface Collectible {
+export interface Pickup { id: number; x: number; y: number; base: Base }
+export interface Boost { id: number; x: number; y: number }
+export interface Hazard {
   id: number;
+  kind: HazardKind;
   x: number;
   y: number;
-  base: Base;
-  collected: boolean;
+  /** A crosser's place in its sweep, and its speed. */
+  phase: number;
+  rate: number;
+  /** When a torpedo stops warning and comes up. */
+  rises: number;
+  alive: boolean;
+  passed?: boolean;
 }
+export interface Shot { id: number; x: number; y: number; alive: boolean }
 
-export interface PowerUp {
-  id: number;
-  x: number;
-  y: number;
-  kind: PowerUpKind;
-  collected: boolean;
-}
+export type GoalKind = 'bases' | 'lesions' | 'beads' | 'torpedoes';
+export interface Goal { kind: GoalKind; label: string; target: number; done: number; met: boolean }
 
-export interface Enemy {
-  id: number;
-  x: number;
+export type GameEvent =
+  | { type: 'bounce'; rung: RungKind; spring: boolean; x: number; y: number }
+  | { type: 'base'; base: Base; points: number; x: number; y: number }
+  | { type: 'boost'; x: number; y: number }
+  | { type: 'shot' }
+  | { type: 'clear'; hazard: HazardKind; x: number; y: number }
+  | { type: 'warn'; x: number }
+  | { type: 'cap' }
+  | { type: 'save'; cause: Cause }
+  | { type: 'goal'; goal: Goal }
+  | { type: 'chapter'; index: number; lap: number }
+  | { type: 'over'; cause: Cause };
+
+/** What the climb is built from as it is built. Nothing about the player may be in here. */
+interface Builder {
+  rng: number;
   y: number;
+  x: number;
+  /** Where the rung before the last one was. */
+  before: number;
   width: number;
-  height: number;
-  vx: number;
-  alive: boolean;
-}
-
-export interface Projectile {
-  id: number;
-  x: number;
-  y: number;
-  vy: number;
-  alive: boolean;
+  gap: number;
+  /** The last rung may not be there when it is needed, so the one after it must be near. */
+  unsure: boolean;
+  still: boolean;
+  section: number;
+  count: number;
+  /** Rungs since this chapter's own kind, since the last hazard and since the last boost. */
+  sinceOwn: number;
+  calm: number;
+  sinceBoost: number;
+  clearUntil: number;
+  /** Set by a crosser, which needs room to pass between two rungs. */
+  nextGap: number;
+  letters: Base[];
+  boosted: boolean;
 }
 
 export interface GameState {
   seed: number;
-  rngState: number;
   status: GameStatus;
   time: number;
-  player: Player;
+  player: { x: number; y: number; vx: number; vy: number };
   steering: -1 | 0 | 1;
+  /** Where a finger is, in world units, while one is down. */
+  target: number | null;
+  slideUntil: number;
   cameraY: number;
-  maxHeight: number;
+  top: number;
   height: number;
   bonus: number;
   score: number;
-  difficulty: number;
   sequence: Base[];
-  platforms: Platform[];
-  collectibles: Collectible[];
-  powerUps: PowerUp[];
-  enemies: Enemy[];
-  projectiles: Projectile[];
-  shotCooldown: number;
-  jetpackUntil: number;
+  collected: number;
+  streak: number;
+  lastBaseAt: number;
+  charge: number;
+  capReady: boolean;
+  rungs: Rung[];
+  bases: Pickup[];
+  boosts: Boost[];
+  hazards: Hazard[];
+  projectiles: Shot[];
+  shotPause: number;
+  boostUntil: number;
+  graceUntil: number;
+  nextTorpedoAt: number | null;
+  torpedoes: number;
+  cleared: number;
+  dodged: number;
+  section: number;
+  goals: Goal[];
+  goalsMet: number;
+  endedBy: Cause | null;
+  events: GameEvent[];
   nextId: number;
-  nextPlatformY: number;
-  lastPlatformX: number;
-  lastPlatformWidth: number;
-  lastEvent: 'none' | 'jump' | 'spring' | 'jetpack' | 'collect' | 'shot' | 'enemy' | 'over';
-  pickupStreak: number;
-  lastPickupAt: number;
-  pickupEvents: Array<{ base: Base; points: number; x: number; y: number }>;
+  builder: Builder;
 }
 
-const BASES: readonly Base[] = ['A', 'C', 'G', 'U'];
-const START_Y = 60;
-const CAMERA_PLAYER_LINE = 0.58;
-const CULL_MARGIN = 220;
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const metresAt = (y: number) => Math.max(0, (y - START_Y) / UNITS_PER_METRE);
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+export function chapterAt(metres: number): { index: number; lap: number; section: number; into: number; chapter: Chapter } {
+  const section = Math.max(0, Math.floor(metres / CHAPTER_METRES));
+  const index = section % CHAPTERS.length;
+  return { index, lap: Math.floor(section / CHAPTERS.length), section, into: metres - section * CHAPTER_METRES, chapter: CHAPTERS[index] };
+}
+/** 0 at the start, 1 from the third lap. */
+const hardness = (section: number) => Math.min(1, section / 9);
 
-/** Serializable, deterministic 32-bit PRNG. */
-function random(state: GameState): number {
-  let x = state.rngState || 0x6d2b79f5;
+export function goalsFor(lap: number): Goal[] {
+  const n = [10 + lap * 4, 2 + lap, 5 + lap * 2, 2 + lap];
+  const goal = (kind: GoalKind, target: number, label: string): Goal => ({ kind, label, target, done: 0, met: false });
+  return [
+    goal('bases', n[0], `Collect ${n[0]} bases`),
+    goal('lesions', n[1], `Clear ${n[1]} lesions`),
+    goal('beads', n[2], `Bounce on ${n[2]} beads`),
+    goal('torpedoes', n[3], `Dodge ${n[3]} torpedoes`),
+  ];
+}
+
+// ------------------------------------------------------------------ the climb
+
+function random(builder: Builder): number {
+  let x = builder.rng || 0x6d2b79f5;
   x ^= x << 13;
   x ^= x >>> 17;
   x ^= x << 5;
-  state.rngState = x >>> 0;
-  return state.rngState / 4294967296;
+  builder.rng = x >>> 0;
+  return builder.rng / 4294967296;
+}
+/** A repeatable number for things that happen during play, which may not touch the builder. */
+function chance(seed: number, n: number): number {
+  let t = (seed + Math.imul(n + 1, 0x9e3779b9)) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-function nextId(state: GameState): number {
-  return state.nextId++;
-}
+/** Two gaps in a row never add up to more than one jump can rise. */
+const ONE_JUMP = 206;
+const CROSSING = 112;
 
-function makePlatform(
-  id: number,
-  x: number,
-  y: number,
-  width: number,
-  kind: PlatformKind = 'static'
-): Platform {
-  return {
-    id,
-    x,
-    y,
-    width,
-    kind,
-    vx: kind === 'moving' ? 48 : 0,
-    removed: false,
-    disappearAt: null,
-    spring: false,
-  };
-}
-
-function difficultyForHeight(height: number): number {
-  return clamp(height / 3200, 0, 1);
-}
-
-function platformKind(state: GameState): PlatformKind {
-  if (state.nextPlatformY < 550) return 'static';
-  const d = state.difficulty;
-  const roll = random(state);
-  if (roll < 0.1 + d * 0.08) return 'moving';
-  if (roll < 0.16 + d * 0.13) return 'breakable';
-  if (roll < 0.2 + d * 0.17) return 'disappearing';
-  return 'static';
-}
-
-/** Generate one platform and its optional arcade entities above the current run. */
-export function generatePlatform(state: GameState): Platform {
-  const d = state.difficulty;
-  const gap = 62 + random(state) * (32 + d * 24);
-  const y = state.nextPlatformY + gap;
-  const width = Math.round(112 - d * 32 + random(state) * 18);
-
-  // Keep consecutive centres near enough for an approachable jump. Horizontal
-  // world wrapping gives an additional route at both edges.
-  const previousCentre = state.lastPlatformX + state.lastPlatformWidth / 2;
-  const maxShift = 125 + d * 18;
-  const centre = clamp(
-    previousCentre + (random(state) * 2 - 1) * maxShift,
-    width / 2,
-    WORLD_WIDTH - width / 2
-  );
-  const kind = platformKind(state);
-  const platform = makePlatform(nextId(state), centre - width / 2, y, width, kind);
-  if (kind === 'moving' && random(state) < 0.5) platform.vx *= -1;
-  platform.spring = kind !== 'breakable' && random(state) < 0.055 + d * 0.025;
-  state.platforms.push(platform);
-
-  const entityX = clamp(centre + (random(state) * 2 - 1) * width * 0.25, 18, WORLD_WIDTH - 18);
-  if (!platform.spring && random(state) < 0.36) {
-    state.collectibles.push({
-      id: nextId(state),
-      x: entityX,
-      y: y + 32,
-      base: BASES[Math.floor(random(state) * BASES.length)] ?? 'A',
-      collected: false,
-    });
+/** Adds the next rung and whatever belongs with it. */
+function build(state: GameState): void {
+  const b = state.builder;
+  const at = chapterAt(metresAt(b.y));
+  if (at.section !== b.section) {
+    b.section = at.section;
+    b.count = 0;
+    b.boosted = false;
+    b.letters = at.chapter.id === 'runway' ? ['A', 'A', 'U', 'A', 'A', 'A'] : [];
   }
-  if (y > 650 && random(state) < 0.045 + d * 0.035) {
-    state.powerUps.push({
-      id: nextId(state),
-      x: entityX,
-      y: y + 38,
-      kind: 'jetpack',
-      collected: false,
-    });
+  const { index, lap } = at;
+  const hard = hardness(at.section);
+  let gap = b.nextGap || 80 + random(b) * (34 + 16 * hard);
+  if (b.unsure) gap = Math.min(gap, ONE_JUMP - b.gap);
+  const y = b.y + gap;
+  const here = chapterAt(metresAt(y));
+  // The rung that lands in a new chapter opens it.
+  const fresh = here.section !== at.section;
+  const opening = fresh || b.count < 3;
+  const crossed = b.nextGap > 0;
+  b.nextGap = 0;
+
+  // Which rung.
+  let kind: RungKind = 'solid';
+  if (!opening) {
+    const own = CHAPTERS[index].rung;
+    const known = CHAPTERS.filter((_, i) => (lap > 0 ? i !== index : i < index)).map((chapter) => chapter.rung);
+    const roll = random(b);
+    if (roll < 0.36 || b.sinceOwn >= 3) kind = own;
+    else if (known.length && roll < 0.36 + 0.1 + 0.14 * hard) kind = known[Math.floor(random(b) * known.length)];
+    if (b.unsure && (kind === 'bubble' || kind === 'false-start')) kind = 'solid';
   }
-  if (y > 850 && random(state) < 0.045 + d * 0.15) {
-    const enemyWidth = 34;
-    state.enemies.push({
-      id: nextId(state),
-      x: clamp(centre, enemyWidth / 2, WORLD_WIDTH - enemyWidth / 2),
-      y: y + 34,
-      width: enemyWidth,
-      height: 30,
-      vx: (random(state) < 0.5 ? -1 : 1) * (34 + d * 34),
-      alive: true,
-    });
+  b.sinceOwn = kind === CHAPTERS[index].rung ? 0 : b.sinceOwn + 1;
+  const base = kind === 'bead' ? 60 - 8 * hard : kind === 'bubble' ? 84 - 14 * hard : 82 - 20 * hard + random(b) * 12;
+  const width = Math.round(base);
+  const reach = kind === 'slider' ? 46 + 40 * hard : 0;
+  const room = width / 2 + reach + 4;
+  // Clear of the last two rungs, which are all that one jump can reach: going up always takes steering.
+  let home = b.x;
+  let clearest = -1;
+  for (let i = 0; i < 6 && clearest < 1; i++) {
+    const x = room + random(b) * (WORLD_WIDTH - room * 2);
+    const side = Math.min(Math.abs(x - b.x), Math.abs(x - b.before)) / (width / 2 + 24);
+    const far = Math.abs(x - b.x) - (170 + 30 * hard);
+    const fit = far > 0 ? -far / WORLD_WIDTH : Math.min(1, side);
+    if (fit > clearest || i === 0) { clearest = fit; home = x; }
+  }
+  const rung: Rung = { id: state.nextId++, kind, y, home, reach, phase: reach ? random(b) * Math.PI * 2 : 0, width, spring: false, landedAt: null };
+  state.rungs.push(rung);
+
+  // The boost that ends the pause: always near the end of Initiation, and rarely elsewhere.
+  const free = kind === 'solid' && !crossed;
+  const release = index === 0 && !b.boosted && here.section === at.section && here.into > CHAPTER_METRES * 0.82 && free;
+  const boost = release || (!opening && free && b.sinceBoost > 26 && y > b.clearUntil && random(b) < 0.06);
+  if (boost) {
+    state.boosts.push({ id: state.nextId++, x: home, y: y + 34 });
+    if (release) b.boosted = true;
+    b.sinceBoost = 0;
+  } else b.sinceBoost += 1;
+  if (!boost && !opening && free && y > b.clearUntil && random(b) < 0.09) {
+    rung.spring = true;
+    // Nobody can steer round something they are thrown into.
+    b.clearUntil = y + 430;
   }
 
-  state.nextPlatformY = y;
-  state.lastPlatformX = platform.x;
-  state.lastPlatformWidth = platform.width;
-  return platform;
-}
+  // What stands in the way.
+  let blocked = false;
+  const roomy = !opening && chapterAt(metresAt(y + CROSSING)).section === at.section && b.calm >= 2 && y > b.clearUntil && !rung.spring && !boost;
+  if (roomy && kind === 'solid' && !b.unsure) {
+    const roll = random(b);
+    const chances = [CHAPTERS[1], CHAPTERS[2]].map((chapter, i) => (index === i + 1 ? (b.calm >= 5 ? 1 : 0.62) : lap > 0 || index > i + 1 ? 0.1 + 0.12 * hard : 0));
+    if (roll < chances[0]) {
+      state.hazards.push({ id: state.nextId++, kind: 'lesion', x: home, y: y + HAZARD_RADIUS, phase: 0, rate: 0, rises: 0, alive: true });
+      blocked = true;
+    } else if (roll < chances[0] + chances[1] && metresAt(y + CROSSING * 2) < (at.section + 1) * CHAPTER_METRES) {
+      state.hazards.push({ id: state.nextId++, kind: 'crosser', x: home, y: y + 77, phase: random(b) * 2, rate: 76 + 60 * hard, rises: 0, alive: true });
+      b.nextGap = CROSSING;
+    }
+  }
+  b.calm = blocked || b.nextGap ? 0 : b.calm + 1;
 
-function populateAhead(state: GameState): void {
-  const ceiling = state.cameraY + VIEW_HEIGHT * 1.65;
-  while (state.nextPlatformY < ceiling) generatePlatform(state);
+  // Bases: sometimes a line of three up to this rung, sometimes one on it.
+  const letter = () => b.letters.shift() ?? (['A', 'C', 'G', 'U'] as const)[Math.floor(random(b) * 4)];
+  const add = (x: number, height: number) => state.bases.push({ id: state.nextId++, x: clamp(x, 16, WORLD_WIDTH - 16), y: height, base: letter() });
+  const roll = random(b);
+  // A base stands above its rung, so near a boundary it could belong to the chapter after.
+  if (!blocked && !boost && !fresh && chapterAt(metresAt(y + 36)).section === at.section) {
+    if (!crossed && b.still && kind !== 'slider' && (roll < 0.2 || b.letters.length > 0)) {
+      for (const t of [0.4, 0.7, 1]) add(b.x + (home - b.x) * t, b.y + 56 + (gap - 22) * t);
+    } else if (roll < 0.56 && kind !== 'slider' && !rung.spring) add(home, y + 30);
+  }
+
+  if (fresh) {
+    b.section = here.section;
+    b.count = 0;
+    b.boosted = false;
+    b.letters = here.chapter.id === 'runway' ? ['A', 'A', 'U', 'A', 'A', 'A'] : [];
+  }
+  Object.assign(b, { y, before: b.x, x: home, width, gap, unsure: blocked || kind === 'bubble' || kind === 'false-start', still: kind !== 'slider' });
+  b.count += 1;
 }
 
 export function createGame(seed = 1): GameState {
-  const normalizedSeed = seed >>> 0 || 1;
-  const platforms = [
-    makePlatform(1, 140, START_Y, 140),
-    makePlatform(2, 252, 148, 112),
-    makePlatform(3, 102, 238, 116),
-    makePlatform(4, 246, 330, 108, 'moving'),
-    makePlatform(5, 118, 424, 106),
-    makePlatform(6, 258, 520, 104, 'breakable'),
-    makePlatform(7, 126, 614, 104),
-  ];
+  const start = seed >>> 0 || 1;
   const state: GameState = {
-    seed: normalizedSeed,
-    rngState: normalizedSeed,
+    seed: start,
     status: 'ready',
     time: 0,
-    player: {
-      x: WORLD_WIDTH / 2,
-      y: START_Y,
-      vx: 0,
-      vy: 0,
-      width: PHYSICS.playerWidth,
-      height: PHYSICS.playerHeight,
-    },
+    player: { x: WORLD_WIDTH / 2, y: START_Y, vx: 0, vy: 0 },
     steering: 0,
+    target: null,
+    slideUntil: 0,
     cameraY: 0,
-    maxHeight: START_Y,
+    top: START_Y,
     height: 0,
     bonus: 0,
     score: 0,
-    difficulty: 0,
     sequence: [],
-    platforms,
-    collectibles: [
-      { id: 8, x: 308, y: 184, base: 'A', collected: false },
-      { id: 9, x: 160, y: 274, base: 'C', collected: false },
-      { id: 10, x: 302, y: 366, base: 'G', collected: false },
-    ],
-    powerUps: [],
-    enemies: [],
+    collected: 0,
+    streak: 0,
+    lastBaseAt: -10,
+    charge: 0,
+    capReady: false,
+    rungs: [{ id: 1, kind: 'solid', y: START_Y, home: WORLD_WIDTH / 2, reach: 0, phase: 0, width: 150, spring: false, landedAt: null }],
+    bases: [],
+    boosts: [],
+    hazards: [],
     projectiles: [],
-    shotCooldown: 0,
-    jetpackUntil: 0,
-    nextId: 11,
-    nextPlatformY: 614,
-    lastPlatformX: 126,
-    lastPlatformWidth: 104,
-    lastEvent: 'none',
-    pickupStreak: 0,
-    lastPickupAt: -10,
-    pickupEvents: [],
+    shotPause: 0,
+    boostUntil: 0,
+    graceUntil: 0,
+    nextTorpedoAt: null,
+    torpedoes: 0,
+    cleared: 0,
+    dodged: 0,
+    section: 0,
+    goals: goalsFor(0),
+    goalsMet: 0,
+    endedBy: null,
+    events: [],
+    nextId: 2,
+    builder: { rng: start, y: START_Y, x: WORLD_WIDTH / 2, before: WORLD_WIDTH / 2, width: 150, gap: 0, unsure: false, still: true, section: 0, count: 0, sinceOwn: 0, calm: 0, sinceBoost: 0, clearUntil: 0, nextGap: 0, letters: [], boosted: false },
   };
-  populateAhead(state);
+  // A small seed gives a run of small numbers until the generator has turned over a few times.
+  for (let i = 0; i < 8; i++) random(state.builder);
+  populate(state);
   return state;
 }
 
-export function reset(state: GameState, seed = state.seed): GameState {
-  Object.assign(state, createGame(seed));
-  return state;
+function populate(state: GameState): void {
+  while (state.builder.y < state.cameraY + VIEW_HEIGHT * 1.65) build(state);
 }
+
+// ------------------------------------------------------------------- controls
 
 export function start(state: GameState): void {
   if (state.status === 'ready' || state.status === 'paused') state.status = 'playing';
 }
-
 export function pause(state: GameState): void {
   if (state.status === 'playing') state.status = 'paused';
 }
-
-export function setSteering(state: GameState, steering: number): void {
-  state.steering = steering < -0.1 ? -1 : steering > 0.1 ? 1 : 0;
+export function setSteering(state: GameState, direction: number): void {
+  state.steering = direction < -0.1 ? -1 : direction > 0.1 ? 1 : 0;
 }
-
+/** Go to where a finger is, or nowhere in particular when it lifts. */
+export function follow(state: GameState, x: number | null): void {
+  state.target = x === null ? null : clamp(x, 0, WORLD_WIDTH);
+}
 export function fire(state: GameState): boolean {
-  if (state.status !== 'playing' || state.shotCooldown > 0) return false;
-  state.projectiles.push({
-    id: nextId(state),
-    x: state.player.x,
-    y: state.player.y + state.player.height + 4,
-    vy: PHYSICS.projectileSpeed,
-    alive: true,
-  });
-  state.shotCooldown = PHYSICS.shotCooldown;
-  state.lastEvent = 'shot';
+  if (state.status !== 'playing' || state.shotPause > 0) return false;
+  state.projectiles.push({ id: state.nextId++, x: state.player.x, y: state.player.y + PHYSICS.height + 4, alive: true });
+  state.shotPause = PHYSICS.shotPause;
   return true;
 }
 
-function wrappedCentres(x: number): readonly number[] {
-  return [x, x - WORLD_WIDTH, x + WORLD_WIDTH];
+// ------------------------------------------------------------------ questions
+
+export function rungX(rung: Rung, time: number): number {
+  return rung.reach ? rung.home + Math.sin(time * 1.15 + rung.phase) * rung.reach : rung.home;
+}
+const BUBBLE_TURN = 2.7;
+const BUBBLE_OPEN = 1.85;
+/** 1 while a bubble is open, falling to 0 as it closes, which is the warning. */
+export function bubbleOpenness(rung: Rung, time: number): number {
+  const t = (time + rung.id * 0.37) % BUBBLE_TURN;
+  return t < BUBBLE_OPEN ? Math.min(1, t / 0.18, (BUBBLE_OPEN - t) / 0.5) : 0;
+}
+export function bubbleIsOpen(rung: Rung, time: number): boolean {
+  return bubbleOpenness(rung, time) > 0;
+}
+export function isBoosting(state: GameState): boolean {
+  return state.status === 'playing' && state.time < state.boostUntil;
+}
+const holds = (rung: Rung, time: number) =>
+  rung.kind === 'false-start' ? rung.landedAt === null : rung.kind !== 'bubble' || bubbleIsOpen(rung, time);
+
+/** The short way round: the left and right edges are the same place. */
+const across = (a: number, b: number) => {
+  const d = Math.abs(a - b) % WORLD_WIDTH;
+  return Math.min(d, WORLD_WIDTH - d);
+};
+const touching = (ax: number, ay: number, bx: number, by: number, reach: number) => across(ax, bx) ** 2 + (ay - by) ** 2 <= reach * reach;
+
+// ---------------------------------------------------------------- consequences
+
+function advanceGoal(state: GameState, kind: GoalKind): void {
+  const goal = state.goals.find((item) => item.kind === kind)!;
+  if (goal.met) return;
+  goal.done += 1;
+  if (goal.done < goal.target) return;
+  goal.met = true;
+  state.goalsMet += 1;
+  state.bonus += 300;
+  state.events.push({ type: 'goal', goal });
 }
 
-function playerOverlapsRange(state: GameState, left: number, right: number): boolean {
-  const half = state.player.width * 0.42; // slightly forgiving landing/collision footprint
-  return wrappedCentres(state.player.x).some((x) => x + half >= left && x - half <= right);
+function clear(state: GameState, hazard: Hazard): void {
+  hazard.alive = false;
+  state.cleared += 1;
+  state.bonus += 100;
+  state.events.push({ type: 'clear', hazard: hazard.kind, x: hazard.x, y: hazard.y });
+  if (hazard.kind === 'lesion') advanceGoal(state, 'lesions');
 }
 
-function circlesOverlap(
-  ax: number,
-  ay: number,
-  ar: number,
-  bx: number,
-  by: number,
-  br: number
-): boolean {
-  const dy = ay - by;
-  return wrappedCentres(ax).some((x) => {
-    const dx = x - bx;
-    return dx * dx + dy * dy <= (ar + br) * (ar + br);
-  });
-}
-
-function activePlatform(state: GameState, platform: Platform): boolean {
-  if (platform.removed) return false;
-  if (platform.disappearAt !== null && state.time >= platform.disappearAt) return false;
+/** A mistake. A cap mends it; without one the run is over. */
+function mistake(state: GameState, cause: Cause): boolean {
+  if (state.capReady) {
+    state.capReady = false;
+    state.graceUntil = state.time + 1.4;
+    state.player.vy = cause === 'fall' ? 1120 : PHYSICS.jumpVelocity;
+    if (cause === 'fall') state.player.y = Math.max(state.player.y, state.cameraY + 2);
+    state.events.push({ type: 'save', cause });
+    return false;
+  }
+  state.status = 'over';
+  state.endedBy = cause;
+  state.steering = 0;
+  state.target = null;
+  state.events.push({ type: 'over', cause });
   return true;
 }
 
-function updatePlatforms(state: GameState, dt: number): void {
-  for (const platform of state.platforms) {
-    if (platform.kind !== 'moving' || platform.removed) continue;
-    platform.x += platform.vx * dt;
-    if (platform.x <= 0) {
-      platform.x = 0;
-      platform.vx = Math.abs(platform.vx);
-    } else if (platform.x + platform.width >= WORLD_WIDTH) {
-      platform.x = WORLD_WIDTH - platform.width;
-      platform.vx = -Math.abs(platform.vx);
-    }
+// ----------------------------------------------------------------------- step
+
+function land(state: GameState, from: number): void {
+  const { player } = state;
+  if (player.vy > 0) return;
+  const foot = PHYSICS.width * 0.42;
+  let hit: Rung | null = null;
+  for (const rung of state.rungs) {
+    if (from < rung.y || player.y > rung.y || !holds(rung, state.time)) continue;
+    if (across(player.x, rungX(rung, state.time)) > rung.width / 2 + foot) continue;
+    if (!hit || rung.y > hit.y) hit = rung;
   }
+  if (!hit) return;
+  player.y = hit.y;
+  player.vy = hit.spring ? PHYSICS.springVelocity : PHYSICS.jumpVelocity;
+  hit.landedAt = state.time;
+  if (hit.kind === 'bead') {
+    // A bead is round: its shoulders throw the climber off to the side.
+    let off = player.x - hit.home;
+    if (Math.abs(off) > WORLD_WIDTH / 2) off -= Math.sign(off) * WORLD_WIDTH;
+    player.vx = clamp(player.vx + clamp(off / (hit.width / 2), -1, 1) * 230, -PHYSICS.maxSpeed, PHYSICS.maxSpeed);
+    state.slideUntil = state.time + 0.22;
+    advanceGoal(state, 'beads');
+  }
+  state.events.push({ type: 'bounce', rung: hit.kind, spring: hit.spring, x: player.x, y: hit.y });
 }
 
-function landOnPlatform(state: GameState, previousY: number): Platform | null {
-  if (state.player.vy > 0) return null;
-  const candidates = state.platforms
-    .filter(
-      (platform) =>
-        activePlatform(state, platform) &&
-        previousY >= platform.y &&
-        state.player.y <= platform.y &&
-        playerOverlapsRange(state, platform.x, platform.x + platform.width)
-    )
-    .sort((a, b) => b.y - a.y);
-  const platform = candidates[0];
-  if (!platform) return null;
-
-  state.player.y = platform.y;
-  state.player.vy = platform.spring ? PHYSICS.springVelocity : PHYSICS.jumpVelocity;
-  state.lastEvent = platform.spring ? 'spring' : 'jump';
-  if (platform.kind === 'breakable') platform.removed = true;
-  if (platform.kind === 'disappearing' && platform.disappearAt === null) {
-    platform.disappearAt = state.time + 0.48;
-  }
-  return platform;
+function collect(state: GameState): void {
+  const { player } = state;
+  const y = player.y + 22;
+  state.bases = state.bases.filter((item) => {
+    if (!touching(player.x, y, item.x, item.y, 30)) return true;
+    state.streak = state.time - state.lastBaseAt <= 3 ? Math.min(5, state.streak + 1) : 1;
+    state.lastBaseAt = state.time;
+    const points = 20 + state.streak * 5;
+    state.bonus += points;
+    state.collected += 1;
+    state.sequence.push(item.base);
+    if (state.sequence.length > 60) state.sequence.shift();
+    state.events.push({ type: 'base', base: item.base, points, x: item.x, y: item.y });
+    advanceGoal(state, 'bases');
+    if (!state.capReady && ++state.charge >= BASES_PER_CAP) {
+      state.charge = 0;
+      state.capReady = true;
+      state.events.push({ type: 'cap' });
+    }
+    return false;
+  });
+  state.boosts = state.boosts.filter((item) => {
+    if (!touching(player.x, y, item.x, item.y, 32)) return true;
+    state.boostUntil = state.time + PHYSICS.boostSeconds;
+    // The climber comes out of a boost blind, so nothing hurts for a moment after it.
+    state.graceUntil = state.boostUntil + 0.7;
+    state.bonus += 50;
+    state.events.push({ type: 'boost', x: item.x, y: item.y });
+    return false;
+  });
 }
 
-function collectEntities(state: GameState): void {
-  const centreY = state.player.y + state.player.height * 0.52;
-  for (const collectible of state.collectibles) {
-    if (collectible.collected) continue;
-    if (circlesOverlap(state.player.x, centreY, 16, collectible.x, collectible.y, 12)) {
-      collectible.collected = true;
-      state.sequence.push(collectible.base);
-      if (state.sequence.length > 16) state.sequence.shift();
-      state.pickupStreak = state.time - state.lastPickupAt <= 3 ? Math.min(5, state.pickupStreak + 1) : 1;
-      state.lastPickupAt = state.time;
-      const points = 25 + (state.pickupStreak - 1) * 5;
-      state.bonus += points;
-      state.pickupEvents.push({ base: collectible.base, points, x: collectible.x, y: collectible.y });
-      state.lastEvent = 'collect';
-    }
-  }
-  for (const powerUp of state.powerUps) {
-    if (powerUp.collected) continue;
-    if (circlesOverlap(state.player.x, centreY, 17, powerUp.x, powerUp.y, 15)) {
-      powerUp.collected = true;
-      state.jetpackUntil = state.time + PHYSICS.jetpackDuration;
-      state.player.vy = PHYSICS.jetpackVelocity;
-      state.bonus += 75;
-      state.lastEvent = 'jetpack';
-    }
-  }
+function sendTorpedoes(state: GameState): void {
+  const { index, lap } = chapterAt(metresAt(state.player.y));
+  const own = CHAPTERS[index].hazard === 'torpedo';
+  if (!own && lap === 0) { state.nextTorpedoAt = null; return; }
+  const hard = hardness(state.section);
+  const wait = (own ? 3 - 0.9 * hard : 7.5 - 2 * hard) * (0.85 + chance(state.seed, state.torpedoes) * 0.3);
+  if (state.nextTorpedoAt === null) state.nextTorpedoAt = state.time + wait * 0.6;
+  if (state.time < state.nextTorpedoAt || isBoosting(state)) return;
+  state.torpedoes += 1;
+  state.nextTorpedoAt = state.time + wait;
+  const x = state.player.x;
+  state.hazards.push({ id: state.nextId++, kind: 'torpedo', x, y: state.cameraY - 30, phase: 0, rate: 0, rises: state.time + TORPEDO_WARNING, alive: true });
+  state.events.push({ type: 'warn', x });
 }
 
-function updateEnemies(state: GameState, dt: number): boolean {
-  const playerCentreY = state.player.y + state.player.height / 2;
-  for (const enemy of state.enemies) {
-    if (!enemy.alive) continue;
-    enemy.x += enemy.vx * dt;
-    if (enemy.x - enemy.width / 2 <= 0) {
-      enemy.x = enemy.width / 2;
-      enemy.vx = Math.abs(enemy.vx);
-    } else if (enemy.x + enemy.width / 2 >= WORLD_WIDTH) {
-      enemy.x = WORLD_WIDTH - enemy.width / 2;
-      enemy.vx = -Math.abs(enemy.vx);
-    }
-    if (
-      circlesOverlap(
-        state.player.x,
-        playerCentreY,
-        Math.min(state.player.width, state.player.height) * 0.4,
-        enemy.x,
-        enemy.y,
-        enemy.width * 0.42
-      )
-    ) {
-      if (state.time < state.jetpackUntil) {
-        enemy.alive = false;
-        state.bonus += 100;
-        state.lastEvent = 'enemy';
-      } else {
-        state.status = 'over';
-        state.lastEvent = 'over';
-        return true;
+/** Moves the hazards. Returns whether one of them ended the run. */
+function meetHazards(state: GameState, dt: number): boolean {
+  const { player } = state;
+  const y = player.y + PHYSICS.height / 2;
+  for (const hazard of state.hazards) {
+    if (!hazard.alive) continue;
+    if (hazard.kind === 'crosser' && hazard.rate) {
+      const span = WORLD_WIDTH - HAZARD_RADIUS * 2;
+      const t = (hazard.phase + (state.time * hazard.rate) / span) % 2;
+      hazard.x = HAZARD_RADIUS + span * (t < 1 ? t : 2 - t);
+    } else if (hazard.kind === 'torpedo') {
+      if (state.time < hazard.rises) hazard.y = state.cameraY - 30;
+      else hazard.y += PHYSICS.torpedoSpeed * dt;
+      if (!hazard.passed && hazard.y > player.y + 100) {
+        hazard.passed = true;
+        state.dodged += 1;
+        advanceGoal(state, 'torpedoes');
       }
+      if (hazard.y > state.cameraY + VIEW_HEIGHT + 80) { hazard.alive = false; continue; }
     }
+    if (!touching(player.x, y, hazard.x, hazard.y, 15 + HAZARD_RADIUS * 0.85)) continue;
+    if (state.time < Math.max(state.boostUntil, state.graceUntil)) { clear(state, hazard); continue; }
+    if (hazard.kind !== 'torpedo' && player.vy < 0 && player.y > hazard.y) {
+      clear(state, hazard);
+      player.vy = PHYSICS.jumpVelocity;
+      continue;
+    }
+    if (mistake(state, hazard.kind)) return true;
+    clear(state, hazard);
   }
   return false;
 }
 
-function updateProjectiles(state: GameState, dt: number): void {
-  for (const projectile of state.projectiles) {
-    if (!projectile.alive) continue;
-    projectile.y += projectile.vy * dt;
-    for (const enemy of state.enemies) {
-      if (!enemy.alive) continue;
-      if (circlesOverlap(projectile.x, projectile.y, 5, enemy.x, enemy.y, enemy.width * 0.45)) {
-        projectile.alive = false;
-        enemy.alive = false;
-        state.bonus += 100;
-        state.lastEvent = 'enemy';
-        break;
-      }
+function moveShots(state: GameState, dt: number): void {
+  for (const shot of state.projectiles) {
+    const from = shot.y;
+    shot.y += PHYSICS.shotSpeed * dt;
+    for (const hazard of state.hazards) {
+      if (!hazard.alive || across(shot.x, hazard.x) > HAZARD_RADIUS + 5) continue;
+      if (hazard.y + HAZARD_RADIUS < from || hazard.y - HAZARD_RADIUS > shot.y) continue;
+      shot.alive = false;
+      clear(state, hazard);
+      break;
     }
-    if (projectile.y > state.cameraY + VIEW_HEIGHT + 100) projectile.alive = false;
+    if (shot.y > state.cameraY + VIEW_HEIGHT + 60) shot.alive = false;
   }
 }
 
-function cullBehind(state: GameState): void {
-  const floor = state.cameraY - CULL_MARGIN;
-  state.platforms = state.platforms.filter((platform) => platform.y >= floor);
-  state.collectibles = state.collectibles.filter((item) => !item.collected && item.y >= floor);
-  state.powerUps = state.powerUps.filter((item) => !item.collected && item.y >= floor);
-  state.enemies = state.enemies.filter((enemy) => enemy.alive && enemy.y >= floor);
-  state.projectiles = state.projectiles.filter(
-    (projectile) => projectile.alive && projectile.y >= floor
-  );
-}
-
-/** Advance the simulation by `dt` seconds. Mutates and returns `state`. */
+/** Moves the game on by `dt` seconds. */
 export function step(state: GameState, dt: number): GameState {
   if (state.status !== 'playing') return state;
-  const frame = clamp(dt, 0, 1 / 30);
-  state.time += frame;
-  state.lastEvent = 'none';
-  state.pickupEvents = [];
-  state.shotCooldown = Math.max(0, state.shotCooldown - frame);
+  const time = clamp(dt, 0, 1 / 30);
+  const { player } = state;
+  state.time += time;
+  state.events = [];
+  state.shotPause = Math.max(0, state.shotPause - time);
 
-  const targetVx = state.steering * PHYSICS.maxHorizontalSpeed;
-  const rate = state.steering === 0 ? PHYSICS.horizontalDrag : PHYSICS.horizontalAcceleration;
-  if (state.player.vx < targetVx)
-    state.player.vx = Math.min(targetVx, state.player.vx + rate * frame);
-  else if (state.player.vx > targetVx)
-    state.player.vx = Math.max(targetVx, state.player.vx - rate * frame);
-  state.player.x = (state.player.x + state.player.vx * frame + WORLD_WIDTH) % WORLD_WIDTH;
+  const wanted = state.target === null ? state.steering * PHYSICS.maxSpeed : clamp((state.target - player.x) * 11, -PHYSICS.maxSpeed, PHYSICS.maxSpeed);
+  const rate = state.time < state.slideUntil ? 500 : wanted === 0 ? PHYSICS.drag : PHYSICS.acceleration;
+  player.vx += clamp(wanted - player.vx, -rate * time, rate * time);
+  player.x = (((player.x + player.vx * time) % WORLD_WIDTH) + WORLD_WIDTH) % WORLD_WIDTH;
 
-  updatePlatforms(state, frame);
-  const previousY = state.player.y;
-  if (state.time < state.jetpackUntil) {
-    state.player.vy = PHYSICS.jetpackVelocity;
-  } else {
-    state.player.vy = Math.max(PHYSICS.terminalVelocity, state.player.vy + PHYSICS.gravity * frame);
+  const from = player.y;
+  const boosting = isBoosting(state);
+  player.vy = boosting ? PHYSICS.boostVelocity : Math.max(-PHYSICS.fastestFall, player.vy - PHYSICS.gravity * time);
+  player.y += player.vy * time;
+  if (!boosting) land(state, from);
+
+  collect(state);
+  sendTorpedoes(state);
+  if (meetHazards(state, time)) return state;
+  moveShots(state, time);
+
+  state.top = Math.max(state.top, player.y);
+  state.height = Math.floor(metresAt(state.top));
+  const at = chapterAt(state.height);
+  if (at.section > state.section) {
+    if (at.lap > chapterAt(state.section * CHAPTER_METRES).lap) state.goals = goalsFor(at.lap);
+    state.section = at.section;
+    state.events.push({ type: 'chapter', index: at.index, lap: at.lap });
   }
-  state.player.y += state.player.vy * frame;
-  if (state.time >= state.jetpackUntil) landOnPlatform(state, previousY);
+  state.cameraY = Math.max(state.cameraY, player.y - VIEW_HEIGHT * 0.5);
+  populate(state);
 
-  collectEntities(state);
-  if (updateEnemies(state, frame)) return state;
-  updateProjectiles(state, frame);
-
-  state.maxHeight = Math.max(state.maxHeight, state.player.y);
-  state.height = Math.max(0, Math.floor((state.maxHeight - START_Y) / 5));
-  state.difficulty = difficultyForHeight(state.height);
+  if (player.y + PHYSICS.height < state.cameraY - 20 && !mistake(state, 'fall')) state.cameraY = Math.min(state.cameraY, player.y);
   state.score = state.height + state.bonus;
 
-  const desiredCamera = state.player.y - VIEW_HEIGHT * CAMERA_PLAYER_LINE;
-  state.cameraY = Math.max(state.cameraY, desiredCamera, 0);
-  populateAhead(state);
-  cullBehind(state);
-
-  if (state.player.y + state.player.height < state.cameraY - 32) {
-    state.status = 'over';
-    state.steering = 0;
-    state.lastEvent = 'over';
-  }
+  const floor = state.cameraY - 220;
+  state.rungs = state.rungs.filter((item) => item.y >= floor);
+  state.bases = state.bases.filter((item) => item.y >= floor);
+  state.boosts = state.boosts.filter((item) => item.y >= floor);
+  state.hazards = state.hazards.filter((item) => item.alive && item.y >= floor);
+  state.projectiles = state.projectiles.filter((item) => item.alive);
   return state;
-}
-
-export function isJetpackActive(state: GameState): boolean {
-  return state.status === 'playing' && state.time < state.jetpackUntil;
 }

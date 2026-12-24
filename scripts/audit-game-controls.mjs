@@ -20,7 +20,7 @@ const list = (name, fallback) => (process.env[name] ?? fallback).split(',').map(
 /** `start` is the key a new visitor presses; `move` are keys still being pressed when a run ends. */
 const games = [
   { slug: 'dino-run', api: '__dinoRun', canvas: '[data-dino-canvas]', start: ' ', move: ['ArrowUp', 'ArrowDown', 'w'], restart: '[data-dino-restart]', frame: true, goals: 3 },
-  { slug: 'genome-jumper', api: '__genomeJumper', canvas: '[data-jumper-canvas]', start: ' ', move: ['ArrowLeft', 'd'], restart: '[data-jumper-restart]', frame: true },
+  { slug: 'genome-jumper', api: '__genomeJumper', canvas: '[data-jumper-canvas]', start: ' ', move: ['ArrowLeft', 'd'], restart: '[data-jumper-restart]', frame: true, goals: 4 },
   { slug: 'proofreader', api: '__proofreader', canvas: '[data-proof-canvas]', start: 'Enter', move: ['w', 'ArrowLeft', 'f'], restart: '[data-proof-restart]', frame: true, webgl: true },
   { slug: 'proofreader-classic', api: '__proofreaderClassic', canvas: '[data-proofclassic-canvas]', start: ' ', move: ['w', 'ArrowLeft', 'f'], restart: '[data-proofclassic-restart]', frame: true },
   { slug: 'snake', api: '__snake', canvas: '[data-snake-canvas]', start: 'ArrowUp', move: ['ArrowUp', 'w'], restart: '[data-snake-restart]', frame: true },

@@ -21,8 +21,9 @@ import {
 } from '../lib/dino';
 import { setButtonLabel, setLabel } from '../lib/domLabel';
 import { restartsRun } from '../lib/gameInput';
-import { BASE_COLORS, createDinoArt, type Note, type Spark, type View } from './dinoArt';
+import { createDinoArt, type Note, type Spark, type View } from './dinoArt';
 import { createGameCard, type CardView } from './gameCard';
+import { BASE_COLORS } from './paperArt';
 
 interface DinoRunTestApi {
   state: () => DinoState;

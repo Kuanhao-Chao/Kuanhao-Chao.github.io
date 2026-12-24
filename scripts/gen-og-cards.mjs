@@ -433,7 +433,7 @@ game('minesweeper', 'Minesweeper', 'Logic puzzle', 'Minesweeper', 'Clear the min
 game('chinese-chess', 'ChineseChess', 'Board game', 'Chinese Chess (Xiangqi)', 'Play a friend or the computer, with every move checked and written down.');
 game('snake', 'Snake', 'Arcade', 'Snake', 'A nucleotide serpent collects DNA bases in six pixel-art gardens.');
 game('dino-run', 'DinoRun', 'Runner', 'Dino Run', 'Run along a gene from promoter to poly-A tail: jump the blocks, duck the arches, leap the gaps.');
-game('genome-jumper', 'GenomeJumper', 'Endless jumper', 'Genome Jumper', 'Climb chromatin platforms and collect ribonucleotides as you go.');
+game('genome-jumper', 'GenomeJumper', 'Endless jumper', 'Genome Jumper', 'Climb a gene as a small RNA polymerase, through four chapters that each change the rules.');
 game('jetpack-joyride', 'JetpackJoyride', 'Arcade', 'Jetpack Joyride', 'Fly through six pixel-art routes, dodge the hazards and collect bases.');
 game('100-floor-descent', 'FloorDescent', 'Platform game', '100-Floor Descent', 'Drop from platform to platform down a cave, in English or Traditional Chinese.');
 game('crispr-commander', 'CrisprCommander', 'Molecular arcade', 'CRISPR Commander', 'Match the PAM, choose Cas9 or Cas12a, and cut viral DNA to protect the cell.');

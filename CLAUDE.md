@@ -3389,6 +3389,10 @@ that the audits drive. December 2026 gave Dino Run, Genome Jumper and the four `
   accessible name. `setLabel` on the button itself replaces everything in it, icon included.
 - **The start, pause and result cards are page text**, never drawn on the canvas, so they follow all six
   themes and a screen reader can read them.
+- **Dino Run and Genome Jumper draw with one kit**, `src/scripts/paperArt.ts`: each place is one hue mixed
+  over the page's own background, and coral, amber and plum are kept for what can end a run. The two logos
+  use the same outlines as the characters. `docs/dino-run.md` and `docs/genome-jumper.md` hold the rules
+  each game promises, and their tests play whole runs to check them.
 
 ### Other non-obvious things
 - **KaTeX stays on 0.16, and 0.19 is not an upgrade this repo can take alone.** 0.19 renames its

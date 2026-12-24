@@ -136,3 +136,12 @@
 .game-page .game-focus-view > :is(.game-below, .game-status) { display: none; }
 .game-focus-view .game-stage > canvas { max-height: none; }
 @media (max-height: 500px) { .game-focus-view > .game-frame { --game-chrome: 5.5rem; } }
+/* A tall board on a phone held sideways is small: its card keeps the title, the result and the buttons. */
+@media (max-height: 500px) {
+  @container game-frame (max-width: 20rem) {
+    .game-goals, .game-card .game-tip, .game-card .game-keys { display: none; }
+    .game-card p { font-size: .82rem; }
+    .game-facts { gap: .9rem; }
+    .game-facts dd { font-size: 1rem; }
+  }
+}
