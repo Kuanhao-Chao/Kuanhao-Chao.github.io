@@ -1,5 +1,7 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
+import GameCard from '../../components/games/GameCard.astro';
 import GameTools from '../../components/games/GameTools.astro';
 import Icon from '../../components/Icon.astro';
 import DinoRunLogo from '../../components/games/DinoRunLogo.astro';
@@ -21,91 +23,63 @@ const gameLd = {
 };
 ---
 
-<PageLayout
+<GameLayout
   title="Dino Run"
-  eyebrow="Side project"
-  lead="A fast browser runner built in this site's style: sprint along a genomic sequence track, jump over mutation variant blocks, duck under splice arches, and keep the reading frame moving."
+  lead="Sprint along a genomic track: jump the blocks, duck the splice arches, and keep the reading frame moving."
   image="/og/games/dino-run.jpg"
   description="Dino Run — a mobile-friendly browser runner by Kuan-Hao Chao, with a subtle genomics riff and responsive canvas gameplay."
-  width="wide"
 >
+  <DinoRunLogo slot="logo" size={42} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
 
   <section class="dino" data-game-root aria-label="Dino Run game">
-    <GameTools />
-    <div class="dino-header-card">
-      <DinoRunLogo size={58} />
-      <div class="dino-header-info">
-        <h2 class="dino-header-title">Feathered genomic expedition</h2>
-        <p class="dino-header-subtitle">Jump blocks, duck arches, and find your rhythm. A playful genomics riff, not a biological simulation.</p>
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current run">
+          <div class="game-stat"><span>Distance</span><strong><span data-dino-score>0</span> bp</strong></div>
+          <div class="game-stat"><span>Best</span><strong><span data-dino-best>0</span> bp</strong></div>
+          <div class="game-stat game-stat--extra"><span>Speed</span><strong data-dino-speed>310</strong></div>
+        </div>
+        <div class="game-bar-actions">
+          <GameBarButton icon="pause" activeIcon="play" label="Pause" data-dino-pause disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-dino-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-dino-restart />
+        </div>
+      </div>
+      <div class="game-stage">
+        <canvas
+          data-dino-canvas
+          data-game-board
+          tabindex="0"
+          role="img"
+          aria-label="Dino Run game board. Jump over low blocks and duck under high arches."
+        ></canvas>
+        <GameCard title="Ready to run?" detail="Jump the blocks. Duck the arches." primary="Start">
+          <Fragment slot="keyboard"><kbd>Space</kbd> or <kbd>↑</kbd> jumps · <kbd>↓</kbd> ducks · <kbd>P</kbd> pauses</Fragment>
+          <Fragment slot="touch">Tap or swipe up to jump. Swipe down, or hold Duck, to duck.</Fragment>
+        </GameCard>
+      </div>
+      <div class="game-touch">
+        <button type="button" class="game-btn" data-dino-duck><Icon name="arrow-down" size={16} /> Duck</button>
+        <button type="button" class="game-btn" data-dino-jump><Icon name="arrow-up" size={16} /> Jump</button>
       </div>
     </div>
 
-    <div class="dino-hud">
-      <div class="dino-stats">
-        <div class="stat">
-          <span class="stat-label">Distance</span>
-          <span class="stat-value"
-            ><span data-dino-score>0</span><span class="stat-unit">bp</span></span
-          >
-        </div>
-        <div class="stat">
-          <span class="stat-label">Best</span>
-          <span class="stat-value"
-            ><span data-dino-best>0</span><span class="stat-unit">bp</span></span
-          >
-        </div>
-        <div class="stat">
-          <span class="stat-label">Speed</span>
-          <span class="stat-value"
-            ><span data-dino-speed>310</span><span class="stat-unit">u/s</span></span
-          >
-        </div>
-      </div>
-
-      <div class="dino-controls" aria-label="Dino Run controls">
-        <select data-dino-mode aria-label="Dino Run mode"><option value="ranked">Classic</option><option value="practice">Practice · unranked</option></select>
-        <button type="button" class="game-btn game-btn--jump" data-dino-jump>
-          <Icon name="arrow-up" size={16} />
-          <span>Jump</span>
-        </button>
-        <button type="button" class="game-btn game-btn--duck" data-dino-duck>
-          <Icon name="arrow-down" size={16} />
-          <span>Duck</span>
-        </button>
-        <button type="button" class="game-btn" data-dino-pause disabled aria-label="Pause">
-          <Icon name="pause" size={16} />
-          <span data-button-label>Pause</span>
-        </button>
-        <button type="button" class="game-btn" data-dino-restart>
-          <Icon name="rotate-ccw" size={16} />
-          <span>Restart</span>
-        </button>
-        <button type="button" class="game-btn" data-dino-sound aria-pressed="false">Sound off</button>
-      </div>
-    </div>
-    <div class="dino-extra-controls">
-      <button type="button" class="game-btn" data-dino-retry-seed>Retry same seed</button>
-      <button type="button" class="game-btn" data-dino-share>Copy challenge</button>
-    </div>
-
-    <div class="dino-board">
-      <canvas
-        data-dino-canvas
-        role="img"
-        aria-label="Dino Run game board. Jump over low blocks and duck under high arches."
-      ></canvas>
-    </div>
-
-    <p class="dino-status" data-dino-status role="status" aria-live="polite">
-      Ready — tap, Space, or Jump to start
+    <p class="game-status" data-dino-status role="status" aria-live="polite">
+      Ready when you are.
     </p>
+    <div class="game-actions">
+      <select data-dino-mode aria-label="Dino Run mode"><option value="ranked">Classic</option><option value="practice">Practice · unranked</option></select>
+      <button type="button" class="game-btn" data-dino-retry-seed>Same course again</button>
+      <button type="button" class="game-btn" data-dino-share>Copy challenge</button>
+      <GameTools />
+    </div>
 
-    <details class="dino-help">
+    <details class="game-help game-below">
       <summary>How to Play & Controls</summary>
       <div class="help-grid muted">
         <p>
-          <strong>Jump:</strong> Press <code>Space</code>, <code>↑</code>, or <code>W</code>. On mobile touch screens, tap or swipe up.
+          <strong>Jump:</strong> Press <code>Space</code>, <code>↑</code>, or <code>W</code>. On mobile touch screens, tap the board, swipe up, or use the Jump button.
         </p>
         <p><strong>Rhythm & fairness:</strong> A jump pressed within 120 ms before landing is buffered. Spacing includes a full jump and recovery time even at maximum speed. Practice is gentler and does not update your classic best. Copy a challenge to replay the same seeded course.</p>
         <p><strong>Genomics riff:</strong> Variant blocks, tandem-repeat stacks, splice-site arches and “bp” distance are playful metaphors. Mutations are not inherently harmful obstacles, and the dinosaur is an illustration, not a paleontological reconstruction.</p>
@@ -121,7 +95,7 @@ const gameLd = {
       </div>
     </details>
   </section>
-</PageLayout>
+</GameLayout>
 
 <script>
   import { initDinoRun, type DinoRunController } from '../../scripts/dino';
@@ -144,232 +118,6 @@ const gameLd = {
 </script>
 
 <style>
-  .dino { max-width: 960px; margin-inline: auto; }
-  .dino-extra-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .dino-controls select { min-height: 44px; border: 1px solid var(--color-rule); border-radius: .5rem; background: var(--color-surface); color: var(--color-ink); }
-  @media (max-width: 600px) { .dino-board { aspect-ratio: 8 / 7 !important; } }
-  .dino {
-    max-width: 60rem;
-    margin-inline: auto;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    box-sizing: border-box;
-  }
-
-  .dino-header-card {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .dino-header-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .dino-header-title {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    margin: 0;
-  }
-
-  .dino-header-subtitle {
-    font-size: 0.8rem;
-    color: var(--color-muted);
-    margin: 0;
-  }
-
-  .dino-hud {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .dino-stats {
-    display: flex;
-    gap: clamp(1rem, 4vw, 2rem);
-  }
-
-  .stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .stat-label {
-    font-size: var(--fs-meta, 0.75rem);
-    letter-spacing: var(--tracking-meta, 0.05em);
-    text-transform: uppercase;
-    color: var(--color-muted);
-    font-weight: 600;
-  }
-
-  .stat-value {
-    font-family: var(--font-mono, monospace);
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .stat-unit {
-    font-size: 0.75em;
-    font-weight: 500;
-    color: var(--color-muted);
-    margin-left: 2px;
-  }
-
-  .dino-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .game-btn {
-    min-height: 44px;
-    padding: 0.5em 1em;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: var(--fs-small, 0.85rem);
-    font-weight: 600;
-    line-height: 1;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    transition: all 0.15s ease;
-    box-sizing: border-box;
-  }
-
-  .game-btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .game-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .game-btn:disabled {
-    opacity: 0.42;
-    cursor: default;
-  }
-
-  .game-btn--jump {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-on-accent, #ffffff);
-  }
-
-  .game-btn--jump:hover:not(:disabled) {
-    background: var(--color-accent-dark, #13582f);
-    border-color: var(--color-accent-dark, #13582f);
-    color: var(--color-on-accent, #ffffff);
-  }
-
-  .dino-board {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    margin-inline: auto;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-lg, 12px);
-    background: var(--color-surface);
-    overflow: hidden;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    box-sizing: border-box;
-  }
-
-  .dino-board canvas {
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-    user-select: none;
-    display: block;
-  }
-
-  .dino-status {
-    overflow-wrap: anywhere;
-    min-height: 1.4em;
-    text-align: center;
-    font-size: var(--fs-small, 0.85rem);
-    color: var(--color-ink);
-    margin: 0;
-  }
-
-  .dino-help {
-    margin-top: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .dino-help summary {
-    color: var(--color-ink);
-    font-size: var(--fs-small, 0.88rem);
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .help-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem 1.5rem;
-    padding-top: var(--space-3);
-    font-size: var(--fs-meta, 0.8rem);
-    line-height: 1.5;
-  }
-
-  .help-grid strong {
-    color: var(--color-ink);
-  }
-
-  @media (max-width: 620px) {
-    .dino-hud {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .dino-stats {
-      justify-content: space-between;
-    }
-
-    .dino-controls {
-      width: 100%;
-    }
-
-    .game-btn {
-      flex: 1;
-    }
-
-    .help-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .game-btn {
-      transition: none;
-    }
-  }
+  .dino .game-frame { --game-ratio: 2.2857; }
+  @media (max-width: 600px) { .dino .game-frame { --game-ratio: 1.1429; } }
 </style>

@@ -1,0 +1,13 @@
+---
+import Icon from '../Icon.astro';
+/** A control on the board's own bar: an icon and a word, or the icon alone on a phone. */
+interface Props {
+  icon: string;
+  /** Drawn instead while `aria-pressed` is true or `data-active` is "true". */
+  activeIcon?: string;
+  label: string;
+  [attribute: string]: unknown;
+}
+const { icon, activeIcon, label, ...rest } = Astro.props;
+---
+<button type="button" class="game-bar-btn" aria-label={label} {...rest}><Icon name={icon} size={18} class="game-icon" />{activeIcon && <Icon name={activeIcon} size={18} class="game-icon game-icon--active" />}<span data-button-label>{label}</span></button>

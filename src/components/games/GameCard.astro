@@ -1,0 +1,28 @@
+---
+/**
+ * The card over a board: ready, paused, or the result of a run. Real page text rather than canvas
+ * text, so it wraps, follows the theme, and can be read aloud. `src/scripts/gameCard.ts` fills it in.
+ */
+interface Props {
+  title: string;
+  detail: string;
+  primary: string;
+}
+const { title, detail, primary } = Astro.props;
+---
+<div class="game-overlay" data-game-card>
+  <div class="game-card">
+    <h2 data-game-card-title>{title}</h2>
+    <p data-game-card-detail>{detail}</p>
+    <dl class="game-facts" data-game-card-facts hidden></dl>
+    <p class="game-tip" data-game-card-tip hidden></p>
+    <div class="game-keys" data-game-card-keys>
+      <p class="game-keys-keyboard"><slot name="keyboard" /></p>
+      <p class="game-keys-touch"><slot name="touch" /></p>
+    </div>
+    <div class="game-card-actions">
+      <button type="button" class="game-btn game-btn--primary" data-game-again>{primary}</button>
+      <slot name="actions" />
+    </div>
+  </div>
+</div>

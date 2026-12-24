@@ -1,4 +1,26 @@
+import { boardInView, isGameKey } from '../lib/gameInput';
 import { setLabel } from '../lib/domLabel';
+
+/**
+ * With nothing focused, a key press belongs to <body>, which is outside every game, so on arrival
+ * Space used to scroll the page past the board it was meant to start. When the board is what the
+ * visitor is looking at, the press is handed to it instead. Games listen on their own root, so a key
+ * pressed in the search box or a menu never reaches one, and nothing here has to swallow it.
+ */
+function offerToBoard(event: KeyboardEvent, doc: Document, root: HTMLElement) {
+  const unfocused = event.target === doc.body || event.target === doc.documentElement;
+  if (!unfocused || event.defaultPrevented || !isGameKey(event) || doc.querySelector('dialog[open]')) return;
+  const board = root.querySelector<HTMLElement>('[data-game-board], canvas') ?? root;
+  if (!boardInView(board.getBoundingClientRect(), window.innerHeight)) return;
+  event.stopImmediatePropagation();
+  const { key, code, location, repeat, shiftKey } = event;
+  const used = !board.dispatchEvent(
+    new KeyboardEvent('keydown', { key, code, location, repeat, shiftKey, bubbles: true, cancelable: true })
+  );
+  if (!used) return; // The game has no use for it, so the page still scrolls.
+  event.preventDefault();
+  if (doc.activeElement === doc.body || !doc.activeElement) (board.tabIndex >= 0 ? board : root).focus({ preventScroll: true });
+}
 /** Browser adapter shared by games; gameplay stays in each game's engine. */
 export function mountGameTools(doc: Document) {
   const abort = new AbortController();
@@ -57,14 +79,9 @@ export function mountGameTools(doc: Document) {
       if (!(event.target instanceof Element) || event.target.closest('input,select,textarea,button,a')) return;
       root.focus({ preventScroll: true });
     }, { signal });
-    // Prevent global game hotkeys from consuming search, menus or unrelated page controls.
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && focused) { event.preventDefault(); exit(); return; }
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target) return;
-      if (target.closest('input,select,textarea,[contenteditable="true"]') || !root.contains(target)) {
-        if (/^(Arrow| |[wasdfcrp12]$)/i.test(event.key)) event.stopImmediatePropagation();
-      }
+      offerToBoard(event, doc, root);
     }, { capture: true, signal });
     cleanups.push(exit);
   });

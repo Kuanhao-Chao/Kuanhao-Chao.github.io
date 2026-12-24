@@ -17,7 +17,9 @@ import {
   type GameState,
 } from '../lib/genomeJumper';
 import { isDarkTheme } from '../lib/theme';
-import { setLabel } from '../lib/domLabel';
+import { setButtonLabel, setLabel } from '../lib/domLabel';
+import { restartsRun } from '../lib/gameInput';
+import { createGameCard, type CardView } from './gameCard';
 
 interface GenomeJumperTestApi {
   state: () => GameState;
@@ -69,7 +71,6 @@ interface Palette {
   springCoil: string;
   enemyBg: string;
   enemyBorder: string;
-  overlayBg: string;
 }
 
 interface Particle {
@@ -158,7 +159,6 @@ function readPalette(): Palette {
       springCoil: '#fbbf24',
       enemyBg: 'rgba(244, 63, 94, 0.22)',
       enemyBorder: '#f43f5e',
-      overlayBg: 'rgba(6, 13, 22, 0.90)',
     };
   }
 
@@ -188,7 +188,6 @@ function readPalette(): Palette {
     springCoil: '#d97706',
     enemyBg: 'rgba(225, 29, 72, 0.12)',
     enemyBorder: '#e11d48',
-    overlayBg: 'rgba(250, 250, 248, 0.92)',
   };
 }
 
@@ -220,6 +219,8 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   const freshSeed = () => fixedSeed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   const state = createGame(freshSeed());
   let best = readNumber(BEST_KEY);
+  let newBest = false;
+  let endedAt = 0;
   const legacy = readNumber('khc-genome-jumper-best');
   const legacyEl = root.querySelector('[data-jumper-legacy]');
   if (legacyEl && legacy) legacyEl.textContent = `Legacy rules best: ${legacy.toLocaleString()} · retained separately from pickup-streak scoring.`;
@@ -950,48 +951,6 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     ctx.restore();
   }
 
-  function drawOverlay() {
-    if (state.status === 'playing') return;
-    ctx.save();
-    ctx.fillStyle = palette.overlayBg;
-    roundedRect(width * 0.08, height * 0.34, width * 0.84, height * 0.28, 10);
-    ctx.fill();
-
-    ctx.strokeStyle = palette.rule;
-    ctx.lineWidth = 1;
-    roundedRect(width * 0.08, height * 0.34, width * 0.84, height * 0.28, 10);
-    ctx.stroke();
-
-    ctx.fillStyle = palette.ink;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `bold ${Math.max(20, Math.round(width * 0.062))}px sans-serif`;
-    const title =
-      state.status === 'ready'
-        ? 'Ready to Transcribe?'
-        : state.status === 'paused'
-          ? 'PAUSED'
-          : 'RUN COMPLETE';
-    ctx.fillText(title, width / 2, height * 0.42);
-
-    ctx.fillStyle = palette.muted;
-    ctx.font = `500 ${Math.max(13, Math.round(width * 0.036))}px monospace`;
-    const hint =
-      state.status === 'over'
-        ? `Height: ${state.height}m · Score: ${state.score}`
-        : state.status === 'paused'
-          ? 'Press P or Pause to resume'
-          : 'Tap board or press Enter / Space to jump';
-    ctx.fillText(hint, width / 2, height * 0.49);
-
-    if (state.status === 'over') {
-      ctx.fillStyle = palette.accent;
-      ctx.font = 'bold 12px monospace';
-      ctx.fillText('Press Enter or Restart to climb again', width / 2, height * 0.55);
-    }
-    ctx.restore();
-  }
-
   function render() {
     animTick = reducedMotion ? 0 : state.time * 2.4;
     const alpha = state.status === 'playing' ? Math.min(1, accumulator / FIXED_STEP) : 1;
@@ -1006,7 +965,6 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     drawPlayer();
     drawParticles();
     drawPopups();
-    drawOverlay();
   }
 
   function spawnParticles(event: GameState['lastEvent'], pickup?: GameState['pickupEvents'][number]) {
@@ -1104,14 +1062,33 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   // ---- HUD and state ----------------------------------------------------
   function statusMessage(): string {
     if (shareMessage) return shareMessage;
-    if (state.status === 'ready') return 'Tap the board or press Enter to start';
-    if (state.status === 'paused') return 'Paused — press P, Escape, or Pause to resume';
-    if (state.status === 'over') return `Run complete — ${state.height} m, ${state.score} points`;
+    if (state.status === 'ready') return 'Ready when you are.';
+    if (state.status === 'paused') return 'Paused';
+    if (state.status === 'over') return `Run over · ${state.height} m, ${state.score} points`;
     if (isJetpackActive(state)) return 'P-TEFb Jetpack active — mutation contact is safe';
     return `Steer toward the next rung · collect A/C/G/U · pickup streak ${state.pickupStreak}/5`;
   }
 
+  function cardView(): CardView | null {
+    if (state.status === 'playing') return null;
+    if (state.status === 'ready')
+      return { state: 'ready', title: 'Ready to climb?', detail: 'Steer from rung to rung. Collect bases, and fire at what blocks the way.', primary: 'Start' };
+    if (state.status === 'paused')
+      return { state: 'paused', title: 'Paused', detail: 'Resume when you are ready.', primary: 'Resume' };
+    return {
+      state: 'over',
+      title: newBest ? 'New best!' : 'Run over',
+      detail: '',
+      primary: 'Play again',
+      facts: [['Height', `${state.height} m`], ['Score', state.score.toLocaleString('en-US')], ['Best', best.toLocaleString('en-US')]],
+      tip: state.player.y < state.cameraY ? 'The view only climbs. Aim for a rung before you start to fall.' : 'Fire straight up at what blocks the way, or land on top of it.',
+    };
+  }
+
   function updateHud() {
+    if (state.status === 'over') endedAt ||= performance.now();
+    else endedAt = 0;
+    card.show(cardView());
     if (scoreEl) scoreEl.textContent = state.score.toLocaleString('en-US');
     if (heightEl) heightEl.textContent = `${state.height} m`;
     if (bestEl) bestEl.textContent = best.toLocaleString('en-US');
@@ -1130,7 +1107,7 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
       }
     }
     if (statusEl && statusEl.textContent !== statusMessage()) statusEl.textContent = statusMessage();
-    if (chapterEl) chapterEl.textContent = `${state.height < 150 ? '01 · Initiation' : state.height < 400 ? '02 · Elongation' : state.height < 800 ? '03 · Chromatin traffic' : '04 · Beyond the runway'} · illustrative chapters`;
+    if (chapterEl) chapterEl.textContent = `${state.height < 150 ? '01 · Initiation' : state.height < 400 ? '02 · Elongation' : state.height < 800 ? '03 · Chromatin traffic' : '04 · Beyond the runway'}`;
     if (boostEl) {
       boostEl.textContent = isJetpackActive(state)
         ? `P-TEFb Boost ${Math.max(0, state.jetpackUntil - state.time).toFixed(1)} s`
@@ -1138,20 +1115,24 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     }
     if (pauseBtn) {
       pauseBtn.disabled = state.status === 'ready' || state.status === 'over';
-      setLabel(pauseBtn, state.status === 'paused' ? 'Resume' : 'Pause');
+      setButtonLabel(pauseBtn, state.status === 'paused' ? 'Resume' : 'Pause');
+      pauseBtn.dataset.active = String(state.status === 'paused');
     }
-    if (fireBtn) fireBtn.disabled = state.status !== 'playing';
-    if (shareBtn) shareBtn.disabled = state.status !== 'over';
+    if (fireBtn) {
+      fireBtn.disabled = state.status !== 'playing';
+      fireBtn.hidden = state.status === 'over';
+    }
+    if (shareBtn) shareBtn.hidden = shareBtn.disabled = state.status !== 'over';
     if (soundBtn) {
-      setLabel(soundBtn, soundEnabled ? 'Sound on' : 'Sound off');
+      setButtonLabel(soundBtn, soundEnabled ? 'Sound on' : 'Sound off');
       soundBtn.setAttribute('aria-pressed', String(soundEnabled));
-      soundBtn.setAttribute('aria-label', soundEnabled ? 'Mute game sounds' : 'Enable game sounds');
     }
   }
 
   function recordBest() {
     if (state.score <= best) return;
     best = state.score;
+    newBest = true;
     writeStorage(BEST_KEY, String(best));
   }
 
@@ -1161,19 +1142,22 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     engineStart(state);
     accumulator = 0;
     lastFrame = 0;
+    canvas.focus({ preventScroll: true });
     updateHud();
     render();
   }
 
-  function restart() {
-    shareMessage = '';
+  function restart(seed = freshSeed()) {
     particles.length = 0;
     popups.length = 0;
-    reset(state, freshSeed());
-    previousPlayer = { x: state.player.x, y: state.player.y }; previousCamera = 0;
+    newBest = false;
+    reset(state, seed);
+    previousPlayer = { x: state.player.x, y: state.player.y };
+    previousCamera = 0;
     begin();
   }
-  const onRetry = () => { reset(state, state.seed); previousPlayer = { x: state.player.x, y: state.player.y }; previousCamera = 0; particles.length = 0; popups.length = 0; begin(); };
+  const onRetry = () => restart(state.seed);
+  const card = createGameCard(root, () => (state.status === 'over' ? restart() : begin()));
 
   function togglePause() {
     shareMessage = '';
@@ -1263,6 +1247,12 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   function onKeyDown(event: KeyboardEvent) {
     if (isInteractive(event.target)) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (state.status === 'over') {
+      if (key !== 'Enter' && key !== ' ') return;
+      event.preventDefault();
+      if (restartsRun(event, performance.now() - endedAt)) restart();
+      return;
+    }
     if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'a' || key === 'd') {
       event.preventDefault();
       pressed.add(key);
@@ -1272,14 +1262,13 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     }
     if (key === 'Enter') {
       event.preventDefault();
-      if (state.status === 'over') restart();
-      else if (state.status === 'ready') begin();
+      if (state.status !== 'playing') begin();
       return;
     }
     if (key === ' ' || key === 'f') {
       event.preventDefault();
-      if (state.status === 'ready') begin();
-      else if (state.status === 'playing') shoot();
+      if (state.status === 'playing') shoot();
+      else begin();
       return;
     }
     if (key === 'p' || key === 'Escape') {
@@ -1304,16 +1293,14 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (activePointer !== null) return;
+    if (activePointer !== null || state.status === 'over') return;
     activePointer = event.pointerId;
     try {
       canvas.setPointerCapture(event.pointerId);
     } catch {
       // Synthetic events guard
     }
-    if (state.status === 'ready') begin();
-    else if (state.status === 'over') restart();
-    else if (state.status === 'paused') begin();
+    if (state.status !== 'playing') begin();
     steerFromPointer(event.clientX);
   }
 
@@ -1372,7 +1359,8 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     if (reducedMotion) particles.length = 0;
   };
 
-  window.addEventListener('keydown', onKeyDown);
+  const keySurface: EventTarget = canvas.closest('[data-game-root]') ?? window;
+  keySurface.addEventListener('keydown', onKeyDown as EventListener);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibility);
@@ -1398,7 +1386,7 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
   window.__genomeJumper = {
     state: () => state,
     start: () => begin(),
-    restart,
+    restart: () => restart(),
     tick: (frames = 1) => {
       for (let i = 0; i < Math.max(1, frames); i++) simulationTick();
       render();
@@ -1434,7 +1422,8 @@ export function initGenomeJumper(root: ParentNode = document): GenomeJumperContr
     cancelAnimationFrame(animationFrame);
     animationFrame = 0;
     resizeObserver.disconnect();
-    window.removeEventListener('keydown', onKeyDown);
+    card.destroy();
+    keySurface.removeEventListener('keydown', onKeyDown as EventListener);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
     document.removeEventListener('visibilitychange', onVisibility);

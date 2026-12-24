@@ -23,6 +23,7 @@ Astro 7 static site for the personal academic website `khchao.com` (Kuan-Hao Cha
 - `npm run audit:hero` — the homepage's opening screen, its Diffusion dust, and the type sizes of the eight main pages, in Chromium and WebKit, desktop and phone, light and dark. Needs a build; about a minute.
 - `npm run audit:security` — static scan (`scripts/audit-security.mjs`) over `src/`, `public/`, `scripts/`, `.github/`, and config files for `target="_blank"` without `rel=noopener`, plain-`http://` links, hardcoded secrets, unsanitized `set:html`/`innerHTML` sinks (outside an allowlist), iframe issues, privacy leaks, missing `noindex` on invite pages, and `javascript:`/`data:` protocol usage. `npm run audit:security:live` additionally fetches the live site to check response headers.
 - `npm run audit:analytics` — who Cloudflare Web Analytics counts, in Chromium and WebKit, after a build. It serves `dist/` as `https://khchao.com` inside the browser, runs Cloudflare's real script and answers for its collector, so nothing reaches the real numbers.
+- `npm run audit:game-controls` — how the games start, end and take the keyboard, and whether each board fits the first screen, in Chromium and WebKit after a build. See *The browser games*.
 - `npm run watch:live` — is the published site up, and is anything about to lapse. `live-watch.yml` runs it every Monday; `WATCH_SITE=<address>` is how to see it fail.
 - `npm run preview` — serve the built site.
 
@@ -3360,6 +3361,32 @@ One token, `cloudflareAnalyticsToken` in `src/data/site.ts`, and one inline scri
 - **The security policy needs two hosts**: `static.cloudflareinsights.com` in `script-src` and `cloudflareinsights.com` in `connect-src`. The policy is production-only, so a missing one shows only after a build.
 - **`#count-me-out` is the owner's private switch** (local storage, one browser at a time). Pages copied verbatim from `public/` do not use `BaseHead`, so they are not counted.
 - **The OpenSpliceAI genome browser lives at `https://ccb.jhu.edu/openspliceai/genome/`** since December 2026. `/OpenSpliceAI/genome/` is a forwarding page in the OpenSpliceAI repo, and `watch:live` checks both ends.
+
+### The browser games
+
+Engine in `src/lib/`, controller in `src/scripts/`, page in `src/pages/games/`, and a `window.__…` hook
+that the audits drive. December 2026 gave Dino Run, Genome Jumper and the four `ArcadeShell` games
+(both Proofreaders, Snake, Jetpack Joyride) one frame; the other games still use `PageLayout`.
+
+- **The board comes first.** `GameLayout.astro` puts the title, then the board, then everything else, and
+  `gameFrame.css` sizes the board from the window: `--game-ratio` is the picture's shape and
+  `--game-chrome` is the height taken by whatever is above and below it on the first screen. Add
+  something above the board and `--game-chrome` has to grow with it, or the board slides off the bottom.
+  The bar follows the *board's* width (a container query), because a tall board on a laptop is as narrow
+  as a phone.
+- **A result answers to Enter, Space or its own button, 0.6 s after the run ends, and to nothing else.**
+  `restartsRun` in `gameInput.ts` is the rule and `holdAnswers` in `gameCard.ts` holds the buttons. Before
+  it, the key a player was still pressing when they lost started the next run and the score was never seen.
+  The `window.__…` hooks skip the wait on purpose. In the arcade games every gameplay input goes through
+  `runtime.engage()`, which starts or resumes a run and refuses once it has ended.
+- **Keys reach the board without a click.** When nothing has focus and most of the board is in view,
+  `offerToBoard` in `gameExperience.ts` hands game keys to `[data-game-board]` or the canvas. The games
+  listen on `[data-game-root]`, not `window`; on `window` they also swallowed the arrow keys of the site
+  search. Start, Resume and Restart all focus the canvas, or the button keeps the keyboard.
+- **Icon buttons are labelled with `setButtonLabel`**, which writes the inner `[data-button-label]` and the
+  accessible name. `setLabel` on the button itself replaces everything in it, icon included.
+- **The start, pause and result cards are page text**, never drawn on the canvas, so they follow all six
+  themes and a screen reader can read them.
 
 ### Other non-obvious things
 - **KaTeX stays on 0.16, and 0.19 is not an upgrade this repo can take alone.** 0.19 renames its

@@ -102,6 +102,8 @@ For the fifteen-game listing and shared illustrated icons alone, run
 For the homepage's opening screen and its Diffusion background, run `npm run audit:hero` after a build.
 For what a page downloads before anyone touches it, run `npm run audit:load` after a build.
 For who is counted as a visitor, run `npm run audit:analytics` after a build.
+For how the games start, end and take the keyboard, and whether each board fits the first screen,
+run `npm run audit:game-controls` after a build.
 
 ### Visitor counts
 

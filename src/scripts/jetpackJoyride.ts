@@ -121,7 +121,7 @@ export function initJetpackJoyride(parent: ParentNode = document): JetpackJoyrid
   });
   const thrustButton = root.querySelector<HTMLButtonElement>('[data-jetpack-thrust]')!;
   function engage(source: string) {
-    if (state.status !== 'playing') runtime.begin();
+    if (!runtime.engage()) return;
     if (runtime.settings.toggle) toggled = !toggled;
     else held.add(source);
     syncThrust();
@@ -184,8 +184,7 @@ export function initJetpackJoyride(parent: ParentNode = document): JetpackJoyrid
     }
   });
   runtime.listen(thrustButton, 'click', () => {
-    if (performance.now() - lastPointer <= 700) return;
-    if (state.status !== 'playing') runtime.begin();
+    if (performance.now() - lastPointer <= 700 || !runtime.engage()) return;
     if (runtime.settings.toggle) {
       toggled = !toggled;
       syncThrust();

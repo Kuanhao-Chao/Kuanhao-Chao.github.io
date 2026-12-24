@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setLabel } from './domLabel';
+import { setButtonLabel, setLabel } from './domLabel';
 
 // The unit suite has no DOM, so these are structural stand-ins for the three things setLabel
 // reads and writes. What matters is which of them it touches: the browser audit (`slowPress`)
@@ -67,5 +67,38 @@ describe('setLabel', () => {
   it('accepts a missing element', () => {
     expect(() => setLabel(null, 'x')).not.toThrow();
     expect(() => setLabel(undefined, 'x')).not.toThrow();
+  });
+});
+
+describe('setButtonLabel', () => {
+  function iconButton(text: string) {
+    const label = host([textNode(text)], text);
+    const attributes: Record<string, string> = {};
+    const writes: string[] = [];
+    const button = {
+      querySelector: (selector: string) =>
+        selector === '[data-button-label]' ? label.element : null,
+      getAttribute: (name: string) => attributes[name] ?? null,
+      setAttribute: (name: string, value: string) => void (attributes[name] = value),
+      set textContent(value: string) {
+        writes.push(value);
+      },
+    } as unknown as Element;
+    return { button, label, attributes, writes };
+  }
+
+  it('changes the word and the accessible name, and leaves the icon alone', () => {
+    const { button, label, attributes, writes } = iconButton('Pause');
+    setButtonLabel(button, 'Resume');
+    expect((label.element.firstChild as unknown as { data: string }).data).toBe('Resume');
+    expect(attributes['aria-label']).toBe('Resume');
+    expect(writes).toEqual([]);
+  });
+
+  it('labels a plain text button the ordinary way', () => {
+    const node = textNode('Pause');
+    const { element } = host([node], 'Pause');
+    setButtonLabel(Object.assign(element, { querySelector: () => null }), 'Resume');
+    expect(node.data).toBe('Resume');
   });
 });

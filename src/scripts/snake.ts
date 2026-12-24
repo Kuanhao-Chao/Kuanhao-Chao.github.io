@@ -113,13 +113,12 @@ export function initSnake(parent: ParentNode = document): SnakeController | null
     },
   });
   function steer(direction: Dir) {
-    if (state.status !== 'playing') runtime.begin();
+    if (!runtime.engage()) return;
     turn(state, direction);
     runtime.notify();
   }
   runtime.listen<PointerEvent>(canvas, 'pointerdown', (event) => {
-    if (event.button > 0 || touch) return;
-    if (state.status !== 'playing') runtime.begin();
+    if (event.button > 0 || touch || !runtime.engage()) return;
     canvas.focus({ preventScroll: true });
     touch = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     try {
@@ -160,8 +159,7 @@ export function initSnake(parent: ParentNode = document): SnakeController | null
     )
       return;
     event.preventDefault();
-    if (state.status === 'ready' || state.status === 'over' || state.status === 'won')
-      runtime.begin();
+    if (state.status === 'ready') runtime.begin();
     else runtime.togglePause();
   });
   window.__snakeInstances = (window.__snakeInstances ?? 0) + 1;

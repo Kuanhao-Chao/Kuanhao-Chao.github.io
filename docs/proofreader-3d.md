@@ -10,7 +10,7 @@ Snake and Jetpack remain pixel-art games using their existing v2 rules.
 
 Artwork is original procedural geometry, smooth vector identity, and smoothly
 filtered code-drawn material detail. There are no downloaded model packs, remote
-asset dependencies, accounts, tracking, or mandatory paid services.
+asset dependencies, accounts, or mandatory paid services.
 
 ## Module interfaces and geometry
 

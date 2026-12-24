@@ -1,5 +1,6 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from './GameBarButton.astro';
 import GameTools from './GameTools.astro';
 import { CAMPAIGNS, isProofreader, type ArcadeGame } from '../../lib/arcade';
 import { site } from '../../data/site';
@@ -9,8 +10,10 @@ interface Props {
   title: string;
   lead: string;
   controls: string;
+  /** One sentence on the start card of an endless run. */
+  goal: string;
 }
-const { game, title, lead, controls } = Astro.props;
+const { game, title, lead, controls, goal } = Astro.props;
 const prefix = game === 'proofreader' ? 'proof'
   : game === 'proofreader-classic' ? 'proofclassic' : game === 'jetpack' ? 'jetpack' : 'snake';
 const slug = game === 'jetpack' ? 'jetpack-joyride' : game;
@@ -18,9 +21,8 @@ const attr = (suffix: string) => ({ [`data-${prefix}-${suffix}`]: true });
 const stages = CAMPAIGNS[game];
 ---
 
-<PageLayout
+<GameLayout
   title={title}
-  eyebrow="Browser arcade"
   lead={lead}
   image={`/og/games/${slug}.jpg`}
   description={game === 'proofreader'
@@ -30,8 +32,8 @@ const stages = CAMPAIGNS[game];
     : game === 'snake'
     ? `${title} by Kuan-Hao Chao: a DNA-themed nucleotide serpent arcade across six pixel-art gardens, with Classic and Motif Hunt modes for keyboard or touch.`
     : `${title} by Kuan-Hao Chao: a molecular pixel-art flight arcade with six authored routes, hazard telegraphs, base chains, and keyboard or touch controls.`}
-  compact
 >
+  <slot name="logo" slot="logo" />
   <script
     type="application/ld+json"
     is:inline
@@ -48,7 +50,6 @@ const stages = CAMPAIGNS[game];
       isAccessibleForFree: true,
     })}
   />
-  <slot name="editions" />
   <section
     class={`arcade arcade--${game}`}
     data-game-root
@@ -62,54 +63,70 @@ const stages = CAMPAIGNS[game];
         } support. The rules and biology notes below remain readable.
       </p></noscript
     >
-    <GameTools />
-    <div class="arcade-identity">
-      <slot name="logo" /><div>
-        <p class="arcade-kicker">
-          {
-            game === 'proofreader'
-              ? 'Biotech expedition · true 3D · six sectors'
-              : game === 'proofreader-classic'
-              ? 'Preserved Canvas2D raycaster · six sectors'
-              : 'Original pixel arcade · six-stage campaign'
-          }
-        </p><p class="arcade-run-label" data-arcade-run-label>Campaign · Standard</p>
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current run"><slot name="hud" /></div>
+        <div class="game-bar-actions">
+          <GameBarButton
+            icon="pause"
+            activeIcon="play"
+            label="Pause"
+            {...attr('pause')}
+            disabled
+          />
+          <GameBarButton
+            icon="volume-off"
+            activeIcon="volume-on"
+            label="Sound off"
+            {...attr('sound')}
+            aria-pressed="false"
+          />
+          <GameBarButton icon="rotate-ccw" label="Restart" {...attr('restart')} />
+        </div>
       </div>
-    </div>
-    <div class="arcade-hud" aria-label="Current run"><slot name="hud" /></div>
-    <div class="arcade-stage">
-      <canvas
-        tabindex="0"
-        {...attr('canvas')}
-        role="img"
-        aria-label={`${title} playfield. ${controls}`}
-        aria-describedby={`${prefix}-instructions`}></canvas>
-      <slot name="playfield" />
-      <div class="arcade-overlay" data-arcade-overlay>
-        <div class="arcade-overlay-card">
-          <p class="arcade-overlay-eyebrow">{title}</p>
-          <h2 data-arcade-overlay-title>Ready</h2>
-          <p data-arcade-overlay-detail>Choose your route.</p>
-          <p class="arcade-medals" data-arcade-medals></p>
-          <div class="arcade-overlay-actions">
-            <button type="button" class="arcade-primary" data-arcade-primary>Start</button>
-            <button type="button" data-arcade-next hidden>Next stage</button>
-            <button type="button" data-arcade-home hidden>Stage menu</button>
+      <div class="arcade-stage game-stage">
+        <canvas
+          tabindex="0"
+          {...attr('canvas')}
+          role="img"
+          aria-label={`${title} playfield. ${controls}`}
+          aria-describedby={`${prefix}-instructions`}></canvas>
+        <slot name="playfield" />
+        <div class="arcade-overlay game-overlay" data-arcade-overlay>
+          <div class="arcade-overlay-card game-card">
+            <h2 data-arcade-overlay-title>Ready</h2>
+            <p data-arcade-overlay-detail data-arcade-goal={goal}>{goal}</p>
+            <dl class="game-facts" data-arcade-facts hidden></dl>
+            <p class="arcade-medals" data-arcade-medals></p>
+            <p class="game-tip" data-arcade-tip hidden></p>
+            <div class="game-keys">
+              <p class="game-keys-keyboard"><slot name="keyboard" /></p>
+              <p class="game-keys-touch"><slot name="touch" /></p>
+            </div>
+            <div class="game-card-actions">
+              <button type="button" class="game-btn game-btn--primary" data-arcade-primary
+                >Start</button
+              >
+              <button type="button" class="game-btn" data-arcade-next hidden>Next stage</button>
+              <button type="button" class="game-btn" data-arcade-home hidden>Stage menu</button>
+              <button type="button" class="game-btn" {...attr('share')} hidden disabled
+                >Share</button
+              >
+            </div>
           </div>
         </div>
       </div>
     </div>
     <div class="arcade-action-row"><slot name="actions" /></div>
-    <div class="arcade-controls" aria-label="Run controls">
-      <button type="button" {...attr('pause')} disabled>Pause</button>
-      <button type="button" {...attr('restart')}>Restart</button>
-      <button type="button" {...attr('sound')} aria-pressed="false">Sound off</button>
-      <button type="button" {...attr('share')} disabled>Share result</button>
-    </div>
     <p class="arcade-status" {...attr('status')} role="status" aria-live="polite">
       Start when you are ready.
     </p>
+    <div class="game-actions">
+      <span class="arcade-run-label" data-arcade-run-label>Campaign · Standard</span>
+      <GameTools />
+    </div>
     <p class="arcade-instructions" id={`${prefix}-instructions`}>{controls}</p>
+    <slot name="editions" />
     <slot name="readout" />
     <details class="arcade-panel" data-arcade-setup open>
       <summary>Campaign map & game modes</summary>
@@ -287,7 +304,7 @@ const stages = CAMPAIGNS[game];
         game === 'proofreader'
           ? 'Original procedural 3D artwork'
           : 'Original code-drawn pixel artwork'
-      } · local personal records · no accounts or tracking
+      } · personal records stay in this browser · no accounts
     </p>
   </section>
-</PageLayout>
+</GameLayout>

@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     # Full Chromium/WebKit profiles plus Firefox smoke are deliberately larger
     # than the smoke matrix in the manual comprehensive site audit.
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -41,6 +41,11 @@ jobs:
         run: npm run test:game-audit-runtime
       - name: Audit all games and profiles in Chromium and WebKit
         run: npm run audit:games
+      - name: Audit how games start, end and take the keyboard
+        timeout-minutes: 8
+        run: npm run audit:game-controls
+        env:
+          GAME_CONTROLS_BROWSERS: chromium,webkit,firefox
       - name: Audit Firefox game smoke
         run: npm run audit:games:ci
         env:

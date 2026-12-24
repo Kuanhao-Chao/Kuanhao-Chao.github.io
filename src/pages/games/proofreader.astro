@@ -9,16 +9,17 @@ import '../../styles/proofreader.css';
   game="proofreader"
   title="Proofreader"
   lead="Enter a genome-maintenance simulation: explore layered biotech laboratories, work around cover, and bring three distinct tools to six handcrafted missions."
+  goal="Hold out against each wave. Pick up ammunition as you go."
   controls="WASD moves · mouse/drag aims · click/F fires · Space jumps · Shift sprints · R reloads · E interacts · 1–3 selects tools · P pauses. Touch: left moves, right aims; use Fire, Jump, and the tool buttons."
 >
   <ProofreaderEditions slot="editions" edition="3d" />
   <ProofreaderLogo slot="logo" size={42} />
   <Fragment slot="hud">
-    <div class="arcade-stat"><span>Integrity</span><strong data-proof-health>100</strong></div>
-    <div class="arcade-stat"><span>Ammunition</span><strong data-proof-ammo>24 / 120</strong></div>
-    <div class="arcade-stat"><span>Floor</span><strong data-proof-floor>1 / 2</strong></div>
-    <div class="arcade-stat"><span>Score</span><strong data-proof-score>0</strong></div>
-    <div class="arcade-stat"><span>Best</span><strong data-proof-best>0</strong></div>
+    <div class="game-stat"><span>Integrity</span><strong data-proof-health>100</strong></div>
+    <div class="game-stat"><span>Ammo</span><strong data-proof-ammo>24 / 120</strong></div>
+    <div class="game-stat game-stat--extra"><span>Floor</span><strong data-proof-floor>1 / 2</strong></div>
+    <div class="game-stat game-stat--extra"><span>Score</span><strong data-proof-score>0</strong></div>
+    <div class="game-stat game-stat--extra"><span>Best</span><strong data-proof-best>0</strong></div>
   </Fragment>
   <Fragment slot="playfield">
     <div class="proof-mission-display" aria-hidden="true">
@@ -84,6 +85,8 @@ import '../../styles/proofreader.css';
       >Choose a sector or begin your expedition.</span
     ><small data-proof-checkpoint>Mission entry</small>
   </div>
+  <Fragment slot="keyboard"><kbd>WASD</kbd> move · mouse aims · click fires · <kbd>R</kbd> reloads · <kbd>E</kbd> uses</Fragment>
+  <Fragment slot="touch">Left half moves, right half aims. Fire and Jump are on the board.</Fragment>
   <Fragment slot="guide">
     <div class="proof-guide-grid">
       <section>

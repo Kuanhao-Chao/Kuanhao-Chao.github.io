@@ -7,14 +7,15 @@ import SnakeLogo from '../../components/games/SnakeLogo.astro';
   game="snake"
   title="Snake"
   lead="A nucleotide serpent in six pixel-art gardens. Plan your route, leave space for your tail, and chase mastery medals—or try Classic and Motif Hunt."
+  goal="Eat the bases. Keep off the walls and your own tail."
   controls="Arrows / WASD steer · swipe or use the directional pad · P pauses · Enter starts or resumes. Turns are buffered, one per movement tick."
 >
   <SnakeLogo slot="logo" size={42} />
   <Fragment slot="hud">
-    <div class="arcade-stat"><span>Bases</span><strong data-snake-score>0</strong></div>
-    <div class="arcade-stat"><span>Goal</span><strong data-snake-goal>8</strong></div>
-    <div class="arcade-stat"><span>Time</span><strong data-snake-time>0.0</strong></div>
-    <div class="arcade-stat"><span>Best</span><strong data-snake-best>0</strong></div>
+    <div class="game-stat"><span>Bases</span><strong data-snake-score>0</strong></div>
+    <div class="game-stat"><span>Goal</span><strong data-snake-goal>8</strong></div>
+    <div class="game-stat"><span>Time</span><strong data-snake-time>0.0</strong></div>
+    <div class="game-stat game-stat--extra"><span>Best</span><strong data-snake-best>0</strong></div>
   </Fragment>
   <div slot="actions" class="arcade-dpad" aria-label="Snake directional controls">
     <button type="button" data-snake-dir="up" aria-label="Steer up">↑</button><button
@@ -32,6 +33,8 @@ import SnakeLogo from '../../components/games/SnakeLogo.astro';
       >Motif Hunt target</strong
     ><span data-snake-target>Available in Motif Hunt mode</span>
   </div>
+  <Fragment slot="keyboard">Arrow keys or <kbd>WASD</kbd> steer · <kbd>P</kbd> pauses</Fragment>
+  <Fragment slot="touch">Swipe on the board, or use the arrows below it.</Fragment>
   <Fragment slot="guide">
     <p>
       <strong>Keep a return route.</strong> Each base grows your body by one cell. Avoid the walls, terrain,

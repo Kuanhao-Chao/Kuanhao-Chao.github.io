@@ -1,0 +1,116 @@
+/* The page around a playable board. The board is sized from the window, so it, its bar and its touch
+   buttons fit the first screen; everything else on the page comes after it. */
+.game-page { padding-block: .7rem 2.5rem; }
+.game-head { display: flex; align-items: center; gap: .65rem; min-height: 44px; margin-bottom: .55rem; }
+.game-head svg { flex: 0 0 auto; }
+.game-head h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: clamp(1.3rem, 5.2vw, 1.75rem); line-height: 1.15; }
+.game-head-more { display: inline-flex; align-items: center; min-height: 44px; flex: 0 0 auto; color: var(--color-muted); font-size: var(--fs-small); }
+.game-lead { max-width: var(--measure); margin: 1.75rem auto 0; color: var(--color-muted); }
+
+.game-frame {
+  --game-ratio: 1.7778;
+  --game-max: 70rem;
+  /* Site header, title row, the board's bar, and a little air below. */
+  --game-chrome: 12.5rem;
+  position: relative;
+  width: min(100%, var(--game-max), calc((100svh - var(--game-chrome)) * var(--game-ratio)));
+  min-width: min(100%, 17rem);
+  margin-inline: auto;
+  box-sizing: border-box;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-lg, 12px);
+  overflow: hidden;
+  background: var(--color-surface);
+  container: game-frame / inline-size;
+}
+.game-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 52px; padding: .25rem .4rem .25rem .85rem; box-sizing: border-box; border-bottom: 1px solid var(--color-rule); }
+.game-stats { display: flex; gap: clamp(.8rem, 3vw, 2rem); min-width: 0; }
+.game-stat { display: grid; min-width: 0; }
+.game-stat > span:first-child { font-size: .72rem; line-height: 1.3; color: var(--color-muted); white-space: nowrap; }
+.game-stat strong { font: 700 1.1rem/1.2 var(--font-mono, monospace); font-variant-numeric: tabular-nums; color: var(--color-ink); white-space: nowrap; }
+.game-bar-actions { display: flex; flex: 0 0 auto; gap: .3rem; }
+.game-frame .game-bar-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 44px; min-height: 44px; padding: .4rem .7rem; border: 1px solid transparent; border-radius: .5rem; background: none; color: var(--color-ink); font: 600 .85rem var(--font-body); cursor: pointer; }
+.game-frame .game-bar-btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.game-frame .game-bar-btn:disabled { opacity: .45; cursor: default; }
+.game-icon--active, .game-bar-btn:is([aria-pressed='true'], [data-active='true']) .game-icon:has(+ .game-icon--active) { display: none; }
+.game-bar-btn:is([aria-pressed='true'], [data-active='true']) .game-icon--active { display: inline; }
+
+.game-stage { position: relative; width: 100%; aspect-ratio: var(--game-ratio); }
+.game-stage > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.game-stage > canvas:focus-visible { outline: none; }
+.game-frame:has(.game-stage > canvas:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.game-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; overflow: auto; padding: .6rem; background: color-mix(in srgb, var(--color-bg) 45%, transparent); }
+.game-card { width: min(100%, 23rem); padding: 1rem 1.15rem 1.1rem; box-sizing: border-box; border: 1px solid var(--color-rule); border-radius: .8rem; background: var(--color-surface); color: var(--color-ink); text-align: center; }
+.game-card h2 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.game-card p { margin: .35rem 0 0; font-size: .9rem; line-height: 1.45; }
+.game-facts { display: flex; justify-content: center; gap: 1.6rem; margin: .75rem 0 0; }
+.game-facts dt { font-size: .75rem; color: var(--color-muted); }
+.game-facts dd { margin: 0; font: 700 1.25rem var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.game-card .game-tip, .game-card .game-keys p { color: var(--color-muted); font-size: .82rem; }
+.game-overlay[data-state='over'] .game-keys { display: none; }
+.game-keys-touch { display: none; }
+.game-card kbd { padding: .05rem .35rem; border: 1px solid var(--color-rule); border-bottom-width: 2px; border-radius: .3rem; font: 600 .78rem var(--font-mono, monospace); color: var(--color-ink); }
+.game-card-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .85rem; }
+
+.game-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .5rem 1rem; box-sizing: border-box; border: 1px solid var(--color-rule); border-radius: .5rem; background: var(--color-surface); color: var(--color-ink); font: 600 .85rem var(--font-body); cursor: pointer; }
+.game-btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.game-btn:disabled { opacity: .45; cursor: default; }
+.game-btn--primary { min-width: 8rem; border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent, #fff); }
+.game-btn--primary:hover:not(:disabled) { background: var(--color-accent-dark, var(--color-accent)); color: var(--color-on-accent, #fff); }
+
+/* A row of buttons under the picture takes its height out of the picture. */
+@media (pointer: fine) and (min-width: 601px) { .game-frame:has(> .game-touch) { --game-chrome: 16.25rem; } }
+/* Touch buttons sit on the board's lower corners, clear of the middle where the game is read. With a
+   mouse they are ordinary buttons under it, so nothing covers the picture. */
+.game-touch { display: flex; justify-content: center; gap: .5rem; padding: .45rem; border-top: 1px solid var(--color-rule); }
+.game-touch button { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+.game-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; margin: .75rem auto 0; max-width: 60rem; }
+.game-actions select { min-height: 44px; padding: .4rem .7rem; border: 1px solid var(--color-rule); border-radius: .5rem; background: var(--color-surface); color: var(--color-ink); font: 500 .85rem var(--font-body); }
+[data-game-root] > .game-actions .game-tools { position: static; margin: 0; padding: 0; }
+.game-actions .game-tools-label { display: none; }
+.game-status { min-height: 1.5em; margin: .5rem 0 0; text-align: center; font-size: .85rem; overflow-wrap: anywhere; }
+.game-below { max-width: 60rem; margin: 1rem auto 0; }
+
+/* The bar follows the board's own width, not the window's: a tall board on a laptop is as narrow as a
+   phone. */
+@container game-frame (max-width: 42rem) {
+  .game-frame .game-bar-btn { padding: .4rem; }
+  .game-bar-btn [data-button-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container game-frame (max-width: 30rem) {
+  .game-stat--extra { display: none; }
+  .game-stats { gap: .7rem; }
+  .game-stat strong { font-size: 1rem; }
+  .game-bar { padding-left: .7rem; }
+}
+.game-help { padding: .5rem 1rem; border: 1px solid var(--color-rule); border-radius: .6rem; background: var(--color-surface); box-sizing: border-box; }
+.game-help summary { display: flex; align-items: center; min-height: 44px; font-size: var(--fs-small); font-weight: 600; cursor: pointer; }
+.game-help .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .7rem 1.5rem; padding-block: .25rem .75rem; font-size: .85rem; line-height: 1.55; }
+.game-help .help-grid p { margin: 0; }
+.game-help .help-grid strong { color: var(--color-ink); }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .game-keys-keyboard { display: none; }
+  .game-keys-touch { display: block; }
+  .game-frame .game-touch { position: absolute; z-index: 5; inset: auto 0 0; justify-content: space-between; padding: .55rem; border: 0; pointer-events: none; }
+  .game-frame .game-touch button { pointer-events: auto; min-width: 4.75rem; min-height: 3.5rem; border-radius: 1.1rem; background: color-mix(in srgb, var(--color-surface) 82%, transparent); color: var(--color-ink); border: 1px solid var(--color-rule); }
+  .game-frame:has(.game-overlay[data-state='over']:not([hidden])) .game-touch { display: none; }
+}
+/* A phone on its side: once scrolled to, the board fills the window. */
+@media (max-height: 500px) { .game-frame { --game-chrome: 5rem; min-width: 12rem; } }
+@container game-frame (max-width: 15.5rem) { .game-stat + .game-stat { display: none; } }
+@media (max-width: 600px) {
+  .game-frame { --game-chrome: 11.75rem; }
+  .game-card { padding: .75rem .9rem .85rem; }
+  .game-card h2 { font-size: 1.2rem; }
+  .game-card p { font-size: .85rem; }
+  .game-card-actions { gap: .4rem; margin-top: .65rem; }
+  .game-card-actions .game-btn { min-width: 0; padding-inline: .85rem; }
+}
+
+.game-focus-view > .game-frame { --game-max: 100%; --game-chrome: 9.5rem; }
+.game-page .game-focus-view > :is(.game-below, .game-status) { display: none; }
+.game-focus-view .game-stage > canvas { max-height: none; }
+@media (max-height: 500px) { .game-focus-view > .game-frame { --game-chrome: 5.5rem; } }

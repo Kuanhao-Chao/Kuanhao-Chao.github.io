@@ -47,6 +47,9 @@ jobs:
       - name: Audit game controls and lifecycle (Chromium and WebKit)
         timeout-minutes: 12
         run: npm run audit:games:ci
+      - name: Audit how games start, end and take the keyboard
+        timeout-minutes: 8
+        run: npm run audit:game-controls
       - name: Upload game audit evidence
         if: always()
         uses: actions/upload-artifact@v7

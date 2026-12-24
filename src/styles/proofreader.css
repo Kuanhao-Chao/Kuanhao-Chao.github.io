@@ -1,13 +1,11 @@
 .arcade--proofreader {
-  --arcade-width: 70rem;
   gap: 0.7rem;
 }
+.arcade--proofreader > .game-frame {
+  --game-ratio: 1.7778;
+}
 .arcade--proofreader .arcade-stage {
-  aspect-ratio: 16 / 9;
-  border-radius: 0.8rem;
   background: #0b1924;
-  border: 1px solid #3f5966;
-  box-shadow: 0 14px 36px #0b192426;
   isolation: isolate;
 }
 .arcade--proofreader .arcade-stage > canvas {
@@ -16,10 +14,6 @@
 .arcade--proofreader .arcade-overlay {
   z-index: 8;
   background: #09172575;
-}
-.arcade--proofreader .arcade-overlay-card {
-  border-radius: 0.85rem;
-  box-shadow: 0 18px 70px #08162345;
 }
 .arcade--proofreader .arcade-action-row {
   display: grid;
@@ -300,32 +294,15 @@
   margin-bottom: 0.3rem;
   font-size: 0.95rem;
 }
-.arcade--proofreader.game-focus-view .arcade-stage {
-  width: 100%;
-  max-height: none;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.arcade--proofreader.game-focus-view .arcade-action-row {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
+.arcade--proofreader.game-focus-view > .game-frame {
+  --game-chrome: 16rem;
 }
 .arcade--proofreader.game-focus-view .proof-arsenal button {
   padding-inline: 0.6rem;
 }
-.arcade--proofreader.game-focus-view .arcade-hud {
-  width: 100%;
-  padding-block: 0.3rem;
-}
-.arcade--proofreader.game-focus-view .arcade-instructions,
-.arcade--proofreader.game-focus-view .arcade-status {
-  display: none;
-}
 @media (max-width: 600px) {
-  .arcade--proofreader .arcade-stage {
-    aspect-ratio: 4 / 3;
-    border-radius: 0.5rem;
+  .arcade--proofreader > .game-frame {
+    --game-ratio: 1.3333;
   }
   .proof-mission-display {
     top: 0.4rem;
@@ -388,34 +365,8 @@
   }
 }
 @media (max-height: 500px) and (min-width: 600px) {
-  .arcade--proofreader.game-focus-view {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 10.5rem;
-    grid-template-rows: auto 1fr auto;
-    gap: 0.35rem;
-  }
-  .arcade--proofreader.game-focus-view .arcade-stage {
-    height: calc(100dvh - 76px);
-    grid-row: 2 / 5;
-  }
-  .arcade--proofreader.game-focus-view .arcade-hud {
-    gap: 0.3rem;
-  }
-  .arcade--proofreader.game-focus-view .arcade-action-row {
-    display: grid;
-    gap: 0.3rem;
-  }
-  .arcade--proofreader.game-focus-view .proof-tools button {
-    padding: 0.3rem;
-    font-size: 0.65rem;
-  }
-  .arcade--proofreader.game-focus-view .proof-arsenal {
-    gap: 0.2rem;
-  }
-  .arcade--proofreader.game-focus-view .proof-arsenal button {
-    min-width: 44px;
-    font-size: 0.6rem;
-    padding: 0.3rem;
+  .arcade--proofreader.game-focus-view > .game-frame {
+    --game-chrome: 5rem;
   }
   .arcade--proofreader.game-focus-view .proof-arsenal small {
     display: none;

@@ -43,6 +43,7 @@
     "audit:appearance": "node scripts/audit-appearance-ui.mjs",
     "audit:typography": "node scripts/audit-typography-ui.mjs",
     "audit:games:ci": "node scripts/audit-game-ui.mjs --ci",
+    "audit:game-controls": "node scripts/audit-game-controls.mjs",
     "audit:cells": "node scripts/audit-living-cells-ui.mjs",
     "audit:hero": "node scripts/audit-hero-ui.mjs",
     "audit:background": "node scripts/audit-background-ui.mjs",

@@ -1,5 +1,8 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
+import GameCard from '../../components/games/GameCard.astro';
+import Icon from '../../components/Icon.astro';
 import GameTools from '../../components/games/GameTools.astro';
 import GenomeJumperLogo from '../../components/games/GenomeJumperLogo.astro';
 import { site } from '../../data/site';
@@ -20,83 +23,61 @@ const gameLd = {
 };
 ---
 
-<PageLayout
+<GameLayout
   title="Genome Jumper"
-  eyebrow="Side project"
-  lead="An RNA Polymerase II-inspired climbing expedition. Navigate chromatin-themed rungs, collect ribonucleotides, and discover four visual chapters in a playful transcription-inspired world."
+  lead="An RNA Polymerase II-inspired climbing expedition. Bounce up chromatin-themed rungs, collect ribonucleotides, and pass through four chapters of a playful transcription-inspired world."
   image="/og/games/genome-jumper.jpg"
   description="Genome Jumper by Kuan-Hao Chao: an original, mobile-friendly endless jumper with procedural chromatin platforms, nucleotide collectibles, and boosts."
-  width="narrow"
 >
+  <GenomeJumperLogo slot="logo" size={42} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
 
   <section class="jumper" data-game-root aria-label="Genome Jumper game">
-    <GameTools />
-    <div class="jumper-header-card">
-      <GenomeJumperLogo size={58} />
-      <div class="jumper-header-info">
-        <h2 class="jumper-header-title">RNA Polymerase II Transcription Engine</h2>
-        <p class="jumper-header-subtitle">Climb chromatin rungs and collect ribonucleotides: A · C · G · U.</p>
-      </div>
-    </div>
-
-    <div class="jumper-hud">
-      <div class="jumper-stats" aria-label="Current run">
-        <div class="stat">
-          <span class="stat-label">Height</span>
-          <span class="stat-value" data-jumper-height>0 m</span>
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current run">
+          <div class="game-stat"><span>Height</span><strong data-jumper-height>0 m</strong></div>
+          <div class="game-stat"><span>Score</span><strong data-jumper-score>0</strong></div>
+          <div class="game-stat game-stat--extra"><span>Best</span><strong data-jumper-best>0</strong></div>
         </div>
-        <div class="stat">
-          <span class="stat-label">Score</span>
-          <span class="stat-value" data-jumper-score>0</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">Best</span>
-          <span class="stat-value" data-jumper-best>0</span>
+        <div class="game-bar-actions">
+          <GameBarButton icon="pause" activeIcon="play" label="Pause" data-jumper-pause disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-jumper-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-jumper-restart />
         </div>
       </div>
-
-      <div class="jumper-controls" aria-label="Game controls">
-        <button type="button" class="game-btn" data-jumper-pause disabled>Pause</button>
-        <button type="button" class="game-btn" data-jumper-restart>Restart</button>
-        <button
-          type="button"
-          class="game-btn"
-          data-jumper-sound
-          aria-label="Toggle game sounds"
-          aria-pressed="false">Sound off</button
-        >
+      <div class="game-stage">
+        <canvas
+          data-jumper-canvas
+          data-game-board
+          tabindex="0"
+          role="img"
+          aria-label="Genome Jumper playfield. Steer with Left and Right or A and D, fire with Space or F, and pause with P or Escape. On touch screens, press or drag on the board and use the Fire button."
+        ></canvas>
+        <p class="jumper-chapter" data-jumper-chapter>01 · Initiation</p>
+        <span class="boost-status" data-jumper-boost aria-hidden="true"></span>
+        <GameCard title="Ready to climb?" detail="Steer from rung to rung. Collect bases, and fire at what blocks the way." primary="Start">
+          <Fragment slot="keyboard"><kbd>←</kbd> <kbd>→</kbd> steer · <kbd>Space</kbd> fires · <kbd>P</kbd> pauses</Fragment>
+          <Fragment slot="touch">Hold either side of the board to steer. Fire is in the corner.</Fragment>
+          <button slot="actions" type="button" class="game-btn" data-jumper-share hidden disabled>Share</button>
+        </GameCard>
       </div>
-    </div>
-    <p class="jumper-chapter" data-jumper-chapter>01 · Initiation · illustrative chapters</p>
-
-    <div class="jumper-board">
-      <canvas
-        data-jumper-canvas
-        role="img"
-        aria-label="Genome Jumper playfield. Steer with Left and Right or A and D, fire with Space or F, and pause with P or Escape. On touch screens, press or drag on the board and use the Fire button."
-      ></canvas>
-      <span class="boost-status" data-jumper-boost aria-hidden="true"></span>
+      <button type="button" class="jumper-fire" aria-keyshortcuts="Space F" data-jumper-fire disabled><Icon name="arrow-up" size={18} /> Fire</button>
     </div>
 
-    <div class="jumper-actions">
-      <button type="button" class="action-btn" data-jumper-retry-seed>Retry same seed</button>
-      <button type="button" class="action-btn action-btn--fire" data-jumper-fire disabled>
-        <span aria-hidden="true">↑</span> Fire Laser
-      </button>
-      <button type="button" class="action-btn" data-jumper-share disabled>Share result</button>
-    </div>
-
-    <p class="jumper-status" data-jumper-status role="status" aria-live="polite">
-      Tap the board or press Enter to start
+    <p class="game-status" data-jumper-status role="status" aria-live="polite">
+      Ready when you are.
     </p>
-
-    <div class="jumper-sequence-card" aria-label="Collected nucleotide sequence">
-      <span class="sequence-label">Collected ribonucleotides · A/C/G/U:</span>
+    <div class="game-actions">
+      <button type="button" class="game-btn" data-jumper-retry-seed>Same climb again</button>
+      <GameTools />
+    </div>
+    <div class="jumper-sequence game-below" aria-label="Collected nucleotide sequence">
+      <span>Collected ribonucleotides</span>
       <div class="sequence-ribbon" data-jumper-sequence>—</div>
     </div>
 
-    <details class="jumper-help">
+    <details class="game-help game-below">
       <summary>How to Play & Transcription Mechanics</summary>
       <div class="help-grid muted">
         <p data-jumper-legacy></p>
@@ -117,7 +98,7 @@ const gameLd = {
       </div>
     </details>
   </section>
-</PageLayout>
+</GameLayout>
 
 <script>
   import { initGenomeJumper, type GenomeJumperController } from '../../scripts/genomeJumper';
@@ -140,226 +121,17 @@ const gameLd = {
 </script>
 
 <style>
-  .jumper {
-    max-width: 36rem;
-    margin-inline: auto;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    box-sizing: border-box;
-  }
-
-  .jumper-header-card {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .jumper-header-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .jumper-header-title {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    margin: 0;
-  }
-
-  .jumper-header-subtitle {
-    font-size: 0.8rem;
-    color: var(--color-muted);
-    margin: 0;
-  }
-
-  .jumper-hud {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .jumper-stats {
-    display: flex;
-    gap: clamp(1rem, 5vw, 1.8rem);
-  }
-
-  .stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .stat-label,
-  .sequence-label {
-    font-size: var(--fs-meta, 0.75rem);
-    letter-spacing: var(--tracking-meta, 0.05em);
-    text-transform: uppercase;
-    color: var(--color-muted);
-    font-weight: 600;
-  }
-
-  .stat-value {
-    font-family: var(--font-mono, monospace);
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .jumper-controls,
-  .jumper-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .game-btn,
-  .action-btn {
-    min-height: 44px;
-    padding: 0.5em 1em;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: var(--fs-small, 0.85rem);
-    font-weight: 600;
-    line-height: 1;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-    box-sizing: border-box;
-  }
-
-  .game-btn:hover:not(:disabled),
-  .action-btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .game-btn:active:not(:disabled),
-  .action-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .game-btn:disabled,
-  .action-btn:disabled {
-    opacity: 0.42;
-    cursor: default;
-  }
-
-  .jumper-board {
-    position: relative;
-    width: min(94vw, 30rem, 50.4svh);
-    aspect-ratio: 7 / 10;
-    margin-inline: auto;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-lg, 12px);
-    background: var(--color-surface);
-    overflow: hidden;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    box-sizing: border-box;
-  }
-
-  .jumper-board canvas {
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-    cursor: ew-resize;
-    user-select: none;
-    display: block;
-  }
-
-  .boost-status {
-    position: absolute;
-    top: 0.75rem;
-    left: 50%;
-    transform: translateX(-50%);
-    min-height: 1.7rem;
-    padding: 0.25rem 0.85rem;
-    border-radius: 999px;
-    background: #10b981;
-    color: #ffffff;
-    font-size: 0.8rem;
-    font-family: var(--font-mono, monospace);
-    font-weight: 700;
-    line-height: 1.4;
-    pointer-events: none;
-    white-space: nowrap;
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
-  }
-
-  .boost-status:empty {
-    display: none;
-  }
-
-  .jumper-actions {
-    justify-content: center;
-  }
-
-  .action-btn {
-    min-width: 8.5rem;
-  }
-
-  .action-btn--fire {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-on-accent, #ffffff);
-  }
-
-  .action-btn--fire:hover:not(:disabled) {
-    background: var(--color-accent-dark, #13582f);
-    border-color: var(--color-accent-dark, #13582f);
-    color: var(--color-on-accent, #ffffff);
-  }
-
-  .jumper-status {
-    min-height: 1.4em;
-    text-align: center;
-    font-size: var(--fs-small, 0.85rem);
-    color: var(--color-ink);
-    margin: 0;
-  }
-  .jumper-chapter { margin: 0; color: var(--color-accent); font: 600 .78rem var(--font-mono, monospace); letter-spacing: .04em; }
-
-  .jumper-sequence-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .sequence-ribbon {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.95rem;
-    font-weight: 700;
-    min-height: 1.6rem;
-    color: var(--color-ink);
-  }
-
+  .jumper .game-frame { --game-ratio: .7; --game-max: 34rem; }
+  /* The card sits above the climber, not on top of it. */
+  .jumper :global(.game-overlay) { place-items: start center; padding-top: 16%; }
+  .jumper canvas { cursor: ew-resize; }
+  .jumper-chapter { position: absolute; top: .55rem; left: .75rem; z-index: 1; margin: 0; color: var(--color-muted); font-size: .8rem; pointer-events: none; }
+  .boost-status { position: absolute; top: 2.2rem; left: 50%; z-index: 1; transform: translateX(-50%); padding: .2rem .75rem; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent, #fff); font: 700 .8rem/1.4 var(--font-mono, monospace); pointer-events: none; white-space: nowrap; }
+  .boost-status:empty { display: none; }
+  .jumper-fire { position: absolute; right: .6rem; bottom: .6rem; z-index: 5; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-width: 5rem; min-height: 3.5rem; border: 1px solid var(--color-rule); border-radius: 1.1rem; background: color-mix(in srgb, var(--color-surface) 85%, transparent); color: var(--color-ink); font: 600 .9rem var(--font-body); cursor: pointer; touch-action: manipulation; }
+  .jumper-fire:disabled { opacity: .5; cursor: default; }
+  .jumper-sequence { display: grid; gap: .4rem; color: var(--color-muted); font-size: .85rem; }
+  .sequence-ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 1.6rem; color: var(--color-ink); font: 700 .95rem var(--font-mono, monospace); }
   :global(.nucleotide-pill) {
     display: inline-flex;
     align-items: center;
@@ -383,71 +155,5 @@ const gameLd = {
   }
   :global(.pill-u) {
     background: #a855f7;
-  }
-
-  .jumper-help {
-    margin-top: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .jumper-help summary {
-    color: var(--color-ink);
-    font-size: var(--fs-small, 0.88rem);
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .help-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem 1.5rem;
-    padding-top: var(--space-3);
-    font-size: var(--fs-meta, 0.8rem);
-    line-height: 1.5;
-  }
-
-  .help-grid strong {
-    color: var(--color-ink);
-  }
-
-  @media (max-width: 620px) {
-    .jumper-header-card {
-      flex-direction: row;
-    }
-
-    .jumper-hud {
-      align-items: center;
-    }
-
-    .stat-value {
-      font-size: 1.15rem;
-    }
-
-    .jumper-controls {
-      width: 100%;
-    }
-
-    .game-btn {
-      flex: 1;
-    }
-
-    .action-btn {
-      min-width: 7.8rem;
-    }
-
-    .help-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .game-btn,
-    .action-btn {
-      transition: none;
-    }
   }
 </style>

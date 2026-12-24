@@ -8,20 +8,21 @@ import ProofreaderClassicLogo from '../../components/games/ProofreaderClassicLog
   game="proofreader-classic"
   title="Proofreader Classic"
   lead="The preserved pre-3D edition: a pixel-art, Canvas2D raycast expedition. Read enemy tells, work around cover, and master six tactical sectors—or survive an endless run."
+  goal="Clear each wave. Keep moving."
   controls="WASD moves · arrows turn · Space/click fires · F sends a piercing pulse · P pauses. Touch: left side moves, right side aims; use Fire and Pulse below."
 >
   <ProofreaderEditions slot="editions" edition="classic" />
   <ProofreaderClassicLogo slot="logo" size={42} />
   <Fragment slot="hud">
-    <div class="arcade-stat">
+    <div class="game-stat">
       <span>Integrity</span><strong data-proofclassic-health>100</strong>
     </div>
-    <div class="arcade-stat">
+    <div class="game-stat">
       <span>Charges</span><strong data-proofclassic-ammo>24 / 40</strong>
     </div>
-    <div class="arcade-stat"><span>Wave</span><strong data-proofclassic-wave>0</strong></div>
-    <div class="arcade-stat"><span>Score</span><strong data-proofclassic-score>0</strong></div>
-    <div class="arcade-stat"><span>Best</span><strong data-proofclassic-best>0</strong></div>
+    <div class="game-stat game-stat--extra"><span>Wave</span><strong data-proofclassic-wave>0</strong></div>
+    <div class="game-stat"><span>Score</span><strong data-proofclassic-score>0</strong></div>
+    <div class="game-stat game-stat--extra"><span>Best</span><strong data-proofclassic-best>0</strong></div>
   </Fragment>
   <Fragment slot="actions">
     <button type="button" class="arcade-primary" data-proofclassic-fire>Fire</button>
@@ -33,6 +34,8 @@ import ProofreaderClassicLogo from '../../components/games/ProofreaderClassicLog
       >—</span
     ><span data-proofclassic-objective></span>
   </div>
+  <Fragment slot="keyboard"><kbd>WASD</kbd> move · <kbd>←</kbd> <kbd>→</kbd> turn · <kbd>Space</kbd> fires · <kbd>F</kbd> pulse</Fragment>
+  <Fragment slot="touch">Left half moves, right half aims. Fire and Pulse are below the board.</Fragment>
   <Fragment slot="guide">
     <p>
       <strong>Read the encounter.</strong> Rounded sentries (Δ) take one hit; insertion crosses (+) take

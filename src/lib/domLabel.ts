@@ -30,3 +30,10 @@ export function setLabel(
   }
   if (element.textContent !== text) element.textContent = text;
 }
+
+/** Label a button that may carry an icon beside its word, in `[data-button-label]`. */
+export function setButtonLabel(button: Element | null | undefined, text: string): void {
+  const word = button?.querySelector('[data-button-label]');
+  setLabel(word ?? button, text);
+  if (word && button!.getAttribute('aria-label') !== text) button!.setAttribute('aria-label', text);
+}

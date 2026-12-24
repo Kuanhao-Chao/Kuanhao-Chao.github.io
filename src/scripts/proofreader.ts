@@ -265,9 +265,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
       },
     };
   }
-  function begin() {
-    if (!contextLost && state.status !== 'playing') runtime.begin();
-  }
+  const engage = () => !contextLost && runtime.engage();
   function actionSound() {
     for (const e of state.events) runtime.sound(e);
     state.events = [];
@@ -296,8 +294,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   }
 
   runtime.listen<PointerEvent>(canvas, 'pointerdown', (e) => {
-    if (e.button > 0) return;
-    begin();
+    if (e.button > 0 || !engage()) return;
     canvas.focus({ preventScroll: true });
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -393,8 +390,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   const lock = root.querySelector<HTMLButtonElement>('[data-proof-lock]')!;
   runtime.listen(lock, 'click', () => {
     if (locked) document.exitPointerLock();
-    else {
-      begin();
+    else if (engage()) {
       try {
         void canvas
           .requestPointerLock()
@@ -446,9 +442,9 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     runtime.listen<PointerEvent>(button, 'pointerdown', (e) => {
       e.preventDefault();
       lastPointer = performance.now();
+      if (!engage()) return;
       activePointer = e.pointerId;
       aimPoint = { x: e.clientX, y: e.clientY };
-      begin();
       try {
         button.setPointerCapture(e.pointerId);
       } catch {}
@@ -479,8 +475,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     runtime.listen<KeyboardEvent>(button, 'keydown', (e) => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        if (e.repeat) return;
-        begin();
+        if (e.repeat || !engage()) return;
         keyboardHeld = true;
         set(true);
       }
@@ -493,7 +488,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     });
     runtime.listen<MouseEvent>(button, 'click', (e) => {
       if (performance.now() - lastPointer < 700 || (e.detail === 0 && keyboardHeld)) return;
-      begin();
+      if (!engage()) return;
       if (action === 'fire') {
         if (runtime.settings.toggle) set(!buttonFire);
         else shoot();
@@ -509,23 +504,22 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   holdButton('[data-proof-jump]', 'jump');
   holdButton('[data-proof-sprint]', 'sprint');
   runtime.listen(root.querySelector('[data-proof-reload]')!, 'click', () => {
-    begin();
+    if (!engage()) return;
     reload(state);
     actionSound();
   });
   runtime.listen(root.querySelector('[data-proof-use]')!, 'click', () => {
-    begin();
+    if (!engage()) return;
     interact(state);
     actionSound();
   });
   runtime.listen(root.querySelector('[data-proof-cycle]')!, 'click', () => {
-    begin();
-    cycleWeapon();
+    if (engage()) cycleWeapon();
   });
   runtime.listen(root.querySelector('[data-proof-map-toggle]')!, 'click', toggleMap);
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-proof-weapon]'))
     runtime.listen(button, 'click', () => {
-      begin();
+      if (!engage()) return;
       switchWeapon(state, button.dataset.proofWeapon as WeaponId);
       actionSound();
     });

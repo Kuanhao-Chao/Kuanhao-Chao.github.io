@@ -3,6 +3,7 @@
  * fixed-timestep loop. All runner rules live in `src/lib/dino.ts`.
  */
 import {
+  playerHitbox,
   createGame,
   duck,
   jump,
@@ -15,7 +16,9 @@ import {
   type Obstacle,
   type RNG,
 } from '../lib/dino';
-import { setLabel } from '../lib/domLabel';
+import { setButtonLabel, setLabel } from '../lib/domLabel';
+import { restartsRun } from '../lib/gameInput';
+import { createGameCard, type CardView } from './gameCard';
 
 interface DinoRunTestApi {
   state: () => DinoState;
@@ -139,10 +142,13 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     };
   }
 
+  const card = createGameCard(root, onPrimary);
   let raf = 0;
   let last = 0;
   let acc = 0;
   let paused = false;
+  let endedAt = 0;
+  let newBest = false;
   let duckReleaseTimer = 0;
 
   const ro = new ResizeObserver(() => resize());
@@ -154,7 +160,8 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
-    visibleWidth = w < 600 ? 480 : state.width;
+    // Show more or less of the track, never a stretched one.
+    visibleWidth = Math.min(state.width, Math.max(480, state.height * (w / h)));
     ctx.setTransform((w * dpr) / visibleWidth, 0, 0, (h * dpr) / state.height, 0, 0);
     render();
   }
@@ -437,26 +444,42 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
   }
 
   function statusMessage(): string {
-    if (state.status === 'ready') return 'Ready - tap, Space, or Jump to start';
-    if (state.status === 'over') return `Run over - ${state.score} bp. Tap or Space to restart`;
+    if (state.status === 'ready') return 'Ready when you are.';
+    if (state.status === 'over') return `Run over · ${state.score} bp`;
     if (paused) return 'Paused';
     return 'Running';
   }
 
+  function cardView(): CardView | null {
+    if (state.status === 'playing' && !paused) return null;
+    if (state.status === 'ready')
+      return { state: 'ready', title: 'Ready to run?', detail: 'Jump the blocks. Duck the arches.', primary: 'Start' };
+    if (state.status === 'playing')
+      return { state: 'paused', title: 'Paused', detail: 'Resume when you are ready.', primary: 'Resume' };
+    const { x, width } = playerHitbox(state);
+    const hit = state.obstacles.find((o) => o.x < x + width + 8 && o.x + o.width > x - 8);
+    return {
+      state: 'over',
+      title: newBest ? 'New best!' : 'Run over',
+      detail: modeSelect?.value === 'practice' ? 'Practice runs are not ranked.' : '',
+      primary: 'Play again',
+      facts: [['Distance', `${state.score} bp`], ['Best', `${best} bp`]],
+      tip: hit?.kind === 'splice-arch' ? 'Duck under an arch before it reaches you.' : 'Jump a block when it is about two strides away.',
+    };
+  }
+
   function updateHud() {
-    if (scoreEl) scoreEl.textContent = String(state.score);
-    if (bestEl) bestEl.textContent = String(best);
-    if (speedEl) speedEl.textContent = String(Math.round(state.speed));
+    setLabel(scoreEl, String(state.score));
+    setLabel(bestEl, String(best));
+    setLabel(speedEl, String(Math.round(state.speed)));
+    card.show(cardView());
     const message = shareMessage || (modeSelect?.value === 'practice' ? 'Unranked practice · ' : '') + statusMessage();
     if (statusEl && statusEl.textContent !== message) statusEl.textContent = message;
-    if (soundBtn) { setLabel(soundBtn, soundEnabled ? 'Sound on' : 'Sound off'); soundBtn.setAttribute('aria-pressed', String(soundEnabled)); }
+    if (soundBtn) { setButtonLabel(soundBtn, soundEnabled ? 'Sound on' : 'Sound off'); soundBtn.setAttribute('aria-pressed', String(soundEnabled)); }
     if (pauseBtn) {
       pauseBtn.disabled = state.status !== 'playing';
       pauseBtn.dataset.active = paused ? 'true' : 'false';
-      const label = paused ? 'Resume' : 'Pause';
-      pauseBtn.setAttribute('aria-label', label);
-      const text = pauseBtn.querySelector('[data-button-label]');
-      setLabel(text, label);
+      setButtonLabel(pauseBtn, paused ? 'Resume' : 'Pause');
     }
   }
 
@@ -464,9 +487,13 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     engineStep(state, rng, STEP_MS);
     if (modeSelect?.value !== 'practice' && state.score > best) {
       best = state.score;
+      newBest = true;
       writeBest(best);
     }
-    if (state.status !== 'playing') paused = false;
+    if (state.status !== 'playing') {
+      paused = false;
+      endedAt = performance.now();
+    }
 
     const dt = STEP_MS / 1000;
     // Ground slide friction sparks while ducking
@@ -565,18 +592,19 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     rng = mulberry32(seed);
     Object.assign(state, createGame(modeSelect?.value === 'practice' ? { startSpeed: 240, maxSpeed: 420, speedRamp: 4 } : {}, rng));
     paused = false;
+    newBest = false;
     last = 0;
     acc = 0;
-    if (startNow) start(state);
+    if (startNow) {
+      start(state);
+      canvas.focus({ preventScroll: true });
+    }
     render();
     updateHud();
   }
 
   function doJump() {
-    if (state.status === 'over') {
-      restart(true);
-      return;
-    }
+    if (state.status === 'over') return;
     if (paused) paused = false;
     shareMessage = '';
     if (jump(state)) tone();
@@ -585,10 +613,7 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
   }
 
   function doDuck() {
-    if (state.status === 'over') {
-      restart(true);
-      return;
-    }
+    if (state.status === 'over') return;
     if (paused) paused = false;
     duck(state);
     render();
@@ -604,8 +629,16 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
   function togglePause() {
     if (state.status !== 'playing') return;
     paused = !paused;
-    if (!paused) last = 0;
+    if (!paused) {
+      last = 0;
+      canvas.focus({ preventScroll: true });
+    }
     updateHud();
+  }
+
+  function onPrimary() {
+    if (state.status === 'playing') togglePause();
+    else restart(true, state.status === 'ready');
   }
 
   function pulseDuck() {
@@ -620,17 +653,24 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
   function onKeyDown(event: KeyboardEvent) {
     if (isInteractive(event.target)) return;
     const key = event.key.toLowerCase();
+    if (state.status === 'over') {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (restartsRun(event, performance.now() - endedAt)) restart(true);
+      return;
+    }
     if (event.key === 'ArrowUp' || key === 'w' || event.key === ' ') {
       event.preventDefault();
       if (event.repeat) return;
       doJump();
     } else if (event.key === 'ArrowDown' || key === 's') {
+      // Nothing to duck yet: before the run, Down still scrolls the page.
+      if (state.status === 'ready') return;
       event.preventDefault();
       doDuck();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (state.status === 'playing') togglePause();
-      else restart(true);
+      onPrimary();
     } else if (key === 'p') {
       event.preventDefault();
       togglePause();
@@ -641,6 +681,7 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     if (isInteractive(event.target)) return;
     const key = event.key.toLowerCase();
     if (event.key === 'ArrowDown' || key === 's') {
+      if (state.status !== 'playing') return;
       event.preventDefault();
       doReleaseDuck();
     }
@@ -665,19 +706,14 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     const adx = Math.abs(dx);
     const ady = Math.abs(dy);
     touchStart = null;
-    if (state.status === 'over') {
-      restart(true);
-    } else if (Math.max(adx, ady) < 22 || dy < -24) {
+    if (Math.max(adx, ady) < 22 || dy < -24) {
       doJump();
     } else if (dy > 24 && ady > adx) {
       pulseDuck();
     }
   }
 
-  function onCanvasClick() {
-    if (state.status === 'over') restart(true);
-    else doJump();
-  }
+  const onCanvasClick = () => doJump();
 
   function onRestart() {
     restart(true);
@@ -727,7 +763,8 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     }
   }
 
-  window.addEventListener('keydown', onKeyDown);
+  const keySurface: EventTarget = canvas.closest('[data-game-root]') ?? window;
+  keySurface.addEventListener('keydown', onKeyDown as EventListener);
   const onRetry = () => restart(true, true);
   const onMode = () => restart(false, true);
   const onCancel = () => { touchStart = null; doReleaseDuck(); };
@@ -801,9 +838,10 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
     soundBtn?.removeEventListener('click', onSound);
     void audio?.close().catch(() => {});
     raf = 0;
+    card.destroy();
     window.clearTimeout(duckReleaseTimer);
     ro.disconnect();
-    window.removeEventListener('keydown', onKeyDown);
+    keySurface.removeEventListener('keydown', onKeyDown as EventListener);
     retryBtn?.removeEventListener('click', onRetry);
     modeSelect?.removeEventListener('change', onMode);
     shareBtn?.removeEventListener('click', onShare);

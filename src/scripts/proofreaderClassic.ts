@@ -159,9 +159,6 @@ export function initProofreaderClassic(
       };
     },
   });
-  function beginIfNeeded() {
-    if (state.status !== 'playing') runtime.begin();
-  }
   function shoot(pulse = false) {
     const fired = pulse ? firePulse(state) : fire(state).fired;
     if (fired) runtime.sound(state.lastEvent);
@@ -169,8 +166,7 @@ export function initProofreaderClassic(
     return fired;
   }
   runtime.listen<PointerEvent>(canvas, 'pointerdown', (event) => {
-    if (event.button > 0) return;
-    beginIfNeeded();
+    if (event.button > 0 || !runtime.engage()) return;
     canvas.focus({ preventScroll: true });
     try {
       canvas.setPointerCapture(event.pointerId);
@@ -246,7 +242,7 @@ export function initProofreaderClassic(
   runtime.listen<PointerEvent>(fireButton, 'pointerdown', (event) => {
     event.preventDefault();
     lastPointer = performance.now();
-    beginIfNeeded();
+    if (!runtime.engage()) return;
     try {
       fireButton.setPointerCapture(event.pointerId);
     } catch {}
@@ -263,8 +259,7 @@ export function initProofreaderClassic(
       fireButton.setAttribute('aria-pressed', String(input.fire));
     });
   runtime.listen(fireButton, 'click', () => {
-    if (performance.now() - lastPointer > 700) {
-      beginIfNeeded();
+    if (performance.now() - lastPointer > 700 && runtime.engage()) {
       if (runtime.settings.toggle) {
         buttonFire = !buttonFire;
         syncFire();
@@ -273,14 +268,12 @@ export function initProofreaderClassic(
     }
   });
   runtime.listen(root.querySelector('[data-proofclassic-pulse]')!, 'click', () => {
-    beginIfNeeded();
-    shoot(true);
+    if (runtime.engage()) shoot(true);
   });
   const lockButton = root.querySelector<HTMLButtonElement>('[data-proofclassic-lock]')!;
   runtime.listen(lockButton, 'click', () => {
     if (locked) document.exitPointerLock();
-    else {
-      beginIfNeeded();
+    else if (runtime.engage()) {
       try {
         void canvas.requestPointerLock()?.catch(() => {});
       } catch {}

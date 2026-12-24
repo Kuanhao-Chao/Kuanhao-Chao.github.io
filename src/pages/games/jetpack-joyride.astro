@@ -7,15 +7,16 @@ import JetpackJoyrideLogo from '../../components/games/JetpackJoyrideLogo.astro'
   game="jetpack"
   title="Jetpack Joyride"
   lead="An original molecular-themed pixel flight arcade. Master six authored routes, read the warning patterns, and collect bases—or chase an endless personal best."
+  goal="Fly through the gaps. Collect bases on the way."
   controls="Hold Space / ↑ / W, the playfield, or Thrust to rise; release to fall · P pauses. A toggle-thrust option is available in controls."
 >
   <JetpackJoyrideLogo slot="logo" size={42} />
   <Fragment slot="hud">
-    <div class="arcade-stat"><span>Score</span><strong data-jetpack-score>0</strong></div>
-    <div class="arcade-stat"><span>Distance</span><strong data-jetpack-bases>0</strong></div>
-    <div class="arcade-stat"><span>Bases</span><strong data-jetpack-coins>0</strong></div>
-    <div class="arcade-stat"><span>Gear</span><strong data-jetpack-gear>—</strong></div>
-    <div class="arcade-stat"><span>Best</span><strong data-jetpack-best>0</strong></div>
+    <div class="game-stat"><span>Score</span><strong data-jetpack-score>0</strong></div>
+    <div class="game-stat"><span>Distance</span><strong data-jetpack-bases>0</strong></div>
+    <div class="game-stat"><span>Bases</span><strong data-jetpack-coins>0</strong></div>
+    <div class="game-stat game-stat--extra"><span>Gear</span><strong data-jetpack-gear>—</strong></div>
+    <div class="game-stat game-stat--extra"><span>Best</span><strong data-jetpack-best>0</strong></div>
   </Fragment>
   <button
     slot="actions"
@@ -25,6 +26,8 @@ import JetpackJoyrideLogo from '../../components/games/JetpackJoyrideLogo.astro'
     aria-label="Thrust — hold to fly"
     aria-pressed="false">↑ Thrust</button
   >
+  <Fragment slot="keyboard">Hold <kbd>Space</kbd> to rise, let go to fall · <kbd>P</kbd> pauses</Fragment>
+  <Fragment slot="touch">Hold the board to rise, let go to fall.</Fragment>
   <Fragment slot="guide">
     <p>
       <strong>Fly deliberately.</strong> Hold to accelerate upward, release to fall. Ceiling and floor

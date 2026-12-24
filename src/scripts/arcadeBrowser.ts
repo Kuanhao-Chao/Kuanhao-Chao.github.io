@@ -14,7 +14,9 @@ import {
 } from '../lib/arcade';
 import { createGameClock } from '../lib/gameClock';
 import { arcadeStorageKeys, copyClassicSaves } from '../lib/arcadeStorage';
-import { setLabel } from '../lib/domLabel';
+import { setButtonLabel, setLabel } from '../lib/domLabel';
+import { RESTART_DELAY_MS, restartsRun } from '../lib/gameInput';
+import { holdAnswers, showFacts } from './gameCard';
 
 export interface ArcadeSettings {
   sound: boolean;
@@ -179,6 +181,9 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   let lastPaint = 0;
   let alpha = 1;
   let recorded = false;
+  let endedAt = 0;
+  let newBest = false;
+  const answers = holdAnswers(q('[data-arcade-overlay]')!);
   let assisted = false;
   let destroyed = false;
   let message = '';
@@ -376,6 +381,28 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     sync();
     wake();
   }
+  const ended = () => driver.status() === 'over' || driver.status() === 'won';
+  const hasNext = () =>
+    driver.status() === 'won' && options.mode === 'campaign' && options.stage < 6;
+  function nextStage() {
+    options = {
+      ...options,
+      stage: Math.min(6, options.stage + 1),
+      seed: CAMPAIGNS[driver.game][Math.min(5, options.stage)].seed,
+    };
+    makeReady();
+    begin();
+  }
+  /** The result's own buttons and keys. A press still in flight from the run is not an answer to it. */
+  function afterResult(action: () => void) {
+    if (!ended() || performance.now() - endedAt >= RESTART_DELAY_MS) action();
+  }
+  /** Any game control: starts or resumes a run, and does nothing once the run has ended. */
+  function engage(): boolean {
+    if (ended()) return false;
+    if (driver.status() !== 'playing') begin();
+    return true;
+  }
   function release() {
     pressed.clear();
     driver.release();
@@ -410,7 +437,11 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     if ((status === 'won' || status === 'over') && !recorded) {
       release();
       recorded = true;
+      endedAt = performance.now();
+      answers.hold();
+      const before = progress.records[recordKey(options, assisted)]?.score ?? 0;
       progress = recordResult(progress, options, driver.result(), assisted);
+      newBest = (progress.records[recordKey(options, assisted)]?.score ?? 0) > before;
       if (!write(progressKey, JSON.stringify(progress))) storageNotice();
       controls();
       sound(status);
@@ -430,14 +461,29 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     });
     const pauseButton = q<HTMLButtonElement>(`[data-${driver.prefix}-pause]`)!;
     pauseButton.disabled = !busy;
-    setLabel(pauseButton, status === 'paused' ? 'Resume' : 'Pause');
+    setButtonLabel(pauseButton, status === 'paused' ? 'Resume' : 'Pause');
+    pauseButton.dataset.active = String(status === 'paused');
     const share = q<HTMLButtonElement>(`[data-${driver.prefix}-share]`);
-    if (share) share.disabled = status !== 'over' && status !== 'won';
-    setLabel(q(`[data-${driver.prefix}-sound]`), settings.sound ? 'Sound on' : 'Sound off');
+    if (share) share.hidden = share.disabled = !ended();
+    setButtonLabel(q(`[data-${driver.prefix}-sound]`), settings.sound ? 'Sound on' : 'Sound off');
     q(`[data-${driver.prefix}-sound]`)?.setAttribute('aria-pressed', String(settings.sound));
     q('[data-arcade-setup]')!.hidden = busy;
     const overlay = q('[data-arcade-overlay]')!;
     overlay.hidden = status === 'playing';
+    overlay.dataset.state = status === 'won' ? 'over' : status;
+    showFacts(
+      q('[data-arcade-facts]'),
+      ended()
+        ? [
+            ['Score', String(driver.result().score)],
+            ...(record ? [['Best', String(record.score)] as const] : []),
+          ]
+        : []
+    );
+    // A lost stage is where its own lesson is worth reading again.
+    const tip = q('[data-arcade-tip]')!;
+    tip.hidden = status !== 'over' || (options.mode !== 'campaign' && options.mode !== 'practice');
+    setLabel(tip, tip.hidden ? '' : CAMPAIGNS[driver.game][options.stage - 1].lesson);
     const stage = CAMPAIGNS[driver.game][options.stage - 1];
     setLabel(
       q('[data-arcade-overlay-title]'),
@@ -451,16 +497,18 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
           ? 'Paused'
           : status === 'won'
             ? 'Stage clear!'
-            : 'Try another route'
+            : newBest
+              ? 'New best!'
+              : 'Run over'
     );
     setLabel(
       q('[data-arcade-overlay-detail]'),
       status === 'ready'
         ? options.mode === 'campaign' || options.mode === 'practice'
           ? stage.lesson
-          : 'Choose your moment. Ready when you are.'
+          : q('[data-arcade-overlay-detail]')!.dataset.arcadeGoal!
         : status === 'paused'
-          ? 'Inputs released. Resume when you are ready.'
+          ? 'Resume when you are ready.'
           : driver.result().detail
     );
     setLabel(
@@ -471,11 +519,10 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
           ? 'Resume'
           : status === 'over' && driver.retry && options.mode !== 'classic'
             ? 'Retry checkpoint'
-            : 'Retry'
+            : 'Play again'
     );
     q('[data-arcade-home]')!.hidden = status === 'ready';
-    q('[data-arcade-next]')!.hidden =
-      status !== 'won' || options.mode !== 'campaign' || options.stage >= 6;
+    q('[data-arcade-next]')!.hidden = !hasNext();
     setLabel(
       q('[data-arcade-medals]'),
       status === 'won'
@@ -493,11 +540,11 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     const line =
       message ||
       (status === 'playing'
-        ? 'Playing · P pauses; Stage menu changes modes.'
+        ? 'Playing · P pauses'
         : status === 'ready'
-          ? 'Start with the button, keyboard, or playfield.'
+          ? 'Ready when you are.'
           : status === 'paused'
-            ? 'Paused · Resume or choose Stage menu.'
+            ? 'Paused'
             : driver.result().detail);
     setLabel(q(`[data-${driver.prefix}-status]`), line);
   }
@@ -564,20 +611,12 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
       select();
     })
   );
-  listen(q('[data-arcade-primary]')!, 'click', begin);
+  listen(q('[data-arcade-primary]')!, 'click', () => afterResult(begin));
   listen<MouseEvent>(q('[data-arcade-overlay]')!, 'click', (event) => {
-    if (!(event.target instanceof Element) || !event.target.closest('button')) begin();
+    if (!(event.target instanceof Element) || !event.target.closest('button')) engage();
   });
-  listen(q('[data-arcade-home]')!, 'click', makeReady);
-  listen(q('[data-arcade-next]')!, 'click', () => {
-    options = {
-      ...options,
-      stage: Math.min(6, options.stage + 1),
-      seed: CAMPAIGNS[driver.game][Math.min(5, options.stage)].seed,
-    };
-    makeReady();
-    begin();
-  });
+  listen(q('[data-arcade-home]')!, 'click', () => afterResult(makeReady));
+  listen(q('[data-arcade-next]')!, 'click', () => afterResult(nextStage));
   listen(q(`[data-${driver.prefix}-pause]`)!, 'click', togglePause);
   listen(q(`[data-${driver.prefix}-restart]`)!, 'click', restart);
   listen(q(`[data-${driver.prefix}-sound]`)!, 'click', () => {
@@ -691,6 +730,11 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     )
       return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (ended() && (key === 'Enter' || key === ' ')) {
+      event.preventDefault();
+      if (restartsRun(event, performance.now() - endedAt)) hasNext() ? nextStage() : begin();
+      return;
+    }
     if (key === 'p' || key === 'Escape') {
       event.preventDefault();
       togglePause();
@@ -698,7 +742,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     }
     if (key === 'Enter') {
       event.preventDefault();
-      if (driver.status() !== 'playing') begin();
+      engage();
       return;
     }
     let action = Object.keys(settings.bindings).find((a) => settings.bindings[a] === key);
@@ -708,8 +752,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     }
     if (!action) return;
     event.preventDefault();
-    if (event.repeat) return;
-    if (driver.status() !== 'playing') begin();
+    if (event.repeat || !engage()) return;
     pressed.set(event.code || event.key, action);
     driver.input(action, true);
     notify();
@@ -764,6 +807,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     listen,
     options: () => options,
     begin,
+    engage,
     restart,
     pause,
     togglePause,
@@ -777,6 +821,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
       destroyed = true;
       cancelAnimationFrame(raf);
       clearTimeout(focusTimer);
+      answers.destroy();
       raf = 0;
       release();
       abort.abort();

@@ -807,6 +807,7 @@ export function initCrisprCommander(containerEl: HTMLElement) {
 
   // Keyboard enzyme hotkeys (1, 2)
   function handleKeyDown(e: KeyboardEvent) {
+    if (e.target instanceof Element && e.target.closest('input,select,textarea')) return;
     if (e.key === '1') state = switchCasEnzyme(state, 'SpCas9');
     else if (e.key === '2') state = switchCasEnzyme(state, 'AsCas12a');
     else if (e.key.toLowerCase() === 'p') {
@@ -814,7 +815,8 @@ export function initCrisprCommander(containerEl: HTMLElement) {
     }
     updateHUD();
   }
-  window.addEventListener('keydown', handleKeyDown);
+  const keySurface: EventTarget = canvas.closest('[data-game-root]') ?? window;
+  keySurface.addEventListener('keydown', handleKeyDown as EventListener);
 
   window.addEventListener('resize', resizeCanvas);
   document.addEventListener('khc:theme-change', onThemeChange);
@@ -833,7 +835,7 @@ export function initCrisprCommander(containerEl: HTMLElement) {
       cancelAnimationFrame(animationFrameId);
       abort.abort(); sound.destroy();
       window.removeEventListener('resize', resizeCanvas);
-      window.removeEventListener('keydown', handleKeyDown);
+      keySurface.removeEventListener('keydown', handleKeyDown as EventListener);
       document.removeEventListener('khc:theme-change', onThemeChange);
       if (win.__crisprCommander === controller) {
         delete win.__crisprCommander;
