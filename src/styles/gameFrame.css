@@ -66,6 +66,7 @@
 
 /* A row of buttons under the picture takes its height out of the picture. */
 @media (pointer: fine) and (min-width: 601px) { .game-frame:has(> .game-touch) { --game-chrome: 16.25rem; } }
+@media (pointer: fine) and (min-width: 601px) and (max-height: 500px) { .game-frame:has(> .game-touch) { --game-chrome: 8.75rem; } }
 /* Touch buttons sit on the board's lower corners, clear of the middle where the game is read. With a
    mouse they are ordinary buttons under it, so nothing covers the picture. */
 .game-touch { display: flex; justify-content: center; gap: .5rem; padding: .45rem; border-top: 1px solid var(--color-rule); }

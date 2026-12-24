@@ -21,7 +21,7 @@ import {
 } from '../lib/dino';
 import { setButtonLabel, setLabel } from '../lib/domLabel';
 import { restartsRun } from '../lib/gameInput';
-import { BASE_COLORS, createDinoArt, type Look, type Note, type Spark, type View } from './dinoArt';
+import { BASE_COLORS, createDinoArt, type Note, type Spark, type View } from './dinoArt';
 import { createGameCard, type CardView } from './gameCard';
 
 interface DinoRunTestApi {
@@ -106,7 +106,7 @@ export function initDinoRun(root: ParentNode = document): DinoRunController | nu
   const kinds = Object.keys(TIPS) as ObstacleKind[];
   let teach = new Set(kinds.filter((kind) => !met.has(kind)));
 
-  const art = createDinoArt(ctx, (params.get('look') as Look) || 'paper');
+  const art = createDinoArt(ctx);
   const view: View = { width: 960, height: 420, ground: 318 };
   const sparks: Spark[] = [];
   const notes: Note[] = [];

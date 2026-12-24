@@ -3377,6 +3377,8 @@ that the audits drive. December 2026 gave Dino Run, Genome Jumper and the four `
 - **A result answers to Enter, Space or its own button, 0.6 s after the run ends, and to nothing else.**
   `restartsRun` in `gameInput.ts` is the rule and `holdAnswers` in `gameCard.ts` holds the buttons. Before
   it, the key a player was still pressing when they lost started the next run and the score was never seen.
+  The wait is counted from the frame that shows the result, by `createResultClock`, and a key is judged by
+  when it was pressed: counted from the end of the run, a slow phone spent the whole wait drawing the card.
   The `window.__…` hooks skip the wait on purpose. In the arcade games every gameplay input goes through
   `runtime.engage()`, which starts or resumes a run and refuses once it has ended.
 - **Keys reach the board without a click.** When nothing has focus and most of the board is in view,

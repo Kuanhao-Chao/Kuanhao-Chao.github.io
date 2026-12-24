@@ -25,6 +25,15 @@ Jump acts on the press; letting go early makes a lower jump. Down on the ground 
 drops fast and lands ducking. A jump pressed up to 120 ms before landing still counts. On a phone the
 right half of the board jumps and the left half ducks, under the two buttons.
 
+## Drawing
+
+Flat paper shapes in one hue per place, mixed over the page's own background, so all six themes follow.
+The owner picked this from three drafts in December 2026. What moves is what makes it lively: clouds and a
+pair of flyers cross slowly, two rows of landmarks slide past at their own speeds, and small growth on the
+verge moves with the track, which is how speed is felt. Anything that can end a run is in a strong color
+(coral, amber, plum); nothing in the scenery is. The logo is drawn from the same outline as the runner.
+With reduced motion the scenery stays put and only the track and what stands on it move.
+
 ## Files
 
 | part | file |

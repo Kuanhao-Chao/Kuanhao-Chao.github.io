@@ -7,30 +7,24 @@ interface Props {
 const { size = 64, class: className = '' } = Astro.props;
 ---
 
+<!-- The runner of `src/scripts/dinoArt.ts`, in the air over a block. -->
 <GameIconFrame
   size={size}
   class={`dino-run-logo ${className}`}
-  label="Dino Run — a feathered theropod leaping an obstacle"
-  accent="#427b62"
+  label="Dino Run — a feathered dinosaur leaping a block"
+  accent="#2f8a57"
 >
-  <path d="M74 82 V67 H81 V82 M70 75 H86" fill="none" stroke="var(--gi-mid)" stroke-width="4"
-  ></path>
-  <path
-    d="M17 56 L27 51 20 47 34 45 Q40 32 54 37 L61 22 Q68 17 77 24 L78 35 66 37 61 53 Q53 63 37 60Z"
-    fill="var(--gi-accent)"
-    stroke="var(--gi-deep)"
-    stroke-width="2.5"></path>
-  <path d="M34 45 L29 39 39 41 35 34 46 38 45 30 55 37" fill="var(--gi-mid)"></path>
-  <path d="M41 49 Q46 43 54 47 L56 55 Q47 60 39 55Z" fill="var(--gi-light)" opacity=".8"></path>
-  <path d="M56 43 L65 48 71 45" fill="none" stroke="var(--gi-deep)" stroke-width="3"></path>
-  <path
-    d="M46 59 L44 68 34 74 H42 M55 57 L60 64 56 74 H65"
-    fill="none"
-    stroke="var(--gi-deep)"
-    stroke-width="4"></path>
-  <path d="M65 23 L69 20 M61 25 L63 19" stroke="var(--gi-mid)" stroke-width="2.5"></path>
-  <circle cx="71" cy="28" r="2.2" fill="#f6e4b5"></circle>
-  <circle cx="71.5" cy="28" r="1" fill="#223c30"></circle>
-  <path d="M69 34 H77" stroke="var(--gi-deep)" stroke-width="2"></path>
-  <path d="M17 69 H26 M21 77 H28" stroke="var(--gi-mid)" stroke-width="3"></path>
+  <path d="M14 82.5 H86" fill="none" stroke="var(--gi-deep)" stroke-width="3"></path>
+  <rect x="55" y="67" width="14" height="15" rx="3" fill="#d8583f"></rect>
+  <path d="M58.5 71 H65.5" fill="none" stroke="#fff" stroke-width="1.8" opacity=".6"></path>
+  <path d="M55.1 51.7L50.5 59.6L52.2 67L48.8 71.1" fill="none" stroke="var(--gi-deep)" stroke-width="3.6"></path>
+  <path d="M25.3 47Q21.7 53.3 14.6 54.1Q18.2 47.9 25.3 47ZM25.3 47Q18.6 49.6 12.5 45.8Q19.2 43.2 25.3 47Z" fill="var(--gi-mid)"></path>
+  <path d="M25.3 47Q18.5 52.1 10 51Q16.9 45.9 25.3 47ZM64.9 27.6Q59.5 29.3 55.1 25.7Q60.5 24 64.9 27.6ZM64.9 27.6Q58.6 26.2 55.5 20.6Q61.8 21.9 64.9 27.6ZM64.9 27.6Q60.5 24.9 60.9 19.8Q65.3 22.5 64.9 27.6Z" fill="#e29c2e"></path>
+  <path d="M20 47.3C20 46.8 29.7 46.9 34.1 46.2C38.5 45.5 43 44.1 46.6 43C50.2 41.9 53.3 41.2 55.6 39.8C57.8 38.3 59 36.6 60 34.3C61 32.1 60.5 28.3 61.7 26.4C62.9 24.4 65 23 67 22.5C69 22.1 71.6 23 73.7 23.8C75.8 24.7 78.8 26.5 79.7 27.6C80.5 28.7 80.2 29.8 79 30.7C77.7 31.6 73.8 31.8 72.2 33C70.6 34.1 69.9 35.6 69.4 37.6C68.9 39.5 70.2 42.1 69.4 44.7C68.6 47.3 67 51.2 64.8 53.1C62.7 55 59.4 56.2 56.4 56.2C53.5 56.3 50.8 54.8 47.1 53.6C43.5 52.4 39.1 50.2 34.5 49.1C30 48.1 20.1 47.8 20 47.3Z" fill="var(--gi-accent)"></path>
+  <path d="M69.4 37.6C70.6 37.2 70.2 42.1 69.4 44.7C68.6 47.3 67 51.2 64.8 53.1C62.7 55 58.4 56.3 56.4 56.2C54.5 56.2 52 54.2 52.9 52.7C53.8 51.1 59.3 49.6 62.1 47C64.8 44.5 68.2 37.9 69.4 37.6Z" fill="var(--gi-light)"></path>
+  <path d="M56.8 51.4L64.5 54.9L63.3 62.2L68.8 63.1" fill="none" stroke="var(--gi-deep)" stroke-width="4"></path>
+  <path d="M63.7 42.6Q56.9 48 48.4 46.6Q55.2 41.2 63.7 42.6ZM63.7 42.6Q63.3 48.6 58 51.5Q58.4 45.5 63.7 42.6Z" fill="var(--gi-deep)"></path>
+  <path d="M63.7 42.6Q59.8 49.2 52.1 50.6Q56.1 43.9 63.7 42.6Z" fill="#e29c2e"></path>
+  <circle cx="70.6" cy="26.7" r="3.3" fill="#fff"></circle>
+  <circle cx="71.4" cy="26.7" r="1.7" fill="#18221f"></circle>
 </GameIconFrame>

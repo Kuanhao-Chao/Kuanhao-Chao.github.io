@@ -375,7 +375,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Dino Run',
     detail:
-      'Feathered dinosaur runner with gene-themed obstacles, readable jump and duck cues, an unranked Practice mode, and shareable Classic seeds.',
+      'Runner along a gene, from promoter to poly-A tail: five places that each add an obstacle, three small goals a run, an unranked Practice mode, and shareable courses.',
     url: '/games/dino-run/',
   },
   {
