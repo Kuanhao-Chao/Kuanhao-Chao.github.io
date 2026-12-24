@@ -59,7 +59,7 @@ test('Dino pause audit still exercises Pause after a legitimate blur auto-pause'
     await page.goto('/games/dino-run/?seed=2026');
     await page.waitForFunction(() => Boolean(window.__dinoRun));
     await waitForPageReady(page);
-    await page.locator('[data-dino-jump]').click();
+    await page.locator('[data-game-again]').click();
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     assert.equal(await page.locator('[data-dino-pause]').getAttribute('aria-label'), 'Resume');
     assert.equal(await page.evaluate(() => window.__dinoRun.isRunning()), false);
@@ -107,12 +107,12 @@ test('a real gameplay control is not activated during its ancestor content fade'
       const content = document.querySelector('.page-body');
       content.style.transition = 'none';
       content.style.opacity = '.1';
-      document.querySelector('[data-dino-jump]').addEventListener('click', () => {
+      document.querySelector('[data-game-again]').addEventListener('click', () => {
         window.__gameOpacityAtActivation = Number(getComputedStyle(content).opacity);
       }, { capture: true, once: true });
       setTimeout(() => { content.style.opacity = '1'; }, 750);
     });
-    await clickControl(page.locator('[data-dino-jump]'));
+    await clickControl(page.locator('[data-game-again]'));
     assert.equal(await page.evaluate(() => window.__gameOpacityAtActivation), 1, 'Gameplay started before the actual content fade finished');
     assert.equal(await page.evaluate(() => window.__dinoRun.status()), 'playing');
   } finally {
@@ -128,7 +128,7 @@ test('Dino Pause and Resume survive a held press while animation frames refresh 
     await page.goto('/games/dino-run/?seed=2026');
     await page.waitForFunction(() => Boolean(window.__dinoRun));
     await waitForPageReady(page);
-    await clickControl(page.locator('[data-dino-jump]'));
+    await clickControl(page.locator('[data-game-again]'));
     const pause = page.locator('[data-dino-pause]');
     // Keep all native actionability checks, but allow real HUD frames between
     // mousedown and mouseup. Replacing textContent mid-press loses WebKit clicks.
