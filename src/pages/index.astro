@@ -514,4 +514,53 @@ const posts = allPosts
       grid-template-columns: 1fr;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .home-seq {
+      margin-block: 1.25rem;
+    }
+    .home-tool {
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+    }
+    .home-tool-logo {
+      max-width: 34%;
+      padding: 0.3rem 0.4rem;
+    }
+    .home-tool .home-tool-logo :global(img) {
+      height: auto;
+      max-height: 1.9rem;
+    }
+    .home-bg {
+      gap: 1rem;
+    }
+    .bg-label {
+      margin-bottom: 0.6rem;
+      padding-bottom: 0.35rem;
+    }
+    .bg-list {
+      gap: 0.6rem;
+    }
+    /* The job and its years on one line, the place under them. */
+    .bg-list li {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 0.75rem;
+      align-items: baseline;
+    }
+    .bg-role {
+      grid-area: 1 / 1;
+    }
+    .bg-period {
+      grid-area: 1 / 2;
+    }
+    .bg-org {
+      grid-column: 1 / -1;
+    }
+    .cta-text {
+      margin-block: 0.5rem 1rem;
+    }
+  }
 </style>

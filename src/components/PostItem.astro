@@ -173,4 +173,29 @@ const searchText = `${d.title} ${d.description} ${d.tags.join(' ')}`.toLowerCase
       line-height: 1.4;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .post {
+      gap: 0.1rem;
+      padding-block: var(--row-y);
+    }
+    .post-title {
+      line-height: 1.3;
+    }
+    .post-line {
+      margin-top: 0.15rem;
+      gap: 0.5rem;
+    }
+    .post-desc {
+      margin-top: 0.2rem;
+      line-height: var(--lh-dense);
+    }
+    .post-more {
+      margin-top: 0.3rem;
+    }
+    .post-meta {
+      margin-bottom: 0.25rem;
+      gap: 0.2rem 0.7rem;
+    }
+  }
 </style>

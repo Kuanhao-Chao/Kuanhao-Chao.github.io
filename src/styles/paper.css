@@ -882,4 +882,15 @@
   }
 }
 
-
+/* The list of papers on a phone. */
+@media screen and (max-width: 640px) {
+  .paper-index { gap: 0.75rem; }
+  .paper-card { padding: 0.9rem; }
+  .paper-card-header { gap: 0.35rem; margin-bottom: 0.35rem; }
+  .paper-card-title { margin-block: 0.35rem 0.25rem; font-size: 1.0625rem; line-height: 1.3; }
+  .paper-card-summary { margin-block: 0.4rem; line-height: var(--lh-dense); }
+  .paper-card-highlights { margin-block: 0.4rem; line-height: 1.4; }
+  .paper-equations { margin-block: 0.4rem; }
+  .paper-card-action { margin-top: 0.4rem; padding-top: 0.1rem; }
+  .paper-link { min-height: 44px; }
+}

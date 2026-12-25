@@ -15,8 +15,8 @@ const types = [
   { value: 'thesis', label: 'Thesis' },
 ];
 ---
-<div class="pub-tools" data-pub-tools>
-  <div class="pub-filters" role="group" aria-label="Filter by type">
+<div class="list-tools pub-tools" data-pub-tools>
+  <div class="list-filters pub-filters" role="group" aria-label="Filter by type">
     {
       types.map((t) => (
         <button
@@ -31,7 +31,7 @@ const types = [
     }
   </div>
 
-  <div class="pub-controls">
+  <div class="list-controls pub-controls">
     <label class="search">
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search publications" data-search-input aria-label="Search publications" />
@@ -169,30 +169,14 @@ const types = [
       padding-block: 0.6em;
     }
   }
+  /* The filters, search and sort have their phone sizes in global.css (`.list-tools`). */
   @media (max-width: 640px) {
-    .pub-tools {
-      align-items: stretch;
-    }
-    .pub-filters {
-      gap: 0.45rem;
-    }
-    .pub-controls {
-      width: 100%;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .search,
-    .sort,
-    .sort select {
-      width: 100%;
-    }
-    .search input {
-      width: 100%;
-      min-width: 0;
-    }
     .pub-year {
-      margin-top: var(--space-8);
-      padding-bottom: var(--space-2);
+      margin-top: 1.25rem;
+      padding-bottom: 0.3rem;
+    }
+    .pub-year:first-child {
+      margin-top: 0.6rem;
     }
   }
 </style>

@@ -193,4 +193,28 @@ const year = new Date().getFullYear();
       align-items: flex-start;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .site-footer {
+      padding-block: 1.5rem;
+    }
+    .footer-grid {
+      gap: 1rem;
+    }
+    .footer-email {
+      margin-bottom: 0.3rem;
+    }
+    .footer-link-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0 1rem;
+      margin-top: 0.2rem;
+    }
+    .footer-link-grid a {
+      min-height: 44px;
+    }
+    .footer-base {
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+  }
 </style>

@@ -1581,6 +1581,29 @@ const colorThemes = [
     }
   }
 
+  /* A shorter bar. `--site-header-height` in tokens.css is this height plus the border. */
+  @media screen and (max-width: 640px) {
+    .header-inner {
+      min-height: 3.25rem;
+      padding-block: 0.25rem;
+    }
+    .wordmark-mark {
+      width: 1.8rem;
+      height: 1.8rem;
+    }
+    .search-shortcut,
+    .nav-toggle {
+      width: 44px;
+      height: 44px;
+    }
+    .top-theme-btn {
+      height: 44px;
+      padding-inline: 0.5rem;
+      border-color: transparent;
+      background: none;
+    }
+  }
+
   @media (max-width: 360px) {
     .header-inner {
       gap: 0.35rem;
@@ -1589,7 +1612,7 @@ const colorThemes = [
       gap: 0.2rem;
     }
     .top-theme-btn {
-      width: 42px;
+      width: 44px;
       padding-inline: 0;
       justify-content: center;
     }

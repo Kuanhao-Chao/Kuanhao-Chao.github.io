@@ -11,8 +11,8 @@ interface Props {
 const { reports } = Astro.props;
 const topics = [{ slug: 'all', label: 'All' }, ...POST_TOPICS];
 ---
-<div class="report-tools" data-report-tools>
-  <div class="report-filters" role="group" aria-label="Filter by topic">
+<div class="list-tools report-tools" data-report-tools>
+  <div class="list-filters report-filters" role="group" aria-label="Filter by topic">
     {
       topics.map((t) => (
         <button
@@ -27,7 +27,7 @@ const topics = [{ slug: 'all', label: 'All' }, ...POST_TOPICS];
     }
   </div>
 
-  <div class="report-controls">
+  <div class="list-controls report-controls">
     <label class="search">
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search reports..." data-search-input aria-label="Search reports" />
@@ -162,30 +162,14 @@ const topics = [{ slug: 'all', label: 'All' }, ...POST_TOPICS];
       padding-block: 0.6em;
     }
   }
+  /* The filters, search and sort have their phone sizes in global.css (`.list-tools`). */
   @media (max-width: 640px) {
-    .report-tools {
-      align-items: stretch;
-    }
-    .report-filters {
-      gap: 0.45rem;
-    }
-    .report-controls {
-      width: 100%;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .search,
-    .sort,
-    .sort select {
-      width: 100%;
-    }
-    .search input {
-      width: 100%;
-      min-width: 0;
-    }
     :global(.report-year) {
-      margin-top: var(--space-8);
-      padding-bottom: var(--space-2);
+      margin-top: 1.25rem;
+      padding-bottom: 0.3rem;
+    }
+    :global(.report-year:first-child) {
+      margin-top: 0.6rem;
     }
   }
 </style>

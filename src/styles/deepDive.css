@@ -964,6 +964,13 @@
   font-weight: 600;
   color: var(--color-accent);
 }
+/* 44px to a finger; the margins give the page back what the padding adds. */
+@media screen and (max-width: 640px) {
+  .dd-exercise__solution > summary {
+    padding-block: 11px;
+    margin-block: -11px;
+  }
+}
 .dd-exercise__solution-body {
   margin-top: var(--space-2, 0.5rem);
   padding-top: var(--space-2, 0.5rem);

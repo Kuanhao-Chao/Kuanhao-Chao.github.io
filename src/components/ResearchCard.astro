@@ -242,4 +242,43 @@ const blogLinks = showPosts ? await resolveRelatedPosts(d.relatedPosts.map((r) =
     }
     .rcard-home-copy { min-width: 0; }
   }
+
+  @media screen and (max-width: 640px) {
+    .rcard-home-link {
+      min-height: 0;
+      padding: 0.45rem 0.75rem;
+    }
+    .rcard-home-copy {
+      gap: 0.15rem;
+    }
+    /* The picture beside the title, and the summary under both at full width. */
+    .rcard--index {
+      grid-template-columns: 4rem minmax(0, 1fr);
+      gap: 0.35rem 0.75rem;
+      padding-block: var(--row-y);
+    }
+    .rcard--index .rcard-body {
+      display: contents;
+    }
+    .rcard--index .rcard-media {
+      grid-row: 1 / span 2;
+    }
+    .rcard--index .rcard-body > :global(.eyebrow) {
+      grid-column: 2;
+      align-self: end;
+    }
+    .rcard--index .rcard-title {
+      grid-column: 2;
+    }
+    /* `none`: Safari cuts the text to the three lines above even in a plain block. */
+    .rcard--index .rcard-summary {
+      grid-column: 1 / -1;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      line-height: var(--lh-dense);
+    }
+    .rcard--index .rcard-links {
+      gap: 0 1rem;
+    }
+  }
 </style>

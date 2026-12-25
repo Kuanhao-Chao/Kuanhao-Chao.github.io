@@ -45,8 +45,8 @@ const collectionLd = {
 >
   <section class="paper-section" aria-labelledby="paper-list-title">
     <h2 id="paper-list-title" class="visually-hidden">All paper summaries</h2>
-    <div class="paper-tools" data-paper-tools>
-      <div class="paper-filters" role="group" aria-label="Filter papers by category">
+    <div class="list-tools paper-tools" data-paper-tools>
+      <div class="list-filters paper-filters" role="group" aria-label="Filter papers by category">
         {
           categories.map((c) => (
             <button
@@ -61,7 +61,7 @@ const collectionLd = {
         }
       </div>
 
-      <div class="paper-controls">
+      <div class="list-controls paper-controls">
         <label class="search">
           <Icon name="search" size={18} />
           <input

@@ -505,4 +505,38 @@ const collectionLd = {
       width: 100%;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    /* The five tracks in one row that slides. */
+    .jump {
+      flex-wrap: nowrap;
+      gap: 0 1rem;
+      margin-bottom: 0.4rem;
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .jump::-webkit-scrollbar {
+      display: none;
+    }
+    .jump a {
+      flex: none;
+    }
+    .track {
+      margin-top: 1.5rem;
+    }
+    .track-head {
+      padding-bottom: 0.4rem;
+    }
+    .track-summary {
+      margin-top: 0.15rem;
+    }
+    .row {
+      padding-bottom: 0.4rem;
+    }
+    .row-title {
+      padding: 0.45rem 0 0.05rem;
+    }
+  }
 </style>

@@ -451,7 +451,7 @@ async function type(browser, engine) {
         assert.deepEqual(wide, [], 'long paragraphs stay narrow enough to read');
         for (const width of [320, 390]) {
           await page.setViewportSize({ width, height: 844 });
-          assert.deepEqual(await tokens(), [17, 16, 14]);
+          assert.deepEqual(await tokens(), [16, 15, 13]);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           assert.ok(over <= 0, `${over}px of sideways overflow at ${width}px`);
         }

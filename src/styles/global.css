@@ -235,9 +235,73 @@ body:has(.main--bare) {
   font-size: var(--fs-body);
 }
 .page-roomy h1 { font-weight: var(--fw-regular); }
-/* Phones keep the 17px body: with narrower columns, only the small text needed the step. */
-@media (max-width: 640px) {
-  .page-roomy { --fs-body: 1.0625rem; }
+/* On a phone the body and the row titles match the rest of the site, and only small text keeps a step. */
+@media screen and (max-width: 640px) {
+  .page-roomy {
+    --fs-body: 1rem;
+    --fs-small: 0.9375rem;
+    --fs-meta: 0.8125rem;
+    --fs-item-title: 1rem;
+    --fs-h3: 1.125rem;
+  }
+}
+
+/* The filters, search box and sort menu above a list, shared by News, Talks, Publications, Posts,
+   Reports, Papers and Algorithms. On a phone the filters are one row that slides sideways, and
+   search and sort share the next. The doubled classes outrank each component's scoped rules, whose
+   place in the built stylesheet is not fixed. Fields keep 16px text: iPhones zoom into less. */
+@media screen and (max-width: 640px) {
+  main .list-tools.list-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+  }
+  .list-tools .list-filters.list-filters {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .list-tools .list-filters::-webkit-scrollbar { display: none; }
+  .list-tools .filter-pill.filter-pill {
+    flex: none;
+    min-height: 44px;
+    padding: 0 0.85em;
+  }
+  .list-tools .list-controls.list-controls {
+    flex-flow: row nowrap;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .list-tools .list-controls .search.search {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .list-tools .list-controls .search.search input {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
+  .list-tools .list-controls .sort.sort {
+    flex: none;
+    width: auto;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .list-tools .list-controls .sort.sort select {
+    width: auto;
+    max-width: 9.5rem;
+    min-height: 44px;
+    padding-block: 0;
+    font-size: 16px;
+  }
 }
 
 .lead {
@@ -319,6 +383,10 @@ body:not(:has(.main--bare)) main [id] {
   flex: none;
   height: 1.1em;
   width: auto;
+}
+/* A finger needs more than a mouse does. */
+@media screen and (max-width: 640px) {
+  .btn { min-height: 44px; }
 }
 .btn:hover {
   background-size: 100% 100%;

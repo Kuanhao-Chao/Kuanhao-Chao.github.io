@@ -15,8 +15,8 @@ const rendered = await Promise.all(
 );
 const categories = [{ value: 'all', label: 'All' }, ...NEWS_CATEGORIES];
 ---
-<div class="news-tools" data-news-tools>
-  <div class="news-filters" role="group" aria-label="Filter by category">
+<div class="list-tools news-tools" data-news-tools>
+  <div class="list-filters news-filters" role="group" aria-label="Filter by category">
     {
       categories.map((c) => (
         <button
@@ -31,7 +31,7 @@ const categories = [{ value: 'all', label: 'All' }, ...NEWS_CATEGORIES];
     }
   </div>
 
-  <div class="news-controls">
+  <div class="list-controls news-controls">
     <label class="search">
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search news…" data-search-input aria-label="Search news" />
@@ -174,30 +174,14 @@ const categories = [{ value: 'all', label: 'All' }, ...NEWS_CATEGORIES];
       padding-block: 0.6em;
     }
   }
+  /* The filters, search and sort have their phone sizes in global.css (`.list-tools`). */
   @media (max-width: 640px) {
-    .news-tools {
-      align-items: stretch;
-    }
-    .news-filters {
-      gap: 0.45rem;
-    }
-    .news-controls {
-      width: 100%;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .search,
-    .sort,
-    .sort select {
-      width: 100%;
-    }
-    .search input {
-      width: 100%;
-      min-width: 0;
-    }
     :global(.news-year) {
-      margin-top: var(--space-8);
-      padding-bottom: var(--space-2);
+      margin-top: 1.25rem;
+      padding-bottom: 0.3rem;
+    }
+    :global(.news-year:first-child) {
+      margin-top: 0.6rem;
     }
   }
 </style>

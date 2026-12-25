@@ -373,4 +373,31 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
       align-items: flex-start;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .block {
+      margin-bottom: 1.75rem;
+    }
+    .block-title {
+      margin-bottom: 0;
+      padding-bottom: 0.4rem;
+    }
+    .tool {
+      gap: 0.3rem 0.75rem;
+      padding-block: var(--row-y);
+    }
+    .tool-blurb,
+    .row-links {
+      margin-top: 0.15rem;
+    }
+    .row-links {
+      gap: 0 1rem;
+    }
+    /* 44px to a finger and 40px to the page. */
+    .row-links a,
+    .games-list .row-links a {
+      min-height: 44px;
+      margin-block: -2px;
+    }
+  }
 </style>

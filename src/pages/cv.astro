@@ -905,6 +905,40 @@ const sections = [
       height: min(74vh, 680px);
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .cv-bar {
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .cv-tabs button {
+      min-height: 44px;
+    }
+    .cv-web:not([hidden]) {
+      gap: 1.6rem;
+    }
+    .cv-jump {
+      gap: 0.35rem 0.4rem;
+      padding-bottom: 0.75rem;
+    }
+    .cv-heading,
+    .cv-section-head {
+      margin-bottom: 0;
+      padding-bottom: 0.35rem;
+    }
+    .cv-row {
+      gap: 0.1rem;
+      padding-block: var(--row-y);
+    }
+    .cv-role {
+      font-size: var(--fs-item-title);
+      line-height: 1.35;
+    }
+    .cv-org,
+    .cv-sub {
+      margin-top: 0.1rem;
+    }
+  }
 </style>
 
 <script>

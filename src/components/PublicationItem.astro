@@ -194,7 +194,7 @@ const citation = publicationCitation(d);
     margin-top: 0.5rem;
     max-width: 65ch;
     font-size: var(--fs-small);
-    line-height: var(--lh-body);
+    line-height: var(--lh-normal);
     color: var(--color-ink);
   }
   .tag {
@@ -323,5 +323,33 @@ const citation = publicationCitation(d);
     .pub-authors-disclosure > summary,
     .pub-citation { display: none; }
     .pub-authors-disclosure > .pub-authors { display: block; }
+  }
+
+  @media screen and (max-width: 640px) {
+    .pub {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.1rem;
+      padding-block: var(--row-y);
+    }
+    .pub-title {
+      line-height: 1.3;
+    }
+    .pub-meta {
+      margin-top: 0.15rem;
+      gap: 0.5rem;
+    }
+    .pub-summary {
+      margin-top: 0.2rem;
+      line-height: var(--lh-dense);
+    }
+    .pub-links {
+      margin-top: 0.1rem;
+      gap: 0 1rem;
+    }
+    /* 44px to a finger and 40px to the page. */
+    .pub-link {
+      min-height: 44px;
+      margin-block: -2px;
+    }
   }
 </style>

@@ -430,4 +430,19 @@ const PRESET_LOCI = [
     z-index: 100;
     max-width: 320px;
   }
+
+  /* The controls take a second line. On one, Reset ran off the side of the screen. */
+  @media screen and (max-width: 640px) {
+    .home-gb-controls {
+      flex-wrap: wrap;
+      justify-content: space-between;
+      width: 100%;
+      margin-left: 0;
+    }
+    .home-gb-tab,
+    .home-gb-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
 </style>

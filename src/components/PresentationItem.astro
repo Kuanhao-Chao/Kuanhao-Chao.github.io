@@ -225,4 +225,49 @@ const isExternal = (href: string) => !/^https?:\/\/(?:www\.)?khchao\.com(?:\/|$)
       flex-basis: 100%;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .talk {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.1rem;
+      padding-block: var(--row-y);
+    }
+    .talk-title {
+      line-height: 1.3;
+    }
+    .talk-meta {
+      margin-top: 0.15rem;
+      gap: 0.1rem 0.4rem;
+    }
+    .talk-links {
+      margin-top: 0.1rem;
+      gap: 0 1rem;
+    }
+    /* 44px to a finger and 40px to the page: the margins give back what the row does not need. */
+    .talk-links a {
+      min-height: 44px;
+      margin-block: -2px;
+    }
+    .talk-resources {
+      margin-top: 0;
+      border: 0;
+    }
+    .talk-resources summary {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 44px;
+      padding-block: 0;
+    }
+    .talk-resources summary > span:first-child {
+      flex: none;
+    }
+    .talk-resource-summary {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 </style>

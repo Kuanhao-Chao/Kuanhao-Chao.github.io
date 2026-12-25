@@ -170,4 +170,21 @@ const searchText = `${d.title} ${entry.body ?? ''} ${d.location ?? ''}`.toLowerC
       font-size: 0.85rem;
     }
   }
+
+  @media screen and (max-width: 640px) {
+    .news--row {
+      gap: 0.2rem;
+      padding-block: var(--row-y);
+    }
+    .news--row .news-text {
+      line-height: var(--lh-dense);
+    }
+    .news--card {
+      gap: 0.3rem;
+      padding: 0.7rem 0.85rem 0.1rem;
+    }
+    .news--card .news-text {
+      line-height: 1.45;
+    }
+  }
 </style>

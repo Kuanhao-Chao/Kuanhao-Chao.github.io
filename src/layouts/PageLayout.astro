@@ -97,4 +97,24 @@ const {
   .page-head--compact .page-axis { margin-top: 1rem; }
   .page-head--compact .page-lead { margin-top: .6rem; font-size: 1rem; max-width: 52rem; }
   .page-body--compact { padding-top: 1.25rem; }
+
+  /* The title sits right under the menu bar, and the page starts right under the title. */
+  @media screen and (max-width: 640px) {
+    .page-head {
+      padding-top: 0.8rem;
+    }
+    .page-head .eyebrow {
+      display: none;
+    }
+    .page-head .page-lead {
+      margin-top: 0.4rem;
+    }
+    .page-head .page-axis {
+      margin-top: 0.75rem;
+    }
+    .page-body {
+      padding-top: 0.75rem;
+      padding-bottom: 1.25rem;
+    }
+  }
 </style>

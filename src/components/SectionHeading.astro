@@ -104,4 +104,25 @@ const { eyebrow, title, href, more = 'View all' } = Astro.props;
       align-items: flex-start;
     }
   }
+
+  /* The title and its link share a line when both fit. */
+  @media screen and (max-width: 640px) {
+    .section-heading {
+      flex-flow: row wrap;
+      align-items: baseline;
+      gap: 0 1rem;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+    }
+    .section-heading > div {
+      flex: 1 1 auto;
+    }
+    .section-heading h2 {
+      margin-top: 0.1rem;
+    }
+    .more-link {
+      min-height: 44px;
+      margin-block: -0.6rem;
+    }
+  }
 </style>

@@ -56,6 +56,7 @@
   --lh-title: 1.2;
   --lh-lead: 1.48;
   --lh-normal: 1.65;
+  --lh-dense: 1.52;         /* small text in lists, on phones */
 
   --tracking-tight: -0.02em;
   --tracking-meta: 0.08em;
@@ -234,4 +235,39 @@
   --color-dialog-control-ink: #2e241e;
   --rgb-ink: 46, 36, 30;
   --rgb-accent: 194, 65, 12;
+}
+
+/* ───────────────────────────────────────────────────────────────
+   Phones: smaller text and tighter spacing, so a screen holds more.
+   It names [data-theme] because the light theme's own rule does, and a
+   plain :root would lose to it. `screen` keeps it off paper. The eight
+   main pages have their own step, `.page-roomy` in global.css.
+   Checked by `npm run audit:phone`.
+   ─────────────────────────────────────────────────────────────── */
+@media screen and (max-width: 640px) {
+  :root,
+  :root[data-theme] {
+    --fs-hero: 2.1rem;
+    --fs-h1: 1.6rem;
+    --fs-h2: 1.3rem;
+    --fs-h3: 1.125rem;
+    --fs-lead: 1rem;
+    --fs-body: 1rem;
+    --fs-small: 0.9rem;
+    --fs-item-title: 1rem;
+
+    --space-5: 1.05rem;
+    --space-6: 1.15rem;
+    --space-8: 1.4rem;
+    --space-10: 1.7rem;
+    --space-12: 2rem;
+    --space-16: 2.4rem;
+    --space-20: 3rem;
+    --space-24: 3.4rem;
+    --section-y: 1.6rem;
+    --gutter: 1rem;
+    --row-y: 0.7rem;        /* above and below a row in a list */
+
+    --site-header-height: 3.3125rem;
+  }
 }

@@ -75,8 +75,8 @@ const collectionLd = {
     </div>
   </section>
   <section class="algo-section" aria-label="Bioinformatics Algorithm Catalog">
-    <div class="algo-tools" data-algo-tools>
-      <div class="algo-filters" role="group" aria-label="Filter algorithms by category">
+    <div class="list-tools algo-tools" data-algo-tools>
+      <div class="list-filters algo-filters" role="group" aria-label="Filter algorithms by category">
         {
           categories.map((c) => (
             <button
@@ -91,7 +91,7 @@ const collectionLd = {
         }
       </div>
 
-      <div class="algo-controls">
+      <div class="list-controls algo-controls">
         <label class="search">
           <Icon name="search" size={18} />
           <input

@@ -11,8 +11,8 @@ interface Props {
 const { posts } = Astro.props;
 const topics = [{ slug: 'all', label: 'All' }, ...POST_TOPICS];
 ---
-<div class="post-tools" data-post-tools>
-  <div class="post-filters" role="group" aria-label="Filter by topic">
+<div class="list-tools post-tools" data-post-tools>
+  <div class="list-filters post-filters" role="group" aria-label="Filter by topic">
     {
       topics.map((t) => (
         <button
@@ -27,7 +27,7 @@ const topics = [{ slug: 'all', label: 'All' }, ...POST_TOPICS];
     }
   </div>
 
-  <div class="post-controls">
+  <div class="list-controls post-controls">
     <label class="search">
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search posts…" data-search-input aria-label="Search posts" />
@@ -165,30 +165,14 @@ const topics = [{ slug: 'all', label: 'All' }, ...POST_TOPICS];
       padding-block: 0.6em;
     }
   }
+  /* The filters, search and sort have their phone sizes in global.css (`.list-tools`). */
   @media (max-width: 640px) {
-    .post-tools {
-      align-items: stretch;
-    }
-    .post-filters {
-      gap: 0.45rem;
-    }
-    .post-controls {
-      width: 100%;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .search,
-    .sort,
-    .sort select {
-      width: 100%;
-    }
-    .search input {
-      width: 100%;
-      min-width: 0;
-    }
     :global(.post-year) {
-      margin-top: var(--space-8);
-      padding-bottom: var(--space-2);
+      margin-top: 1.25rem;
+      padding-bottom: 0.3rem;
+    }
+    :global(.post-year:first-child) {
+      margin-top: 0.6rem;
     }
   }
 </style>

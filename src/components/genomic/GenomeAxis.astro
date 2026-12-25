@@ -121,4 +121,15 @@
       opacity: 0;
     }
   }
+
+  /* Only the ruler: the genes on it would push every page down. */
+  @media screen and (max-width: 640px) {
+    .gaxis {
+      height: 7px;
+    }
+    .gaxis-gene,
+    .gaxis::after {
+      display: none;
+    }
+  }
 </style>
