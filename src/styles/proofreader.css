@@ -1,379 +1,140 @@
-.arcade--proofreader {
-  gap: 0.7rem;
+/* Colours come from the picture: the renderer sets --proof-* on the root for each mission and theme. */
+.arcade--proofreader { --proof-plate: var(--color-surface); --proof-ink: var(--color-ink); --proof-accent: var(--color-accent); --proof-danger: #d8583f; --proof-amber: #e29c2e; --proof-good: #3f9e60; }
+/* Two classes on purpose: a build may load arcade.css after this file, and an equal rule would then lose. */
+.arcade.arcade--proofreader > .game-frame { --game-ratio: 1.7778; }
+.arcade--proofreader .arcade-stage { background: var(--proof-floor, var(--color-surface)); isolation: isolate; container: proof-board / size; font-family: var(--font-body); color: var(--proof-ink); }
+.arcade--proofreader .arcade-stage > canvas { image-rendering: auto; }
+.arcade--proofreader .arcade-overlay { z-index: 8; background: color-mix(in srgb, var(--proof-floor, var(--color-bg)) 40%, transparent); }
+.arcade--proofreader .arcade-stage > .proof-top { display: contents; }
+.arcade--proofreader .arcade-stage :is(.proof-goal, .proof-toast, .proof-boss, .proof-vitals, .proof-gun, .proof-waypoint, .proof-reticle, .proof-hit-marker, .proof-hurt-edge, .proof-hurt-from, .proof-stick) { position: absolute; pointer-events: none; margin: 0; }
+
+/* Plates share one flat look: the paper of the place, no blur, no shadow. */
+.proof-goal, .proof-toast, .proof-boss, .proof-vitals, .proof-gun > p { background: color-mix(in srgb, var(--proof-plate) 90%, transparent); color: var(--proof-ink); border-radius: .6rem; }
+.proof-meter { display: block; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--proof-ink) 18%, transparent); }
+.proof-meter::before { content: ''; display: block; height: 100%; border-radius: inherit; background: var(--proof-accent); transform-origin: left; scale: var(--proof-fill, 0) 1; }
+
+.proof-goal { top: .8rem; left: .8rem; max-width: min(24rem, 60%); padding: .5rem .8rem; font-size: .95rem; line-height: 1.3; }
+.proof-goal strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.proof-goal .proof-meter { --proof-fill: var(--proof-work, 0); margin-top: .4rem; }
+[data-proof-holding='none'] .proof-goal .proof-meter { display: none; }
+[data-proof-holding='no'] .proof-goal .proof-meter::before { background: var(--proof-danger); }
+
+.arcade--proofreader .proof-toast { top: .8rem; left: 50%; translate: -50% 0; max-width: min(26rem, 34%); padding: .5rem .85rem; font-size: .9rem; line-height: 1.35; text-align: center; transition: opacity .4s; }
+.proof-toast:empty { display: none; }
+.proof-toast[data-old='true'] { opacity: 0; }
+
+.proof-boss { top: 4.6rem; left: 50%; translate: -50% 0; width: min(46%, 24rem); padding: .45rem .8rem .6rem; font-size: .85rem; font-weight: 650; text-align: center; box-sizing: border-box; }
+.proof-boss progress { display: block; width: 100%; height: 9px; margin-top: .35rem; border: 0; border-radius: 5px; overflow: hidden; appearance: none; background: color-mix(in srgb, var(--proof-ink) 18%, transparent); }
+.proof-boss progress::-webkit-progress-bar { background: color-mix(in srgb, var(--proof-ink) 18%, transparent); }
+.proof-boss progress::-webkit-progress-value { background: color-mix(in srgb, var(--proof-ink) 55%, var(--proof-plate)); }
+.proof-boss progress::-moz-progress-bar { background: color-mix(in srgb, var(--proof-ink) 55%, var(--proof-plate)); }
+.proof-boss[data-open='true'] progress::-webkit-progress-value { background: var(--proof-danger); }
+.proof-boss[data-open='true'] progress::-moz-progress-bar { background: var(--proof-danger); }
+
+.arcade--proofreader .proof-map { position: absolute; top: .8rem; right: .8rem; z-index: 3; width: 9.5rem; height: 10.5rem; min-height: 0; padding: .3rem; border: 0; border-radius: .7rem; background: color-mix(in srgb, var(--proof-plate) 90%, transparent); }
+.arcade--proofreader .proof-map[aria-expanded='true'] { top: 50%; right: 50%; translate: 50% -50%; z-index: 5; width: min(80%, 82cqh); height: 88%; background: var(--proof-plate); }
+.proof-map canvas { display: block; width: 100%; height: 100%; }
+/* The large map is a quick look: the words under it step aside instead of being half covered. */
+.arcade-stage:has(> .proof-map[aria-expanded='true']) :is(.proof-goal, .proof-toast, .proof-boss, .proof-use) { opacity: 0; pointer-events: none; }
+
+.proof-vitals { left: .8rem; bottom: .8rem; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1rem .45rem; width: 11.5rem; padding: .5rem .8rem .65rem; box-sizing: border-box; }
+.proof-vitals svg { color: var(--proof-good); }
+.proof-vitals strong { font: 750 1.7rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.proof-vitals .proof-meter { --proof-fill: var(--proof-health, 1); grid-column: 1 / -1; justify-self: stretch; margin-top: .3rem; height: 9px; border-radius: 5px; }
+.proof-vitals .proof-meter::before { background: var(--proof-good); transition: scale .15s; }
+[data-proof-low='true'] .proof-vitals .proof-meter::before { background: var(--proof-danger); }
+[data-proof-low='true'] .proof-vitals :is(svg, strong) { color: var(--proof-danger); }
+
+.proof-gun { right: .8rem; bottom: .8rem; display: grid; justify-items: end; gap: .45rem; }
+.proof-gun > p { margin: 0; padding: .45rem .8rem .5rem; text-align: right; line-height: 1.1; }
+.proof-gun p > strong { font: 750 1.9rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.proof-gun p > span { font-size: 1rem; font-variant-numeric: tabular-nums; opacity: .8; }
+.proof-gun p > small { display: block; margin-top: .2rem; font-size: .82rem; }
+.proof-arsenal { display: flex; gap: .35rem; pointer-events: auto; }
+.arcade--proofreader .proof-arsenal button { position: relative; display: grid; place-items: center; width: 58px; height: 44px; padding: 0; border: 0; border-radius: .6rem; background: color-mix(in srgb, var(--proof-plate) 90%, transparent); color: var(--proof-ink); }
+.arcade--proofreader .proof-arsenal button[aria-pressed='true'] { background: var(--proof-ink); color: var(--proof-plate); }
+.proof-arsenal svg { width: 34px; height: 16px; }
+.proof-arsenal kbd { position: absolute; top: 2px; left: 6px; font: 650 .68rem var(--font-body); }
+
+.proof-reticle { left: 50%; top: 50%; width: 26px; height: 26px; translate: -50% -50%; color: var(--proof-ink); }
+.proof-reticle::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--proof-accent) calc(var(--proof-reloading, 0) * 360deg), color-mix(in srgb, var(--proof-ink) 22%, transparent) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); opacity: 0; scale: 1.5; }
+[data-proof-reloading='true'] .proof-reticle::after { opacity: 1; }
+.proof-reticle i { position: absolute; background: currentColor; box-shadow: 0 0 0 1px color-mix(in srgb, var(--proof-plate) 85%, transparent); border-radius: 1px; }
+.proof-reticle i:nth-child(-n + 2) { top: 12px; width: 7px; height: 2px; }
+.proof-reticle i:nth-child(n + 3) { left: 12px; width: 2px; height: 7px; }
+.proof-reticle i:nth-child(1) { left: 0; }
+.proof-reticle i:nth-child(2) { right: 0; }
+.proof-reticle i:nth-child(3) { top: 0; }
+.proof-reticle i:nth-child(4) { bottom: 0; }
+[data-proof-tool='scatter'] .proof-reticle { width: 52px; height: 52px; }
+[data-proof-tool='scatter'] .proof-reticle i:nth-child(-n + 2) { top: 25px; }
+[data-proof-tool='scatter'] .proof-reticle i:nth-child(n + 3) { left: 25px; }
+[data-proof-tool='pulse'] .proof-reticle i:nth-child(3) { top: 12px; left: 12px; width: 3px; height: 3px; }
+.proof-hit-marker { left: 50%; top: 50%; width: 30px; height: 30px; translate: -50% -50%; rotate: 45deg; opacity: 0; color: var(--proof-ink); }
+.proof-hit-marker i { position: absolute; inset: 13.5px 0; background: linear-gradient(90deg, currentColor 32%, transparent 0 68%, currentColor 0); }
+.proof-hit-marker i:last-child { rotate: 90deg; }
+[data-proof-hitting='true'] .proof-hit-marker { opacity: 1; }
+[data-proof-killing='true'] .proof-hit-marker { opacity: 1; color: var(--proof-danger); scale: 1.45; }
+
+.proof-hurt-edge { inset: 0; opacity: 0; box-shadow: inset 0 0 0 5px var(--proof-danger); }
+.proof-hurt-from { left: 50%; top: 50%; width: min(56cqh, 60cqw); aspect-ratio: 1; translate: -50% -50%; rotate: var(--proof-hurt-from, 0rad); border-radius: 50%; opacity: 0; background: conic-gradient(from -28deg, var(--proof-danger) 56deg, transparent 0); mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px)); }
+[data-proof-hurting='true'] :is(.proof-hurt-edge, .proof-hurt-from) { opacity: .9; }
+
+.proof-waypoint { width: 0; height: 0; }
+.proof-waypoint i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; box-sizing: border-box; rotate: 45deg; border: 3px solid var(--proof-plate); border-radius: 4px; background: var(--proof-amber); }
+.proof-waypoint[data-edge='true'] i { left: -13px; top: -13px; width: 26px; height: 26px; rotate: var(--proof-turn, 0rad); border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%); }
+.proof-waypoint span { position: absolute; top: 14px; left: 0; translate: -50% 0; padding: .05rem .4rem; border-radius: .4rem; background: color-mix(in srgb, var(--proof-plate) 90%, transparent); color: var(--proof-ink); font-size: .8rem; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.arcade--proofreader .proof-use { position: absolute; left: 50%; bottom: 21%; z-index: 3; translate: -50% 0; min-height: 44px; max-width: 60%; padding: .5rem 1.1rem; border: 0; border-radius: .7rem; background: var(--proof-ink); color: var(--proof-plate); font-size: .95rem; }
+.proof-use::before { content: 'E'; margin-right: .6rem; padding: .05rem .45rem; border-radius: .3rem; background: var(--proof-plate); color: var(--proof-ink); }
+
+.proof-stick { width: 104px; height: 104px; translate: -50% -50%; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--proof-ink) 45%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--proof-plate) 35%, transparent); }
+.proof-stick span { position: absolute; inset: 30px; border-radius: 50%; background: color-mix(in srgb, var(--proof-ink) 65%, transparent); }
+.proof-touch-actions { display: none; }
+
+.arcade--proofreader:not([data-arcade-status='playing']) .arcade-stage :is(.proof-reticle, .proof-hit-marker, .proof-hurt-edge, .proof-hurt-from, .proof-toast, .proof-touch-actions) { display: none; }
+.arcade--proofreader:is([data-arcade-status='ready'], [data-arcade-status='won'], [data-arcade-status='over']) .arcade-stage :is(.proof-goal, .proof-map, .proof-vitals, .proof-gun, .proof-boss, .proof-use) { display: none; }
+
+.proof-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1.4rem; }
+.proof-guide-grid h3 { margin-bottom: .3rem; font-size: .95rem; }
+
+/* Touch: two thumbs. The corner belongs to Fire, so the weapon chips become one Swap button. */
+@media (pointer: coarse), (max-width: 600px) {
+  .proof-arsenal, .proof-use::before { display: none; }
+  .proof-touch-actions { position: absolute; right: .6rem; bottom: .6rem; z-index: 3; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: end; justify-items: end; gap: .45rem; pointer-events: none; }
+  .arcade--proofreader .proof-touch-actions button { width: 52px; height: 52px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--proof-plate) 88%, transparent); color: var(--proof-ink); font-size: .78rem; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+  .arcade--proofreader .proof-touch-actions .proof-fire { width: 76px; height: 76px; background: var(--proof-ink); color: var(--proof-plate); font-size: 1rem; }
+  .arcade--proofreader .proof-touch-actions [aria-pressed='true'] { background: var(--proof-accent); color: var(--proof-plate); }
+  .proof-gun { right: auto; left: .6rem; bottom: 4.1rem; }
+  .proof-gun > p { text-align: left; padding: .35rem .6rem; }
+  .proof-gun p > strong { font-size: 1.35rem; }
+  .proof-gun p > span { font-size: .85rem; }
+  .proof-gun p > small { font-size: .74rem; }
+  .proof-vitals { left: .6rem; bottom: .6rem; width: 7.6rem; padding: .4rem .6rem .5rem; }
+  .proof-vitals strong { font-size: 1.3rem; }
 }
-.arcade--proofreader > .game-frame {
-  --game-ratio: 1.7778;
+@container proof-board (max-width: 42rem) {
+  .arcade--proofreader .arcade-stage > .proof-top { position: absolute; top: .5rem; left: .5rem; z-index: 2; display: grid; justify-items: start; gap: .3rem; max-width: calc(100% - 7.2rem); pointer-events: none; }
+  .arcade--proofreader .arcade-stage .proof-top > * { position: static; translate: none; max-width: none; }
+  .proof-goal { padding: .35rem .6rem; font-size: .85rem; }
+  .arcade--proofreader .proof-map { top: .5rem; right: .5rem; width: 5.6rem; height: 6.2rem; }
+  .arcade--proofreader .proof-map[aria-expanded='true'] { top: .5rem; translate: 50% 0; width: 78%; height: calc(100% - 10rem); }
+  .arcade--proofreader .proof-toast { padding: .3rem .6rem; font-size: .8rem; line-height: 1.3; text-align: left; }
+  .proof-boss { top: 7.2rem; width: 62%; font-size: .78rem; }
+  /* Left of the aiming cross and above the ammunition, where the thumb already is. */
+  .arcade--proofreader .proof-use { left: .6rem; bottom: 7.7rem; translate: none; max-width: calc(50% - 2.4rem); padding: .4rem .7rem; font-size: .85rem; line-height: 1.25; text-align: left; }
 }
-.arcade--proofreader .arcade-stage {
-  background: #0b1924;
-  isolation: isolate;
+@container proof-board (max-width: 20rem) {
+  .arcade--proofreader .proof-touch-actions button { width: 46px; height: 46px; font-size: .72rem; }
+  .arcade--proofreader .proof-touch-actions .proof-fire { width: 64px; height: 64px; }
+  /* No room for both here, and the goal line already says what to do. */
+  .arcade-stage:has(> .proof-use:not([hidden])) .proof-toast { opacity: 0; }
 }
-.arcade--proofreader .arcade-stage > canvas {
-  image-rendering: auto;
-}
-.arcade--proofreader .arcade-overlay {
-  z-index: 8;
-  background: #09172575;
-}
-.arcade--proofreader .arcade-action-row {
-  display: grid;
-  gap: 0.5rem;
-}
-.proof-arsenal,
-.proof-tools {
-  display: flex;
-  gap: 0.4rem;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.arcade--proofreader .proof-arsenal button {
-  flex: 1;
-  border-radius: 0.55rem;
-  padding: 0.6rem 1rem;
-  max-width: 15rem;
-}
-.proof-arsenal small {
-  font: 0.7rem var(--font-mono);
-  opacity: 0.7;
-  margin-right: 0.3rem;
-}
-.arcade--proofreader .proof-arsenal [aria-pressed='true'] {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  border-color: var(--color-accent);
-}
-.arcade--proofreader .proof-tools button {
-  min-height: 44px;
-  font-size: 0.8rem;
-  padding: 0.4rem 0.7rem;
-  border-radius: 0.45rem;
-}
-.proof-mission-display {
-  position: absolute;
-  top: 0.8rem;
-  left: 0.8rem;
-  max-width: calc(100% - 1.6rem);
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  background: #0b1c2cba;
-  color: #d6eeee;
-  border: 1px solid #54717b80;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.7rem;
-  pointer-events: none;
-  font: 0.78rem var(--font-body);
-  backdrop-filter: blur(5px);
-}
-.proof-mission-display > span {
-  display: block;
-  font-size: 1.3rem;
-  color: #f2ce93;
-}
-.proof-mission-display strong,
-.proof-mission-display small {
-  display: block;
-}
-.proof-mission-display small {
-  color: #aac4cd;
-  margin-top: 0.15rem;
-}
-.proof-reticle {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 24px;
-  height: 24px;
-  translate: -50% -50%;
-  pointer-events: none;
-  filter: drop-shadow(0 1px 2px #071015);
-}
-.proof-reticle i {
-  position: absolute;
-  background: #dcf5ef;
-  border-radius: 2px;
-}
-.proof-reticle i:nth-child(1) {
-  left: 0;
-  top: 11px;
-  width: 5px;
-  height: 2px;
-}
-.proof-reticle i:nth-child(2) {
-  right: 0;
-  top: 11px;
-  width: 5px;
-  height: 2px;
-}
-.proof-reticle i:nth-child(3) {
-  top: 0;
-  left: 11px;
-  width: 2px;
-  height: 5px;
-}
-.proof-reticle i:nth-child(4) {
-  bottom: 0;
-  left: 11px;
-  width: 2px;
-  height: 5px;
-}
-[data-proof-weapon='scatter'] .proof-reticle {
-  width: 44px;
-  height: 44px;
-  border: 1px solid #dcf5ef99;
-  border-radius: 50%;
-}
-[data-proof-weapon='scatter'] .proof-reticle i {
-  display: none;
-}
-.proof-hit-marker {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  color: #f2ce93;
-  font: 32px sans-serif;
-  pointer-events: none;
-  opacity: 0;
-}
-[data-proof-hit='true'] .proof-hit-marker {
-  opacity: 1;
-}
-.proof-damage-edge {
-  position: absolute;
-  inset: 0;
-  border: 3px solid #f1a086;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-}
-[data-proof-hurt='true'] .proof-damage-edge {
-  opacity: 0.6;
-}
-.proof-weapon-readout {
-  position: absolute;
-  bottom: 0.8rem;
-  left: 0.8rem;
-  color: #d7efea;
-  background: #0b1c2cb8;
-  border: 1px solid #56778366;
-  border-radius: 0.4rem;
-  padding: 0.4rem 0.6rem;
-  font: 0.72rem var(--font-mono, monospace);
-  pointer-events: none;
-}
-.proof-weapon-readout small {
-  display: block;
-  color: #f1c980;
-  min-height: 0.85rem;
-  margin-top: 0.2rem;
-}
-.proof-touch-actions {
-  position: absolute;
-  right: 0.7rem;
-  bottom: 0.7rem;
-  display: flex;
-  align-items: end;
-  gap: 0.4rem;
-  z-index: 3;
-}
-.arcade--proofreader .proof-touch-actions button {
-  width: 48px;
-  height: 48px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0.2rem;
-  border: 1px solid #91b4bb99;
-  border-radius: 50%;
-  color: #e3f3f2;
-  background: #142c3bd9;
-  font-size: 0.65rem;
-  touch-action: none;
-  user-select: none;
-}
-.arcade--proofreader .proof-touch-actions .proof-fire {
-  width: 62px;
-  height: 62px;
-  background: #2b6e6bd9;
-  font-size: 0.8rem;
-}
-.arcade--proofreader .proof-touch-actions [aria-pressed='true'] {
-  background: #49998cd9;
-}
-.proof-context {
-  position: absolute;
-  top: 60%;
-  left: 50%;
-  translate: -50% 0;
-  border-radius: 0.4rem;
-  background: #102635ce;
-  color: #e8ddbd;
-  font: 0.75rem var(--font-body);
-  padding: 0.4rem 0.6rem;
-  pointer-events: none;
-  text-align: center;
-}
-.proof-context:empty {
-  display: none;
-}
-.proof-boss {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  width: min(38%, 20rem);
-  color: #f2c8b2;
-  font: 0.68rem var(--font-body);
-  background: #112737dd;
-  padding: 0.5rem;
-  border-radius: 0.4rem;
-  pointer-events: none;
-}
-.proof-boss progress {
-  display: block;
-  width: 100%;
-  height: 7px;
-  margin-top: 0.3rem;
-  accent-color: #d6a4b4;
-}
-.proof-map {
-  position: absolute;
-  top: 4.5rem;
-  left: 0.8rem;
-  width: 130px;
-  border: 1px solid #74969f80;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  pointer-events: none;
-}
-.proof-map canvas {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.proof-stick {
-  position: absolute;
-  width: 90px;
-  height: 90px;
-  margin: -45px;
-  border: 1px solid #b1d7d788;
-  background: #6da6ac15;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.proof-stick span {
-  position: absolute;
-  left: 29px;
-  top: 29px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #a4dad878;
-}
-.arcade--proofreader:not([data-arcade-status='playing']) .proof-touch-actions,
-.arcade--proofreader:not([data-arcade-status='playing']) .proof-reticle,
-.arcade--proofreader:not([data-arcade-status='playing']) .proof-context {
-  display: none;
-}
-.proof-log {
-  border-radius: 0.55rem;
-  font: 0.85rem var(--font-body);
-  line-height: 1.5;
-}
-.proof-log small {
-  display: block;
-  color: var(--color-muted);
-  margin-top: 0.3rem;
-  font-size: 0.75rem;
-}
-.proof-guide-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem 1.4rem;
-}
-.proof-guide-grid h3 {
-  margin-bottom: 0.3rem;
-  font-size: 0.95rem;
-}
-.arcade--proofreader.game-focus-view > .game-frame {
-  --game-chrome: 16rem;
-}
-.arcade--proofreader.game-focus-view .proof-arsenal button {
-  padding-inline: 0.6rem;
-}
+.arcade.arcade--proofreader.game-focus-view > .game-frame { --game-chrome: 9.5rem; }
 @media (max-width: 600px) {
-  .arcade--proofreader > .game-frame {
-    --game-ratio: 1.3333;
-  }
-  .proof-mission-display {
-    top: 0.4rem;
-    left: 0.4rem;
-    font-size: 0.65rem;
-    padding: 0.35rem 0.45rem;
-    max-width: calc(100% - 0.8rem);
-  }
-  .proof-weapon-readout {
-    left: 0.4rem;
-    bottom: 0.4rem;
-    font-size: 0.6rem;
-    padding: 0.35rem;
-    max-width: 35%;
-  }
-  .proof-touch-actions {
-    right: 0.35rem;
-    bottom: 0.35rem;
-    gap: 0.3rem;
-  }
-  .arcade--proofreader .proof-touch-actions button {
-    width: 44px;
-    height: 44px;
-  }
-  .arcade--proofreader .proof-touch-actions .proof-fire {
-    width: 54px;
-    height: 54px;
-  }
-  .arcade--proofreader .proof-arsenal button {
-    font-size: 0.75rem;
-    padding: 0.5rem 0.3rem;
-  }
-  .proof-arsenal small {
-    display: none;
-  }
-  .proof-tools {
-    gap: 0.3rem;
-  }
-  .arcade--proofreader .proof-tools button {
-    font-size: 0.7rem;
-    padding-inline: 0.45rem;
-  }
-  .proof-boss {
-    top: 3.6rem;
-    right: 0.4rem;
-    width: 45%;
-    font-size: 0.6rem;
-  }
-  .proof-map {
-    top: 3.6rem;
-    width: 85px;
-    left: 0.4rem;
-  }
-  .proof-context {
-    font-size: 0.65rem;
-    max-width: 65%;
-  }
-  .proof-guide-grid {
-    grid-template-columns: 1fr;
-  }
+  .arcade.arcade--proofreader > .game-frame { --game-ratio: .9; }
+  .proof-guide-grid { grid-template-columns: 1fr; }
 }
 @media (max-height: 500px) and (min-width: 600px) {
-  .arcade--proofreader.game-focus-view > .game-frame {
-    --game-chrome: 5rem;
-  }
-  .arcade--proofreader.game-focus-view .proof-arsenal small {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .proof-damage-edge {
-    border-width: 2px;
-  }
+  .arcade.arcade--proofreader.game-focus-view > .game-frame { --game-chrome: 5rem; }
 }

@@ -67,7 +67,7 @@ const games = [
     canvas: '[data-proof-canvas]',
     webgl: true,
     controls:
-      '[data-proof-fire], [data-proof-share], [data-proof-pause], [data-proof-restart], [data-proof-sound]',
+      '[data-proof-fire], [data-proof-weapon], [data-proof-map-toggle], [data-proof-share], [data-proof-pause], [data-proof-restart], [data-proof-sound]',
     drive: driveProofreader,
   },
   {
@@ -471,7 +471,7 @@ async function driveProofreader(page, scope, profile) {
     () =>
       page.evaluate(() =>
         Object.values(
-          JSON.parse(localStorage.getItem('khc-arcade-proofreader-v3') || '{}').records || {}
+          JSON.parse(localStorage.getItem('khc-arcade-proofreader-v4') || '{}').records || {}
         ).some((r) => r.score > 0)
       ),
     'v3 records were not saved'

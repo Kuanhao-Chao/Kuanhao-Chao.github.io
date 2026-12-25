@@ -3393,6 +3393,14 @@ that the audits drive. December 2026 gave Dino Run, Genome Jumper and the four `
   over the page's own background, and coral, amber and plum are kept for what can end a run. The two logos
   use the same outlines as the characters. `docs/dino-run.md` and `docs/genome-jumper.md` hold the rules
   each game promises, and their tests play whole runs to check them.
+- **Proofreader (3D) mixes its colors with the same kit** and draws them flat. Its six buildings are data
+  in `proofreaderLevels.ts`: a wall there is the wall you see and the wall you hit. `docs/proofreader-3d.md`
+  has the rules and what went wrong once. It holds the mouse while you play, so a browser check that needs
+  the mouse must save `capture: false` in `khc-arcade-proofreader-settings-v4` first, and only
+  `chromium.launch({ channel: 'chromium' })` grants the hold without a screen.
+- **A rules change in an `ArcadeShell` game means a new saved version.** `carrySaves` in `arcadeStorage.ts`
+  keeps opened missions open, `earlierBest` shows the old best as the earlier version's, and the old keys
+  are read and never written.
 
 ### Other non-obvious things
 - **KaTeX stays on 0.16, and 0.19 is not an upgrade this repo can take alone.** 0.19 renames its

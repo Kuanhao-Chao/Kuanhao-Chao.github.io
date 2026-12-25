@@ -1,5 +1,5 @@
-/** Browser-independent save identity and a non-destructive copy of the original v2 edition. */
-import { decodeProgress, rulesVersion, type ArcadeGame } from './arcade';
+/** Which key holds which save, and how a save moves to a new version without being changed. */
+import { decodeProgress, isProofreader, rulesVersion, type ArcadeGame } from './arcade';
 
 export function arcadeStorageKeys(game: ArcadeGame) {
   const version = rulesVersion(game);
@@ -53,6 +53,43 @@ function classicSettings(value: Record<string, unknown>) {
     if (Object.keys(bindings).length) clean.bindings = bindings;
   }
   return clean;
+}
+
+/** When a game's rules change, its missions stay unlocked and its settings stay set. Records start
+ * afresh, because old scores were made on other maps. The older save is only ever read.
+ * Returns false when the browser would not store them (the adapter keeps a memory fallback). */
+export function carrySaves(game: ArcadeGame, read: Read, write: Write): boolean {
+  const version = rulesVersion(game),
+    keys = arcadeStorageKeys(game);
+  if (version <= 2) return true;
+  try {
+    let stored = true;
+    if (read(keys.progress) === null) {
+      const { cleared, unlocked } = decodeProgress(read(`khc-arcade-${game}-v${version - 1}`), version - 1);
+      if (cleared.length) stored = write(keys.progress, JSON.stringify({ version, unlocked, cleared, records: {} }));
+    }
+    if (read(keys.settings) === null) {
+      let old: unknown = null;
+      try {
+        old = JSON.parse(read(`khc-arcade-${game}-settings-v${version - 1}`) ?? 'null');
+      } catch {}
+      // The adapter checks every field as it reads them, so the object is copied as it is.
+      if (old && typeof old === 'object' && !Array.isArray(old)) stored = write(keys.settings, JSON.stringify(old)) && stored;
+    }
+    return stored;
+  } catch {
+    return false;
+  }
+}
+
+/** The best score from every version before this one. */
+export function earlierBest(game: ArcadeGame, read: Read): number {
+  const single = game === 'jetpack' ? 'khc-jetpack-joyride-best' : isProofreader(game) ? 'khc-proofreader-best' : `khc-${game}-best`;
+  const scores = [Number(read(single)) || 0];
+  for (let version = 2; version < rulesVersion(game); version++)
+    for (const record of Object.values(decodeProgress(read(`khc-arcade-${game}-v${version}`), version).records)) scores.push(record.score);
+  const best = Math.max(...scores);
+  return Number.isFinite(best) && best > 0 ? best : 0;
 }
 
 /** Copy only into absent keys; never remove, overwrite or merge saves from either edition.

@@ -13,7 +13,7 @@ import {
   type RunStatus,
 } from '../lib/arcade';
 import { createGameClock } from '../lib/gameClock';
-import { arcadeStorageKeys, copyClassicSaves } from '../lib/arcadeStorage';
+import { arcadeStorageKeys, carrySaves, copyClassicSaves, earlierBest } from '../lib/arcadeStorage';
 import { setButtonLabel, setLabel } from '../lib/domLabel';
 import { RESTART_DELAY_MS, restartsRun } from '../lib/gameInput';
 import { holdAnswers, showFacts } from './gameCard';
@@ -31,6 +31,8 @@ export interface ArcadeSettings {
   graphics: 'auto' | 'low' | 'high';
   fov: number;
   motion: number;
+  /** The mouse is held by the game while you play. */
+  capture: boolean;
 }
 export interface ArcadePresentation {
   draw(settings: ArcadeSettings, reduced: boolean, timestamp: number, alpha: number): void;
@@ -121,7 +123,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   const version = rulesVersion(driver.game);
   const proofreader = isProofreader(driver.game);
   const { progress: progressKey, settings: settingsKey } = arcadeStorageKeys(driver.game);
-  const storageAvailable = driver.game !== 'proofreader-classic' || copyClassicSaves(read, write);
+  const storageAvailable = (driver.game !== 'proofreader-classic' || copyClassicSaves(read, write)) && carrySaves(driver.game, read, write);
   let progress = decodeProgress(read(progressKey), version);
   let options = parseRunOptions(
     driver.game,
@@ -132,7 +134,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   let stored: Partial<ArcadeSettings> = {};
   try {
     stored = JSON.parse(read(settingsKey) ?? '{}') ?? {};
-    if (version === 3 && !read(settingsKey)) {
+    if (driver.game === 'proofreader' && !read(settingsKey)) {
       const previous = JSON.parse(read(`khc-arcade-${driver.game}-settings-v2`) ?? '{}');
       const { sound, volume, speed, assist, sensitivity, deadZone } = previous ?? {};
       stored = { sound, volume, speed, assist, sensitivity, deadZone };
@@ -172,6 +174,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     graphics: stored.graphics === 'low' || stored.graphics === 'high' ? stored.graphics : 'auto',
     fov: clamp(stored.fov, 75, 60, 95),
     motion: clamp(stored.motion, 0.35, 0, 1),
+    capture: stored.capture !== false,
   };
   if (settings.palette > Math.floor(progress.cleared.length / 2)) settings.palette = 0;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -191,31 +194,17 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   let focusTimer = 0;
   const clock = createGameClock(driver.stepSeconds, 12);
   const pressed = new Map<string, string>();
-  const legacyKey =
-    driver.game === 'jetpack' ? 'khc-jetpack-joyride-best'
-      : proofreader ? 'khc-proofreader-best' : `khc-${driver.game}-best`;
-  const previousEdition = version === 3 ? decodeProgress(read('khc-arcade-proofreader-v2')) : null;
-  const oldScore = Math.max(
-    Number(read(legacyKey)) || 0,
-    ...Object.values(previousEdition?.records ?? {}).map((r) => r.score)
-  );
-  const legacyBest = Number.isFinite(oldScore) && oldScore > 0 ? oldScore : 0;
+  const legacyBest = earlierBest(driver.game, read);
   setLabel(
     q('[data-arcade-legacy]'),
     legacyBest > 0
-      ? `Previous-edition best: ${legacyBest.toLocaleString()}. New rules use separate records.`
+      ? `Earlier version best: ${legacyBest.toLocaleString()}. The rules have changed since, so new scores are kept apart.`
       : 'Records stay on this browser. Practice does not create records.'
   );
   const modeSelect = q<HTMLSelectElement>('[data-arcade-mode]')!;
   const linkVersion = new URLSearchParams(location.search).get('rules');
-  if (proofreader && linkVersion && linkVersion !== String(version)) {
-    setLabel(
-      q('[data-arcade-legacy]'),
-      version === 3
-        ? 'This challenge belongs to another edition. You are playing Proofreader 3D v3; old maps and scores are not comparable.'
-        : 'This challenge belongs to another edition. You are playing Proofreader Classic v2; 3D maps and scores are not comparable.'
-    );
-  }
+  if (proofreader && linkVersion && linkVersion !== String(version))
+    setLabel(q('[data-arcade-legacy]'), 'This challenge was set on an earlier version. The missions have changed since, so the scores do not compare.');
   const stageSelect = q<HTMLSelectElement>('[data-arcade-stage]')!;
   const difficultySelect = q<HTMLSelectElement>('[data-arcade-difficulty]')!;
 
@@ -245,6 +234,16 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
       switch: 360,
       checkpoint: 880,
       jump: 240,
+      empty: 95,
+      block: 310,
+      warn: 620,
+      zap: 1180,
+      lob: 135,
+      boom: 60,
+      slam: 52,
+      stun: 210,
+      launch: 430,
+      land: 85,
     };
     const pitch = pitches[event];
     if (!pitch) return;
@@ -530,7 +529,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
               .result()
               .medals.map(
                 (m, i) =>
-                  `${m ? '★' : '☆'} ${driver.game === 'snake' ? ['Clear', 'Par time', 'Bonus chip'][i] : proofreader ? ['Clear', '70% accuracy', 'No damage'][i] : ['Clear', 'Base quota', 'No shield lost'][i]}`
+                  `${m ? '★' : '☆'} ${driver.game === 'snake' ? ['Clear', 'Par time', 'Bonus chip'][i] : driver.game === 'proofreader' ? ['Clear', '70% accuracy', 'Under 50 damage'][i] : proofreader ? ['Clear', '70% accuracy', 'No damage'][i] : ['Clear', 'Base quota', 'No shield lost'][i]}`
               )
               .join(' · ')
         : ''
@@ -637,6 +636,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     graphics: 'graphics',
     fov: 'fov',
     motion: 'motion',
+    capture: 'capture',
   };
   for (const [name, field] of Object.entries(settingsInputs)) {
     const input = q<HTMLInputElement>(`[data-arcade-${name}]`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arcadeStorageKeys, copyClassicSaves } from './arcadeStorage';
+import { arcadeStorageKeys, carrySaves, copyClassicSaves, earlierBest } from './arcadeStorage';
 import { emptyProgress, recordResult, type RunOptions } from './arcade';
 
 const run: RunOptions = { mode: 'campaign', stage: 1, difficulty: 'standard', seed: 2101 };
@@ -32,8 +32,8 @@ function storage(entries: Record<string, string> = {}) {
 describe('Proofreader edition save isolation', () => {
   it('retains the existing 3D/Snake/Jetpack keys and gives Classic its own v2 keys', () => {
     expect(arcadeStorageKeys('proofreader')).toEqual({
-      progress: 'khc-arcade-proofreader-v3',
-      settings: 'khc-arcade-proofreader-settings-v3',
+      progress: 'khc-arcade-proofreader-v4',
+      settings: 'khc-arcade-proofreader-settings-v4',
     });
     expect(classic).toEqual({
       progress: 'khc-arcade-proofreader-classic-v2',
@@ -130,5 +130,55 @@ describe('Proofreader edition save isolation', () => {
     const s = storage({ [oldProgressKey]: JSON.stringify(progress) });
     expect(copyClassicSaves(s.read, () => false)).toBe(false);
     expect(s.read(oldProgressKey)).toBe(JSON.stringify(progress));
+  });
+});
+
+describe('a new rules version keeps what the player earned', () => {
+  const v3 = JSON.stringify({ ...progress, version: 3, cleared: [1, 2, 3], unlocked: 4, records: { 'campaign:3:expert:standard': { score: 900, seconds: 70, medals: [true, false, true] } } });
+  const settings = '{"fov":90,"graphics":"low","bindings":{"fire":"f"}}';
+
+  it('keeps missions unlocked and settings, and starts records afresh', () => {
+    const s = storage({ 'khc-arcade-proofreader-v3': v3, 'khc-arcade-proofreader-settings-v3': settings });
+    const original = new Map(s.data);
+    expect(carrySaves('proofreader', s.read, s.write)).toBe(true);
+    expect(JSON.parse(s.read('khc-arcade-proofreader-v4')!)).toEqual({ version: 4, cleared: [1, 2, 3], unlocked: 4, records: {} });
+    expect(JSON.parse(s.read('khc-arcade-proofreader-settings-v4')!)).toEqual(JSON.parse(settings));
+    for (const [key, value] of original) expect(s.read(key)).toBe(value);
+    carrySaves('proofreader', s.read, s.write);
+    expect(s.writes).toHaveLength(2);
+  });
+  it('never touches a save that already belongs to these rules', () => {
+    const s = storage({ 'khc-arcade-proofreader-v3': v3, 'khc-arcade-proofreader-v4': '{', 'khc-arcade-proofreader-settings-v3': settings, 'khc-arcade-proofreader-settings-v4': '{}' });
+    carrySaves('proofreader', s.read, s.write);
+    expect(s.writes).toEqual([]);
+  });
+  it('makes nothing up from a broken or empty save, and does nothing for games that did not change', () => {
+    for (const raw of ['{', 'null', '[]', '3', '{"version":2}']) {
+      const s = storage({ 'khc-arcade-proofreader-v3': raw, 'khc-arcade-proofreader-settings-v3': raw === '{"version":2}' ? 'null' : raw });
+      expect(carrySaves('proofreader', s.read, s.write)).toBe(true);
+      expect(s.writes, raw).toEqual([]);
+    }
+    const snake = storage({ 'khc-arcade-snake-v1': v3 });
+    carrySaves('snake', snake.read, snake.write);
+    expect(snake.writes).toEqual([]);
+  });
+  it('says so when the browser will not store anything', () => {
+    const s = storage({ 'khc-arcade-proofreader-v3': v3 });
+    expect(carrySaves('proofreader', s.read, () => false)).toBe(false);
+    expect(carrySaves('proofreader', () => { throw new Error('denied'); }, s.write)).toBe(false);
+  });
+  it('remembers the best score of every earlier version, but never the current one', () => {
+    const s = storage({
+      'khc-proofreader-best': '40',
+      [oldProgressKey]: JSON.stringify(progress),
+      'khc-arcade-proofreader-v3': v3,
+      'khc-arcade-proofreader-v4': JSON.stringify({ ...JSON.parse(v3), version: 4, records: { 'classic:1:standard:standard': { score: 5000, seconds: 9, medals: [false, false, false] } } }),
+    });
+    expect(earlierBest('proofreader', s.read)).toBe(900);
+    s.data.delete('khc-arcade-proofreader-v3');
+    expect(earlierBest('proofreader', s.read)).toBe(120);
+    expect(earlierBest('proofreader-classic', s.read)).toBe(40);
+    expect(earlierBest('snake', storage({ 'khc-snake-best': '7' }).read)).toBe(7);
+    expect(earlierBest('jetpack', storage({ 'khc-jetpack-joyride-best': 'x' }).read)).toBe(0);
   });
 });

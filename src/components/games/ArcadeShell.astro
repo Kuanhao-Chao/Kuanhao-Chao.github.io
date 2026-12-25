@@ -26,7 +26,7 @@ const stages = CAMPAIGNS[game];
   lead={lead}
   image={`/og/games/${slug}.jpg`}
   description={game === 'proofreader'
-    ? `${title} by Kuan-Hao Chao: a 3D biotech browser FPS with six vertical missions, three tools, checkpoints, and keyboard or touch controls.`
+    ? `${title} by Kuan-Hao Chao: a 3D shooter in the browser through six buildings, each with its own trick, with checkpoints and keyboard, mouse or touch controls.`
     : game === 'proofreader-classic'
     ? `${title} by Kuan-Hao Chao: the preserved Canvas2D raycast edition with six pixel-art sectors, piercing pulse, endless mode, and touch play.`
     : game === 'snake'
@@ -269,6 +269,9 @@ const stages = CAMPAIGNS[game];
                 <label>
                   Weapon motion
                   <input type="range" data-arcade-motion min="0" max="1" value=".35" step=".05" />
+                </label>
+                <label class="arcade-check">
+                  <input type="checkbox" data-arcade-capture checked /> Hold the mouse while playing
                 </label>
               </>
             )

@@ -1,5 +1,5 @@
 /** DOM-free geometry shared by the simulation and WebGL presentation. Y is up; positions are feet. */
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Ray, Triangle, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Ray, Triangle, Vector3 } from 'three';
 import { Capsule } from 'three/addons/math/Capsule.js';
 import { Octree } from 'three/addons/math/Octree.js';
 
@@ -11,24 +11,53 @@ export interface Vec3 {
 export type Surface = 'floor' | 'wall' | 'deck' | 'ramp' | 'cover' | 'glass';
 export interface Solid {
   id: string;
-  kind: 'box' | 'ramp';
+  /** An octagon is as wide as `size.x` from side to side, and stands with one side facing north. */
+  kind: 'box' | 'ramp' | 'octagon';
   position: Vec3;
   size: Vec3;
   surface: Surface;
   walkable?: boolean;
   rotation?: number;
 }
+/** A step from one node to the next. `bridge` and `shortcut` name what has to be ready first. */
+export interface NavLink {
+  to: number;
+  bridge?: number;
+  shortcut?: number;
+}
 export interface NavNode extends Vec3 {
   id: number;
-  links: number[];
+  links: NavLink[];
+  bridge?: number;
+}
+/** A box that slides between two places: a door, a shelf, sinking cover or a bridge. */
+export interface MoverShape {
+  size: Vec3;
+  at: readonly [Vec3, Vec3];
+  rotation?: number;
+  walkable?: boolean;
+}
+/** One way only: a launch pad with `lift` metres a second, or a ledge to drop from without it. */
+export interface Shortcut {
+  from: Vec3;
+  to: Vec3;
+  lift?: number;
 }
 export interface WorldShape {
   solids: Solid[];
+  movers?: readonly MoverShape[];
+  shortcuts?: readonly Shortcut[];
+}
+/** What a traveller may use at this moment. Without it, neither bridges nor shortcuts are open. */
+export interface PathOptions {
+  bridge?: (mover: number) => boolean;
+  shortcut?: (index: number) => boolean;
 }
 export interface DynamicBox {
   id: number;
   position: Vec3;
   size: Vec3;
+  rotation?: number;
 }
 export const v3 = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
 export const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -42,10 +71,21 @@ export function direction(yaw: number, pitch = 0): Vec3 {
   return v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 }
 
+/** Turn a point about the upright axis the way Three's rotateY does. */
+function spin(p: Vec3, angle: number): Vec3 {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return v3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
+}
+
 /** The exact same triangles are fed to the renderer and the collision Octree. */
 export function solidGeometry(s: Solid): BufferGeometry {
   let geometry: BufferGeometry;
   if (s.kind === 'box') geometry = new BoxGeometry(s.size.x, s.size.y, s.size.z);
+  else if (s.kind === 'octagon') {
+    const corner = s.size.x / 2 / Math.cos(Math.PI / 8);
+    geometry = new CylinderGeometry(corner, corner, s.size.y, 8, 1, false, Math.PI / 8);
+  }
   else {
     const w = s.size.x / 2,
       l = s.size.z / 2,
@@ -103,6 +143,8 @@ export function compileWorld(shape: WorldShape): CompiledWorld {
     }
     geometry.dispose();
   }
+  // Three pads only the lower side of its search box, so a face flush with the upper side can be missed.
+  tree.bounds.max.addScalar(0.01);
   tree.build();
   const world: CompiledWorld = { tree, nodes: [] };
   worlds.set(shape, world);
@@ -137,9 +179,13 @@ export function rayDistance(
 export function rayBox(
   origin: Vec3,
   dir: Vec3,
-  box: Pick<DynamicBox, 'position' | 'size'>,
+  box: Pick<DynamicBox, 'position' | 'size' | 'rotation'>,
   max = 100
 ): number {
+  if (box.rotation) {
+    const local = add(box.position, spin(subtract(origin, box.position), -box.rotation));
+    return rayBox(local, spin(dir, -box.rotation), { position: box.position, size: box.size }, max);
+  }
   let near = 0,
     far = max;
   for (const axis of ['x', 'y', 'z'] as const) {
@@ -193,19 +239,15 @@ export function resolveBody(
   }
   const result = v3(capsule.start.x, capsule.start.y - radius, capsule.start.z);
   for (const box of boxes) {
-    const bottom = box.position.y - box.size.y / 2,
-      top = box.position.y + box.size.y / 2;
-    if (result.y + height <= bottom || result.y >= top) continue;
-    const cx = Math.max(
-      box.position.x - box.size.x / 2,
-      Math.min(box.position.x + box.size.x / 2, result.x)
-    );
-    const cz = Math.max(
-      box.position.z - box.size.z / 2,
-      Math.min(box.position.z + box.size.z / 2, result.z)
-    );
-    const dx = result.x - cx,
-      dz = result.z - cz,
+    const top = box.position.y + box.size.y / 2;
+    if (result.y + height <= box.position.y - box.size.y / 2 || result.y >= top) continue;
+    // Work in the box's own frame, where its sides are square to the axes.
+    const turn = box.rotation ?? 0;
+    const local = spin(subtract(result, box.position), -turn);
+    const halfX = box.size.x / 2,
+      halfZ = box.size.z / 2;
+    const dx = local.x - Math.max(-halfX, Math.min(halfX, local.x)),
+      dz = local.z - Math.max(-halfZ, Math.min(halfZ, local.z)),
       d = Math.hypot(dx, dz);
     if (d >= radius) continue;
     if (feet.y >= top - 0.12 && velocity.y <= 0) {
@@ -214,23 +256,21 @@ export function resolveBody(
       grounded = true;
       continue;
     }
-    if (d > 1e-6) {
-      result.x += (dx / d) * (radius - d + 1e-5);
-      result.z += (dz / d) * (radius - d + 1e-5);
-      const into = (velocity.x * dx) / d + (velocity.z * dz) / d;
-      if (into < 0) {
-        velocity.x -= (dx / d) * into;
-        velocity.z -= (dz / d) * into;
-      }
-    } else {
-      const edges = [
-        { axis: 'x' as const, value: box.position.x - box.size.x / 2 - radius },
-        { axis: 'x' as const, value: box.position.x + box.size.x / 2 + radius },
-        { axis: 'z' as const, value: box.position.z - box.size.z / 2 - radius },
-        { axis: 'z' as const, value: box.position.z + box.size.z / 2 + radius },
-      ].sort((a, b) => Math.abs(result[a.axis] - a.value) - Math.abs(result[b.axis] - b.value));
-      result[edges[0].axis] = edges[0].value;
-      velocity[edges[0].axis] = 0;
+    let out: Vec3;
+    if (d > 1e-6) out = v3(dx / d, 0, dz / d);
+    else if (halfX - Math.abs(local.x) < halfZ - Math.abs(local.z)) out = v3(Math.sign(local.x) || 1, 0, 0);
+    else out = v3(0, 0, Math.sign(local.z) || 1);
+    const push =
+      d > 1e-6
+        ? radius - d + 1e-5
+        : radius + (out.x ? halfX - Math.abs(local.x) : halfZ - Math.abs(local.z));
+    out = spin(out, turn);
+    result.x += out.x * push;
+    result.z += out.z * push;
+    const into = velocity.x * out.x + velocity.z * out.z;
+    if (into < 0) {
+      velocity.x -= out.x * into;
+      velocity.z -= out.z * into;
     }
   }
   return { position: result, grounded };
@@ -271,134 +311,213 @@ export function moveBody(
   return { position: trial.position, grounded: true };
 }
 
+/** Where a point falls on a solid seen from above, or null outside it. */
+function footprint(s: Solid, x: number, z: number, margin: number): Vec3 | null {
+  const local = spin(v3(x - s.position.x, 0, z - s.position.z), -(s.rotation ?? 0));
+  const inside = Math.abs(local.x) < s.size.x / 2 + margin && Math.abs(local.z) < s.size.z / 2 + margin;
+  const cut = s.kind === 'octagon' && (Math.abs(local.x) + Math.abs(local.z)) * Math.SQRT1_2 >= s.size.x / 2 + margin;
+  return inside && !cut ? local : null;
+}
+
 function surfaceHeight(s: Solid, x: number, z: number): number | null {
-  const angle = -(s.rotation ?? 0),
-    dx = x - s.position.x,
-    dz = z - s.position.z;
-  const lx = dx * Math.cos(angle) + dz * Math.sin(angle);
-  const lz = -dx * Math.sin(angle) + dz * Math.cos(angle);
-  if (Math.abs(lx) > s.size.x / 2 + 0.02 || Math.abs(lz) > s.size.z / 2 + 0.02) return null;
+  const local = footprint(s, x, z, 0.02);
+  if (!local) return null;
   return s.kind === 'ramp'
-    ? s.position.y + (0.5 - lz / s.size.z) * s.size.y
+    ? s.position.y + (0.5 - local.z / s.size.z) * s.size.y
     : s.position.y + s.size.y / 2;
 }
 
+const STEP = 2;
+const PROBES = [
+  [0, 0],
+  [0.34, 0],
+  [-0.34, 0],
+  [0, 0.34],
+  [0, -0.34],
+];
 function buildNavigation(shape: WorldShape, world: CompiledWorld): NavNode[] {
   const nodes: NavNode[] = [];
-  const supported = (point: Vec3) =>
-    [
-      [0, 0],
-      [0.34, 0],
-      [-0.34, 0],
-      [0, 0.34],
-      [0, -0.34],
-    ].every(([dx, dz]) =>
-      shape.solids.some((s) => {
-        if (!s.walkable) return false;
-        const height = surfaceHeight(s, point.x + dx, point.z + dz);
-        // Includes the navigation clearance offset and the foot radius at slope transitions.
-        return height !== null && Math.abs(point.y - height) < 0.4;
-      })
-    );
-  for (let x = -18; x <= 18; x += 2)
-    for (let z = -20; z <= 20; z += 2) {
-      const heights = new Set<number>();
-      for (const solid of shape.solids) {
-        if (!solid.walkable) continue;
-        const y = surfaceHeight(solid, x, z);
-        if (y === null || heights.has(Math.round(y * 100))) continue;
-        heights.add(Math.round(y * 100));
-        const point = v3(x, y + 0.08, z);
-        // Triangle contact alone cannot detect a capsule completely enclosed by a box.
-        const occupied = shape.solids.some(
-          (s) =>
-            s.kind === 'box' &&
-            point.y < s.position.y + s.size.y / 2 - 0.04 &&
-            point.y + 1.75 > s.position.y - s.size.y / 2 + 0.04 &&
-            Math.abs(x - s.position.x) < s.size.x / 2 + 0.29 &&
-            Math.abs(z - s.position.z) < s.size.z / 2 + 0.29
-        );
-        if (occupied) continue;
-        if (!supported(point)) continue;
-        const hit = world.tree.capsuleIntersect(makeCapsule(point));
-        if (!hit || hit.depth < 0.055) nodes.push({ ...point, id: nodes.length, links: [] });
-      }
+  const bridges = (shape.movers ?? []).flatMap((m, index) =>
+    m.walkable
+      ? [{ index, solid: { id: '', kind: 'box', position: m.at[1], size: m.size, rotation: m.rotation, surface: 'deck', walkable: true } as Solid }]
+      : []
+  );
+  const floors = shape.solids.filter((s) => s.walkable);
+  const holds = (s: Solid, x: number, y: number, z: number) => {
+    const height = surfaceHeight(s, x, z);
+    // Includes the navigation clearance offset and the foot radius at slope transitions.
+    return height !== null && Math.abs(y - height) < 0.4;
+  };
+  /** -1 on solid ground, the bridge's number when only a bridge is there, or null over a drop. */
+  const support = (p: Vec3): number | null => {
+    let bridge = -1;
+    for (const [dx, dz] of PROBES) {
+      if (floors.some((s) => holds(s, p.x + dx, p.y, p.z + dz))) continue;
+      const on = bridges.find((b) => holds(b.solid, p.x + dx, p.y, p.z + dz));
+      if (!on) return null;
+      bridge = on.index;
     }
+    return bridge;
+  };
+  // Triangle contact alone cannot detect a capsule completely enclosed by a box.
+  const boxes = shape.solids.filter((s) => s.kind !== 'ramp');
+  const occupied = (p: Vec3) =>
+    boxes.some((s) => {
+      if (p.y >= s.position.y + s.size.y / 2 - 0.04 || p.y + 1.75 <= s.position.y - s.size.y / 2 + 0.04) return false;
+      return Boolean(footprint(s, p.x, p.z, 0.29));
+    });
   const buckets = new Map<string, NavNode[]>();
-  for (const node of nodes) {
-    const key = `${node.x},${node.z}`;
-    const bucket = buckets.get(key) ?? [];
-    bucket.push(node);
-    buckets.set(key, bucket);
+  const walkable = [...floors, ...bridges.map((b) => b.solid)];
+  let west = Infinity,
+    east = -Infinity,
+    north = Infinity,
+    south = -Infinity;
+  for (const s of walkable) {
+    const reach = s.rotation ? Math.hypot(s.size.x, s.size.z) / 2 : 0;
+    west = Math.min(west, s.position.x - (reach || s.size.x / 2));
+    east = Math.max(east, s.position.x + (reach || s.size.x / 2));
+    north = Math.min(north, s.position.z - (reach || s.size.z / 2));
+    south = Math.max(south, s.position.z + (reach || s.size.z / 2));
   }
-  for (const node of nodes)
-    for (let dx = -2; dx <= 2; dx += 2)
-      for (let dz = -2; dz <= 2; dz += 2) {
-        if (!dx && !dz) continue;
-        for (const other of buckets.get(`${node.x + dx},${node.z + dz}`) ?? []) {
-          if (Math.abs(other.y - node.y) > 1.25) continue;
-          if (!visible(world, add(node, v3(0, 0.9, 0)), add(other, v3(0, 0.9, 0)))) continue;
-          if (![0.25, 0.5, 0.75].every((t) => supported(add(scale(node, 1 - t), scale(other, t)))))
-            continue;
-          const horizontal = unit(v3(other.z - node.z, 0, node.x - other.x));
-          const clear = [-0.31, 0, 0.31].every((offset) =>
-            [0.35, 1.4].every((height) =>
-              visible(
-                world,
-                add(node, add(scale(horizontal, offset), v3(0, height, 0))),
-                add(other, add(scale(horizontal, offset), v3(0, height, 0)))
-              )
-            )
-          );
-          if (clear) node.links.push(other.id);
-        }
+  for (let x = Math.ceil(west / STEP) * STEP; x <= east; x += STEP)
+    for (let z = Math.ceil(north / STEP) * STEP; z <= south; z += STEP) {
+      const heights = new Set<number>();
+      const bucket: NavNode[] = [];
+      for (const solid of walkable) {
+        const y = surfaceHeight(solid, x, z);
+        if (y === null || heights.has(Math.round(y * 20))) continue;
+        heights.add(Math.round(y * 20));
+        const point = v3(x, y + 0.08, z);
+        if (occupied(point)) continue;
+        const on = support(point);
+        if (on === null) continue;
+        const hit = world.tree.capsuleIntersect(makeCapsule(point));
+        if (hit && hit.depth >= 0.055) continue;
+        const node: NavNode = { ...point, id: nodes.length, links: [] };
+        if (on >= 0) node.bridge = on;
+        nodes.push(node);
+        bucket.push(node);
       }
+      if (bucket.length) buckets.set(`${x},${z}`, bucket);
+    }
+  // Every pair once; a way on foot works in both directions.
+  for (const node of nodes)
+    for (const [dx, dz] of [
+      [STEP, 0],
+      [0, STEP],
+      [STEP, STEP],
+      [STEP, -STEP],
+    ])
+      for (const other of buckets.get(`${node.x + dx},${node.z + dz}`) ?? []) {
+        if (Math.abs(other.y - node.y) > 1.25) continue;
+        const between = [0.25, 0.5, 0.75].map((t) => support(add(scale(node, 1 - t), scale(other, t))));
+        if (between.includes(null)) continue;
+        const across = unit(v3(other.z - node.z, 0, node.x - other.x));
+        const clear = [-0.31, 0, 0.31].every((offset) =>
+          [0.35, 1.4].every((height) => {
+            const shift = add(scale(across, offset), v3(0, height, 0));
+            return visible(world, add(node, shift), add(other, shift));
+          })
+        );
+        if (!clear) continue;
+        const bridge = [node.bridge ?? -1, other.bridge ?? -1, ...(between as number[])].find((b) => b >= 0);
+        node.links.push({ to: other.id, bridge });
+        other.links.push({ to: node.id, bridge });
+      }
+  if (nodes.length)
+    (shape.shortcuts ?? []).forEach((s, shortcut) => {
+      nodes[nearestNode(nodes, s.from)].links.push({ to: nearestNode(nodes, s.to), shortcut });
+    });
   return nodes;
+}
+
+/** Nearest by foot: a floor overhead is further away than it looks. */
+function nearestNode(nodes: readonly NavNode[], p: Vec3, usable: (n: NavNode) => boolean = () => true): number {
+  let best = 0,
+    least = Infinity;
+  for (const n of nodes) {
+    if (!usable(n)) continue;
+    const d = (n.x - p.x) ** 2 + (n.z - p.z) ** 2 + 9 * (n.y - p.y) ** 2;
+    if (d < least) {
+      least = d;
+      best = n.id;
+    }
+  }
+  return best;
 }
 
 export function findWorldPath(
   world: CompiledWorld,
   from: Vec3,
   to: Vec3,
-  boxes: readonly DynamicBox[] = []
+  boxes: readonly DynamicBox[] = [],
+  { bridge = () => false, shortcut = () => false }: PathOptions = {}
 ): Vec3[] {
   const nodes = world.nodes;
   if (!nodes.length) return [];
-  const nearest = (p: Vec3) => nodes.reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b)).id;
-  const start = nearest(from),
-    goal = nearest(to);
-  const open = new Set([start]),
-    came = new Map<number, number>(),
-    cost = new Map([[start, 0]]);
-  while (open.size) {
-    let current = -1,
-      best = Infinity;
-    for (const id of open) {
-      const f = cost.get(id)! + distance(nodes[id], nodes[goal]);
-      if (f < best) {
-        best = f;
-        current = id;
+  const usable = (n: NavNode) => n.bridge === undefined || bridge(n.bridge);
+  const start = nearestNode(nodes, from, usable),
+    goal = nearestNode(nodes, to, usable);
+  const came = new Map<number, number>(),
+    cost = new Map([[start, 0]]),
+    done = new Set<number>();
+  // A small binary heap: a map has a thousand places, and enemies ask for a new way every second.
+  const heap: { id: number; f: number }[] = [{ id: start, f: 0 }];
+  const swap = (i: number, j: number) => ([heap[i], heap[j]] = [heap[j], heap[i]]);
+  const push = (id: number, f: number) => {
+    let i = heap.push({ id, f }) - 1;
+    while (i && heap[(i - 1) >> 1].f > heap[i].f) {
+      swap(i, (i - 1) >> 1);
+      i = (i - 1) >> 1;
+    }
+  };
+  const pop = () => {
+    const top = heap[0],
+      last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ; ) {
+        let least = i;
+        for (const child of [2 * i + 1, 2 * i + 2])
+          if (child < heap.length && heap[child].f < heap[least].f) least = child;
+        if (least === i) break;
+        swap(i, least);
+        i = least;
       }
     }
+    return top.id;
+  };
+  while (heap.length) {
+    const current = pop();
+    if (done.has(current)) continue;
+    done.add(current);
     if (current === goal) {
       const route: Vec3[] = [to];
       for (let id = goal; id !== start; id = came.get(id)!)
         route.unshift(v3(nodes[id].x, nodes[id].y, nodes[id].z));
       return route;
     }
-    open.delete(current);
-    for (const id of nodes[current].links) {
-      if (
-        boxes.length &&
-        !visible(world, add(nodes[current], v3(0, 0.9, 0)), add(nodes[id], v3(0, 0.9, 0)), boxes)
-      )
-        continue;
-      const next = cost.get(current)! + distance(nodes[current], nodes[id]);
-      if (next >= (cost.get(id) ?? Infinity)) continue;
-      cost.set(id, next);
-      came.set(id, current);
-      open.add(id);
+    const here = nodes[current];
+    for (const link of here.links) {
+      if (done.has(link.to)) continue;
+      const there = nodes[link.to];
+      if (link.bridge !== undefined && !bridge(link.bridge)) continue;
+      if (link.shortcut !== undefined) {
+        if (!shortcut(link.shortcut)) continue;
+      } else if (boxes.length && !clearOf(boxes, add(here, v3(0, 0.9, 0)), add(there, v3(0, 0.9, 0)))) continue;
+      const next = cost.get(current)! + distance(here, there);
+      if (next >= (cost.get(link.to) ?? Infinity)) continue;
+      cost.set(link.to, next);
+      came.set(link.to, current);
+      push(link.to, next + distance(there, nodes[goal]));
     }
   }
   return [];
+}
+
+/** Links are already clear of the building, so only the moving boxes can be in the way. */
+function clearOf(boxes: readonly DynamicBox[], a: Vec3, b: Vec3): boolean {
+  const d = distance(a, b),
+    dir = unit(subtract(b, a));
+  return boxes.every((box) => rayBox(a, dir, box, d) >= d - 0.025);
 }

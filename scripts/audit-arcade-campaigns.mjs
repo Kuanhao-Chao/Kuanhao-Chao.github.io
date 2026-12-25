@@ -113,7 +113,7 @@ async function campaignCheck(browser, baseURL, engine, game) {
       );
       const progress = await page.evaluate(
         (id) =>
-          JSON.parse(localStorage.getItem(`khc-arcade-${id}-v${id === 'proofreader' ? 3 : 2}`)),
+          JSON.parse(localStorage.getItem(`khc-arcade-${id}-v${id === 'proofreader' ? 4 : 2}`)),
         game.game
       );
       assert.ok(progress.cleared.includes(stage), 'clear was not saved');
@@ -186,9 +186,12 @@ async function presentationCheck(browser, baseURL, engine, game, quick) {
         await page.evaluate(() => window.__snake.tick());
         assert.equal(await page.evaluate(() => window.__snake.state().dir), 'up');
       } else {
-        const control = page.locator(
+        const button = page.locator(
           game.game === 'jetpack' ? '[data-jetpack-thrust]' : `[data-${game.prefix}-fire]`
         );
+        // The 3D game shows its Fire button on touch screens only. With a mouse you press the picture.
+        const control = game.game === 'proofreader' && !(await button.isVisible()) ? surface : button;
+        if (width < 700) assert.equal(control, button, 'a phone has no Fire button');
         await control.scrollIntoViewIfNeeded();
         const box = await control.boundingBox();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

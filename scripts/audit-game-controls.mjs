@@ -123,10 +123,16 @@ async function pageKeys(context, baseURL, scope, game) {
   await input.waitFor({ state: 'visible' });
   await input.fill('a');
   const selected = () => page.evaluate(() => [...document.querySelectorAll('.palette-item')].findIndex((item) => item.classList.contains('is-selected')));
-  await page.waitForFunction(() => document.querySelectorAll('.palette-item').length > 1);
+  // The list is drawn again as its index arrives, which puts the choice back at the top. Let it settle first.
+  await page.waitForFunction(() => {
+    const now = [...document.querySelectorAll('.palette-item')].map((item) => item.textContent).join('|');
+    if (now !== window.__paletteWas) { window.__paletteWas = now; window.__paletteAt = performance.now(); }
+    return document.querySelectorAll('.palette-item').length > 1 && performance.now() - window.__paletteAt > 300;
+  });
   const first = await selected();
   await page.keyboard.press('ArrowDown');
-  check(scope, await selected() === first + 1, 'arrow keys do not move through the search results on a game page');
+  const moved = await page.waitForFunction((next) => [...document.querySelectorAll('.palette-item')].findIndex((item) => item.classList.contains('is-selected')) === next, first + 1, { timeout: 5000 }).then(() => true, () => false);
+  check(scope, moved, 'arrow keys do not move through the search results on a game page');
   check(scope, await status(page, game) === 'ready', 'typing in search reached the game');
   await page.close();
 }

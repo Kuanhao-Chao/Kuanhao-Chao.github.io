@@ -1,58 +1,20 @@
-/** WebGL-only presentation. No hit detection, progression, or gameplay randomness. */
+/** The 3D picture. It reads the game's state and draws it: no hits, no progress, no chance of its own. */
 import {
-  ACESFilmicToneMapping,
-  AmbientLight,
-  BoxGeometry,
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  CylinderGeometry,
-  DirectionalLight,
-  Float32BufferAttribute,
-  Fog,
-  Group,
-  HemisphereLight,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Object3D,
-  PerspectiveCamera,
-  PlaneGeometry,
-  PointLight,
-  Points,
-  PointsMaterial,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Scene,
-  SphereGeometry,
-  TorusGeometry,
-  Vector3,
-  WebGLRenderer,
-  type Material,
+  BackSide, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
+  DynamicDrawUsage, EdgesGeometry, Float32BufferAttribute, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh,
+  LineBasicMaterial, LineDashedMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NoToneMapping, Object3D,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
+  WebGLRenderer, type Material,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  hazardPhase,
-  doorOpenFraction,
-  TUNING,
-  WEAPON_IDS,
-  type Enemy,
-  type GameState,
-  type WeaponId,
+  blastRing, enemyCenter, guardianMove, hazardPhase, holding, moverPlace, objectiveTarget, shortcutOpen, sweepBeam, TUNING, WAVE, waveRadius, WEAPONS, WEAPON_IDS,
+  type Enemy, type GameState, type WeaponId,
 } from '../lib/proofreader';
-import {
-  add,
-  direction,
-  rayDistance,
-  solidGeometry,
-  compileWorld,
-  v3,
-  type Vec3,
-} from '../lib/proofreaderWorld';
+import { compileWorld, rayDistance, solidGeometry, v3, visible, type Vec3 } from '../lib/proofreaderWorld';
 import type { ArcadePresentation, ArcadeSettings } from './arcadeBrowser';
+import { css, lerp, mix, readTheme, smooth, speck, type RGB } from './paperArt';
+import { lookOf, type Look } from './proofreaderLook';
+import { ball, box, enemyRig, gunModel, hoop, landmark, merge, rod, tint, type GunModel, type LimbKind, type MovingPart, type Rig } from './proofreaderModels';
 
 export interface ProofGraphicsStats {
   frames: number;
@@ -67,628 +29,827 @@ export interface ProofGraphicsStats {
 }
 export interface ProofPresentation extends ArcadePresentation {
   stats(): ProofGraphicsStats;
+  /** Where a place in the building falls on the picture, from 0 to 1, and whether it is ahead. */
+  project(p: Vec3): { x: number; y: number; ahead: boolean };
+  look(): Look;
 }
 interface Actor {
-  group: Group;
-  core: Mesh;
-  warning: Mesh;
-  parts: Group[];
   kind: Enemy['kind'];
+  group: Group;
+  skin: MeshLambertMaterial;
+  eye: MeshBasicMaterial;
+  limbs: { kind: LimbKind; index: number; angle: number; mesh: Mesh }[];
 }
-const weaponNames: Record<WeaponId, string> = {
-  carbine: 'PRF / 01',
-  scatter: 'SCT / 02',
-  pulse: 'ION / 03',
-};
+type MarkShape = 'ring' | 'disc' | 'strip' | 'tube' | 'bar' | 'orb';
 
-export function createProofreaderPresentation(
-  canvas: HTMLCanvasElement,
-  getState: () => GameState
-): ProofPresentation {
-  const gl = new WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
-  gl.toneMapping = ACESFilmicToneMapping;
-  gl.toneMappingExposure = 1.28;
+const TAU = Math.PI * 2;
+const PALETTES: (RGB | null)[] = [null, [38, 132, 206], [214, 140, 34], [138, 92, 208]];
+const FLECKS = 420;
+/** How large the weapon is held. */
+const HELD = 0.86;
+const paintOf = (c: RGB) => new Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, SRGBColorSpace);
+
+export function createProofreaderPresentation(canvas: HTMLCanvasElement, getState: () => GameState): ProofPresentation {
+  const gl = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  gl.toneMapping = NoToneMapping;
+  gl.shadowMap.type = PCFShadowMap;
+  gl.shadowMap.autoUpdate = false;
   gl.autoClear = false;
   gl.info.autoReset = false;
+  const probe = document.createElement('canvas').getContext('2d')!;
   const scene = new Scene(),
+    world = new Group(),
+    backdrop = new Group(),
     view = new Scene(),
-    world = new Group();
-  scene.add(world);
-  scene.background = new Color(0x0b1924);
-  scene.fog = new Fog(0x0b1924, 22, 67);
-  const camera = new PerspectiveCamera(75, 16 / 9, 0.05, 100);
+    camera = new PerspectiveCamera(75, 16 / 9, 0.05, 160),
+    viewCamera = new PerspectiveCamera(50, 16 / 9, 0.01, 10);
   camera.rotation.order = 'YXZ';
-  const viewCamera = new PerspectiveCamera(55, 16 / 9, 0.01, 10);
-  scene.add(new HemisphereLight(0xb7e6f1, 0x1e293b, 2.2), new AmbientLight(0x9dc5d3, 0.8));
-  const key = new DirectionalLight(0xe3f7ff, 3);
-  key.position.set(-8, 18, 9);
-  scene.add(key);
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -26;
-  key.shadow.camera.right = 26;
-  key.shadow.camera.top = 26;
-  key.shadow.camera.bottom = -26;
-  key.shadow.camera.far = 70;
-  key.shadow.bias = -0.0005;
-  const warm = new PointLight(0xf0be8c, 48, 25, 2);
-  warm.position.set(0, 8, -12);
-  scene.add(warm);
-  const fill = new PointLight(0x62d9db, 35, 25, 2);
-  fill.position.set(0, 5, 15);
-  scene.add(fill);
-  view.add(new HemisphereLight(0xe4f8ff, 0x405263, 3));
-  const gunLight = new DirectionalLight(0xffffff, 3);
-  gunLight.position.set(-1, 3, 2);
-  view.add(gunLight);
-  const weaponRoot = new Group();
-  view.add(weaponRoot);
-  const geometries = new Set<BufferGeometry>(),
-    materials = new Set<Material>(),
-    textures = new Set<CanvasTexture>();
-  const actors = new Map<number, Actor>(),
-    pool = new Map<string, Actor[]>(),
-    projectiles = new Map<number, Mesh>();
-  const projectilePool: Mesh[] = [],
-    pickupPool: Group[] = [];
-  const objectives: Group[] = [],
-    crates: Group[] = [],
-    doors: Group[] = [],
-    hazards: Mesh[] = [],
-    pickups = new Map<number, Group>();
-  const guns = new Map<WeaponId, Group>(),
-    effects: Mesh[] = [],
-    decorations: Group[] = [];
-  let currentLevel: GameState['level'] | null = null,
+  scene.add(world, backdrop);
+  // Light from one side only, so each face of a block has its own flat tone.
+  const sky = new HemisphereLight(0xffffff, 0xffffff, Math.PI),
+    sun = new DirectionalLight(0xffffff, Math.PI * 0.5);
+  sun.position.set(-16, 34, 13);
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 90 });
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sky, sun);
+  const viewSky = new HemisphereLight(0xffffff, 0xffffff, Math.PI),
+    viewSun = new DirectionalLight(0xffffff, Math.PI * 0.5);
+  viewSun.position.set(-3, 5, 2);
+  view.add(viewSky, viewSun);
+  const hands = new Group();
+  view.add(hands);
+
+  const owned = new Set<{ dispose(): void }>();
+  const own = <T extends { dispose(): void }>(x: T): T => {
+    owned.add(x);
+    return x;
+  };
+  let look: Look = lookOf(0x2f9e8f, readTheme(probe));
+  let level: GameState['level'] | null = null,
+    stale = true,
     disposed = false,
     lost = false,
     frames = 0,
     quality = 1,
     lastTime = 0,
-    frameAverage = 16.7,
-    samples = 0;
-  let lastGraphics = '',
-    accent: MeshStandardMaterial,
-    signal: MeshBasicMaterial,
-    dust: Points | undefined;
-  let previousPalette = -1;
-  const ownGeometry = <T extends BufferGeometry>(g: T): T => {
-    geometries.add(g);
-    return g;
-  };
-  const standard = (color: number, metalness = 0.25, roughness = 0.5) => {
-    const m = new MeshStandardMaterial({ color, metalness, roughness });
-    materials.add(m);
+    average = 16.7,
+    samples = 0,
+    graphics = '',
+    palette = -1,
+    shadowsDue = 2;
+  const actors = new Map<number, Actor>(),
+    resting = new Map<string, Actor[]>(),
+    rigs = new Map<Enemy['kind'], Rig>(),
+    guns = new Map<WeaponId, { group: Group; gauge: Mesh; model: GunModel }>(),
+    signs = new Map<string, CanvasTexture>();
+  let still: MeshLambertMaterial,
+    moving: { mesh: Mesh; part: MovingPart }[] = [],
+    consoles: { gem: Mesh; sign: Sprite; drawn: string }[] = [],
+    movers: InstancedMesh | null = null,
+    moverEdges: LineSegments | null = null,
+    ghosts: LineSegments[] = [],
+    crates: InstancedMesh | null = null,
+    flags: InstancedMesh | null = null,
+    pickups: Record<'ammo' | 'health', InstancedMesh>,
+    bolts: InstancedMesh,
+    rims: InstancedMesh,
+    flecks: InstancedMesh,
+    exitSign: Sprite,
+    beam: { mesh: Mesh; angle: { value: number } } | null = null,
+    flash: Mesh,
+    marks: { shape: MarkShape; mesh: Mesh }[] = [],
+    marked = 0,
+    moverPlaces: number[] = [];
+  let shapes: Record<MarkShape, BufferGeometry>;
+  const spot = new Object3D(),
+    hidden = new Matrix4().makeScale(0, 0, 0),
+    tone = new Color();
+
+  function lambert(extra: object = {}) {
+    return own(new MeshLambertMaterial({ vertexColors: true, ...extra }));
+  }
+  /** Blocks, floors and landmarks share one material: a dot every two metres on what you stand on, so speed can be read. */
+  function stillMaterial() {
+    const m = lambert({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const dot = paintOf(look.line),
+      haze = paintOf(look.low);
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uDot = { value: dot };
+      shader.uniforms.uHaze = { value: haze };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying float vUp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xyz; vUp = normal.y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying float vUp; uniform vec3 uDot; uniform vec3 uHaze;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          if (vUp > .6) {
+            vec2 cell = abs(fract(vPlace.xz * .5) - .5);
+            float gap = (1. - max(cell.x, cell.y) * 2.) ;
+            float at = length(vec2(.5) - cell) * 2.;
+            float soft = fwidth(at) + .001;
+            diffuseColor.rgb = mix(diffuseColor.rgb, uDot, .5 * (1. - smoothstep(.045 - soft, .045 + soft, at)) * (1. - smoothstep(14., 26., distance(vPlace, cameraPosition))) * step(0., gap));
+          } else if (vUp > -.5) diffuseColor.rgb = mix(diffuseColor.rgb, uHaze, smoothstep(1., 15., vPlace.y) * .5);`
+        );
+    };
     return m;
-  };
-  const glow = (color: number, opacity = 1) => {
-    const m = new MeshBasicMaterial({ color, transparent: opacity < 1, opacity });
-    materials.add(m);
-    return m;
-  };
-  function mesh(
-    geometry: BufferGeometry,
-    material: Material,
-    parent: Object3D,
-    x = 0,
-    y = 0,
-    z = 0
-  ): Mesh {
-    const m = new Mesh(geometry, material);
-    m.position.set(x, y, z);
+  }
+  const add = (g: BufferGeometry, material: Material, parent: Object3D = world) => {
+    const m = new Mesh(own(g), material);
     parent.add(m);
     return m;
-  }
-  function rounded(
-    parent: Object3D,
-    mat: Material,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    r = 0.05
-  ) {
-    return mesh(
-      ownGeometry(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 4, h / 4, d / 4))),
-      mat,
-      parent,
-      x,
-      y,
-      z
-    );
-  }
-  function ball(parent: Object3D, mat: Material, x: number, y: number, z: number, r: number) {
-    const m = mesh(ownGeometry(new SphereGeometry(r, 20, 12)), mat, parent, x, y, z);
+  };
+  function instances(g: BufferGeometry, material: Material, count: number, parent: Object3D = world) {
+    const m = new InstancedMesh(own(g), material, count);
+    m.instanceMatrix.setUsage(DynamicDrawUsage);
+    m.frustumCulled = false;
+    for (let i = 0; i < count; i++) m.setMatrixAt(i, hidden);
+    parent.add(m);
+    own(m);
     return m;
   }
-  function cylinder(
-    parent: Object3D,
-    mat: Material,
-    x: number,
-    y: number,
-    z: number,
-    r: number,
-    h: number
-  ) {
-    return mesh(ownGeometry(new CylinderGeometry(r, r, h, 18)), mat, parent, x, y, z);
-  }
-  function ring(
-    parent: Object3D,
-    mat: Material,
-    x: number,
-    y: number,
-    z: number,
-    r: number,
-    tube = 0.035
-  ) {
-    const m = mesh(ownGeometry(new TorusGeometry(r, tube, 8, 36)), mat, parent, x, y, z);
-    m.rotation.x = Math.PI / 2;
-    return m;
-  }
-  function label(
-    parent: Object3D,
-    text: string,
-    x: number,
-    y: number,
-    z: number,
-    width = 2,
-    color = '#b7e9df'
-  ) {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#112837';
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = color;
-    ctx.font = '600 45px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 66);
-    const texture = new CanvasTexture(c);
-    textures.add(texture);
-    const mat = new MeshBasicMaterial({ map: texture });
-    materials.add(mat);
-    return mesh(ownGeometry(new PlaneGeometry(width, width / 4)), mat, parent, x, y, z);
-  }
-  function stamps(entries: { position: Vec3; size: Vec3 }[], mat: Material) {
-    if (!entries.length) return;
-    const group = new InstancedMesh(ownGeometry(new BoxGeometry(1, 1, 1)), mat, entries.length);
-    const matrix = new Matrix4();
-    for (let i = 0; i < entries.length; i++) {
-      const e = entries[i];
-      matrix.makeScale(e.size.x, e.size.y, e.size.z);
-      matrix.setPosition(e.position.x, e.position.y, e.position.z);
-      group.setMatrixAt(i, matrix);
+  /** A word on a plate that always faces the player. */
+  function sign(text: string, plate: RGB, ink: RGB) {
+    const key = `${text}|${plate.join()}`;
+    let texture = signs.get(key);
+    if (!texture) {
+      const c = document.createElement('canvas'),
+        long = text.length > 2;
+      c.width = long ? 384 : 128;
+      c.height = 128;
+      const pen = c.getContext('2d')!;
+      pen.fillStyle = css(plate);
+      pen.beginPath();
+      pen.roundRect(6, 6, c.width - 12, 116, 30);
+      pen.fill();
+      pen.strokeStyle = css(ink, 0.55);
+      pen.lineWidth = 5;
+      pen.stroke();
+      pen.fillStyle = css(ink);
+      pen.font = `800 ${long ? 62 : 76}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-body') || 'sans-serif'}`;
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillText(text, c.width / 2, 68);
+      texture = own(new CanvasTexture(c));
+      texture.colorSpace = SRGBColorSpace;
+      signs.set(key, texture);
     }
-    group.instanceMatrix.needsUpdate = true;
-    world.add(group);
+    return texture;
   }
-  function cleanupLevel() {
-    // InstancedMesh owns GPU instance buffers in addition to its shared geometry.
-    world.traverse((object) => {
-      if (object instanceof InstancedMesh) object.dispose();
-    });
-    world.clear();
-    weaponRoot.clear();
+  function board(texture: CanvasTexture, wide: number, high: number) {
+    const s = new Sprite(own(new SpriteMaterial({ map: texture, transparent: true, fog: false, depthWrite: false })));
+    s.renderOrder = 4;
+    s.scale.set(wide, high, 1);
+    world.add(s);
+    return s;
+  }
+  function clear() {
+    for (const root of [world, backdrop, hands]) root.clear();
     actors.clear();
-    pool.clear();
-    projectiles.clear();
-    pickups.clear();
-    projectilePool.length = pickupPool.length = 0;
-    objectives.length =
-      crates.length =
-      doors.length =
-      hazards.length =
-      effects.length =
-      decorations.length =
-        0;
+    resting.clear();
+    rigs.clear();
     guns.clear();
-    geometries.forEach((g) => g.dispose());
-    materials.forEach((m) => m.dispose());
-    textures.forEach((t) => t.dispose());
-    geometries.clear();
-    materials.clear();
-    textures.clear();
-    dust = undefined;
+    signs.clear();
+    marks = [];
+    moving = [];
+    consoles = [];
+    ghosts = [];
+    moverPlaces = [];
+    movers = crates = flags = null;
+    moverEdges = null;
+    beam = null;
+    owned.forEach((x) => x.dispose());
+    owned.clear();
   }
-  function consoleModel(position: Vec3, number: string, terminal = false) {
-    const g = new Group();
-    g.position.set(position.x, position.y, position.z);
-    world.add(g);
-    const metal = standard(0x445b68, 0.6, 0.35),
-      dark = standard(0x172b38, 0.5);
-    rounded(g, metal, 0, 0.55, 0, 0.8, 1.1, 0.65);
-    rounded(g, dark, 0, 1.13, -0.03, 0.95, 0.2, 0.7);
-    const display = rounded(g, terminal ? glow(0x78d6f4) : signal, 0, 1.17, 0.2, 0.72, 0.1, 0.35);
-    display.rotation.x = -0.18;
-    label(g, number, 0, 0.75, 0.335, 0.65);
-    ring(g, terminal ? glow(0x78d6f4) : signal, 0, 0.025, 0, 0.85, 0.025);
-    return g;
-  }
-  function buildGun(id: WeaponId) {
-    const g = new Group();
-    weaponRoot.add(g);
-    guns.set(id, g);
-    const armor = standard(id === 'pulse' ? 0xe3d9bc : 0x8397a0, 0.7, 0.32),
-      black = standard(0x142530, 0.45, 0.42),
-      copper = standard(0xb58a5b, 0.75, 0.32);
-    const led = glow(id === 'scatter' ? 0xf3c177 : id === 'pulse' ? 0xbc9ef7 : 0x75e9ce);
-    rounded(g, armor, 0, 0, 0, 0.2, 0.18, 0.46);
-    rounded(g, black, 0, -0.1, 0.12, 0.105, 0.2, 0.13);
-    rounded(g, black, 0, 0.105, 0, 0.1, 0.03, 0.35, 0.008);
-    rounded(g, black, 0, -0.14, -0.03, 0.09, 0.18, 0.13);
-    rounded(g, armor, 0.01, -0.08, 0.26, 0.17, 0.21, 0.16);
-    rounded(g, led, 0.105, 0.02, 0.02, 0.01, 0.035, 0.2, 0.002);
-    const barrels = id === 'scatter' ? [-0.045, 0.045] : [0];
-    for (const x of barrels) {
-      const barrel = cylinder(g, black, x, 0, -0.34, id === 'pulse' ? 0.075 : 0.032, 0.3);
-      barrel.rotation.x = Math.PI / 2;
-      for (const z of [-0.25, -0.35, -0.45]) {
-        const rim = cylinder(
-          g,
-          id === 'pulse' ? led : copper,
-          x,
-          0,
-          z,
-          id === 'pulse' ? 0.083 : 0.038,
-          0.02
-        );
-        rim.rotation.x = Math.PI / 2;
+
+  /** A sky, and two rows of folded hills a long way off. */
+  function buildBackdrop() {
+    const dome = new IcosahedronGeometry(120, 3);
+    const parts = [tint(dome, (_x, y) => mix(look.low, look.sky, smooth(y / 70)))];
+    for (const [r, base, color, seed, tall] of [[104, -7, look.far, 3, 15], [88, -9, look.near, 40, 11]] as const) {
+      const n = 46,
+        points: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const at = (k: number) => {
+          const a = ((k % n) / n) * TAU,
+            h = base + tall * (0.45 + 0.55 * speck(seed + (k % n))) * (k % 2 ? 1.25 : 0.55);
+          return [Math.sin(a) * r, h, Math.cos(a) * r] as const;
+        };
+        const [p, q] = [at(i), at(i + 1)];
+        points.push(p[0], -40, p[2], ...p, ...q, p[0], -40, p[2], ...q, q[0], -40, q[2]);
       }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute(points, 3));
+      parts.push(tint(g, color));
     }
-    if (id === 'pulse')
-      for (let i = 0; i < 3; i++) {
-        const r = ring(g, led, 0, 0, -0.29 - i * 0.07, 0.105, 0.012);
-        r.rotation.x = 0;
-      }
-    else {
-      rounded(g, black, 0, 0.17, -0.12, 0.06, 0.09, 0.04);
-      rounded(g, led, 0, 0.18, -0.145, 0.025, 0.025, 0.012, 0.003);
-    }
-    const marking = label(g, weaponNames[id], 0.107, 0.025, 0.035, 0.15);
-    marking.rotation.y = Math.PI / 2;
-    // Layered gauntlets rather than a flat billboard gun sprite.
-    const glove = standard(0x293f4b, 0.1, 0.7),
-      cuff = standard(0x718c93, 0.5, 0.42);
-    const hand = ball(g, glove, 0.03, -0.16, 0.14, 0.085);
-    hand.scale.set(0.7, 1.1, 1.1);
-    rounded(g, cuff, 0.05, -0.24, 0.28, 0.13, 0.13, 0.23);
-    const support = ball(g, glove, -0.05, -0.14, -0.17, 0.075);
-    support.scale.set(0.9, 0.65, 1.2);
-    rounded(g, cuff, -0.12, -0.22, -0.04, 0.12, 0.12, 0.24);
-    return g;
+    const m = add(merge(parts), own(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: false, depthWrite: false })), backdrop);
+    m.renderOrder = -10;
+    m.frustumCulled = false;
   }
-  function buildActor(kind: Enemy['kind']): Actor {
-    const g = new Group(),
-      parts: Group[] = [];
-    world.add(g);
-    const metal = standard(
-      kind === 'guardian' ? 0x7b8298 : kind === 'charger' ? 0x927a5c : 0x697e8c,
-      0.6,
-      0.38
-    );
-    const black = standard(0x192837, 0.4, 0.5),
-      red = glow(kind === 'charger' ? 0xf5bd6b : kind === 'sentry' ? 0xbba3f5 : 0xf98a7c);
-    const core = ball(
-      g,
-      red,
-      0,
-      kind === 'guardian' ? 1.7 : kind === 'flyer' ? 0.35 : 0.8,
-      0,
-      kind === 'guardian' ? 0.6 : 0.23
-    );
-    if (kind === 'guardian') {
-      for (let i = 0; i < 3; i++) {
-        const part = new Group();
-        part.position.y = 0.7 + i * 0.9;
-        g.add(part);
-        parts.push(part);
-        const r = ring(part, metal, 0, 0, 0, 1.2 + i * 0.1, 0.16);
-        r.rotation.z = i * 0.3;
-        for (let j = 0; j < 4; j++) {
-          const a = (j * Math.PI) / 2;
-          rounded(part, black, Math.sin(a) * 1.25, 0, Math.cos(a) * 1.25, 0.32, 0.5, 0.32);
-        }
+  /** Every place the turning light can reach, worked out once; the shader shows the slice it is on. */
+  function buildBeam(s: GameState) {
+    const sweep = s.level.sweep;
+    if (!sweep) return;
+    const shape = compileWorld(s.level),
+      turns = 220,
+      rings = 24,
+      points: number[] = [],
+      angles: number[] = [];
+    for (let i = 0; i < turns; i++)
+      for (let j = 0; j < rings; j++) {
+        const a = ((i + 0.5) / turns) * TAU,
+          r1 = lerp(sweep.near, sweep.reach, j / rings),
+          r2 = lerp(sweep.near, sweep.reach, (j + 1) / rings),
+          x = sweep.position.x + Math.sin(a) * ((r1 + r2) / 2),
+          z = sweep.position.z + Math.cos(a) * ((r1 + r2) / 2);
+        const y = 7.9 - rayDistance(shape, v3(x, 7.9, z), v3(0, -1, 0), 12);
+        if (y < -1 || !visible(shape, sweep.position, v3(x, y + 0.9, z), [])) continue;
+        const corner = (k: number, r: number) => {
+          const b = (k / turns) * TAU;
+          points.push(sweep.position.x + Math.sin(b) * r, y + 0.03, sweep.position.z + Math.cos(b) * r);
+          angles.push(a);
+        };
+        corner(i, r1); corner(i, r2); corner(i + 1, r2); corner(i, r1); corner(i + 1, r2); corner(i + 1, r1);
       }
-      for (const x of [-0.8, 0.8]) rounded(g, metal, x, 0.35, 0, 0.3, 0.7, 0.7);
-    } else if (kind === 'flyer') {
-      const body = ball(g, metal, 0, 0.35, 0, 0.43);
-      body.scale.set(1.25, 0.65, 1);
-      core.position.z = -0.38;
-      for (const x of [-0.65, 0.65]) {
-        const part = new Group();
-        part.position.set(x, 0.4, 0);
-        g.add(part);
-        parts.push(part);
-        ring(part, black, 0, 0, 0, 0.34, 0.055);
-        rounded(part, metal, 0, 0, 0, 0.52, 0.025, 0.08);
-      }
-    } else {
-      const shell = ball(g, metal, 0, 0.85, 0.12, kind === 'charger' ? 0.58 : 0.43);
-      shell.scale.set(kind === 'sentry' ? 1.35 : 1, 0.8, 1);
-      core.position.z = -0.32;
-      rounded(g, black, 0, 1.08, 0, 0.55, 0.16, 0.44);
-      const legs = kind === 'charger' ? 4 : 3;
-      for (let i = 0; i < legs; i++) {
-        const a = (i * Math.PI * 2) / legs,
-          part = new Group();
-        part.position.set(Math.sin(a) * 0.28, 0.48, Math.cos(a) * 0.28);
-        g.add(part);
-        parts.push(part);
-        const leg = rounded(
-          part,
-          metal,
-          Math.sin(a) * 0.14,
-          -0.19,
-          Math.cos(a) * 0.14,
-          0.12,
-          0.5,
-          0.13
-        );
-        leg.rotation.z = -Math.sin(a) * 0.4;
-        leg.rotation.x = Math.cos(a) * 0.4;
-        ball(part, black, 0, 0, 0, 0.11);
-      }
-      if (kind === 'sentry')
-        for (const x of [-0.43, 0.43]) rounded(g, metal, x, 0.86, -0.16, 0.25, 0.6, 0.21);
-      if (kind === 'charger')
-        for (const x of [-0.35, 0.35]) {
-          const horn = cylinder(g, metal, x, 1, -0.4, 0.08, 0.6);
-          horn.rotation.x = -Math.PI / 3;
-        }
-    }
-    const warning = ring(
-      g,
-      glow(0xffd08b, 0.8),
-      0,
-      0.04,
-      0,
-      kind === 'guardian' ? 1.65 : 0.85,
-      0.035
-    );
-    warning.visible = false;
-    return { group: g, core, warning, parts, kind };
-  }
-  function build(state: GameState) {
-    cleanupLevel();
-    currentLevel = state.level;
-    previousPalette = -1;
-    const level = state.level;
-    accent = standard(level.color, 0.45, 0.3);
-    accent.emissive = new Color(level.color);
-    accent.emissiveIntensity = 0.45;
-    signal = glow(0xf1c780);
-    const surfaceMats = {
-      floor: standard(0x20343f, 0.15, 0.8),
-      wall: standard(0x415564, 0.3, 0.56),
-      deck: standard(0x526c78, 0.5, 0.44),
-      ramp: standard(0x466471, 0.4, 0.55),
-      cover: standard(0x3b6673, 0.55, 0.38),
-      glass: standard(0x3b6a7c, 0.4, 0.3),
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(points, 3));
+    g.setAttribute('turn', new Float32BufferAttribute(angles, 1));
+    const angle = { value: 0 };
+    const m = own(new MeshBasicMaterial({ color: paintOf(look.danger), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: DoubleSide }));
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uTurn = angle;
+      shader.uniforms.uHalf = { value: sweep.width / 2 };
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float turn; varying float vTurn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTurn = turn;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vTurn; uniform float uTurn; uniform float uHalf;')
+        // Solid where it burns, and a pale edge running ahead of it.
+        .replace('#include <opaque_fragment>', `float off = mod(vTurn - uTurn + 3.14159265, 6.2831853) - 3.14159265;
+          diffuseColor.a = abs(off) < uHalf ? .72 : off > 0. && off < uHalf + .3 ? .26 * (1. - (off - uHalf) / .3) : 0.;
+          if (diffuseColor.a < .01) discard;
+          #include <opaque_fragment>`);
     };
-    const tint = new Color(level.color);
-    surfaceMats.floor.color.lerp(tint, 0.035);
-    surfaceMats.wall.color.lerp(tint, 0.075);
-    surfaceMats.cover.color.lerp(tint, 0.13);
-    // Smoothly filtered, original material detail: machined panels, not pixel-art assets.
-    const panel = document.createElement('canvas');
-    panel.width = panel.height = 512;
-    const ink = panel.getContext('2d')!;
-    ink.fillStyle = '#c7d0d1';
-    ink.fillRect(0, 0, 512, 512);
-    ink.strokeStyle = '#9aa9ad';
-    ink.lineWidth = 4;
-    for (const x of [0, 256, 512])
-      for (const y of [0, 256, 512]) ink.strokeRect(x + 5, y + 5, 246, 246);
-    ink.strokeStyle = '#dbe1de';
-    ink.lineWidth = 1;
-    for (let i = 0; i < 32; i++) {
-      const x = (i * 109) % 512,
-        y = (i * 73) % 512;
-      ink.beginPath();
-      ink.moveTo(x, y);
-      ink.lineTo(x + 24 + (i % 4) * 9, y + 1);
-      ink.stroke();
+    const mesh = add(g, m);
+    mesh.renderOrder = 2;
+    // The light in the air, from the lamp down to where it falls.
+    const half = sweep.width / 2,
+      fan: number[] = [];
+    for (const side of [-1, 1]) {
+      const at = (r: number, y: number) => [Math.sin(side * half) * r, y - sweep.position.y, Math.cos(side * half) * r];
+      fan.push(0, 0, 0.7, ...at(sweep.near, 5), ...at(sweep.reach, 0));
     }
-    const panelMap = new CanvasTexture(panel);
-    panelMap.wrapS = panelMap.wrapT = RepeatWrapping;
-    panelMap.repeat.set(8, 8);
-    panelMap.colorSpace = SRGBColorSpace;
-    textures.add(panelMap);
-    surfaceMats.floor.map = panelMap;
-    surfaceMats.floor.bumpMap = panelMap;
-    surfaceMats.floor.bumpScale = 0.018;
-    surfaceMats.deck.map = panelMap;
-    surfaceMats.deck.bumpMap = panelMap;
-    surfaceMats.deck.bumpScale = 0.01;
-    for (const surface of Object.keys(surfaceMats) as (keyof typeof surfaceMats)[]) {
-      const pieces = level.solids.filter((s) => s.surface === surface).map(solidGeometry);
-      if (!pieces.length) continue;
-      const triangles = pieces.map((g) => (g.index ? g.toNonIndexed() : g));
-      const merged = mergeGeometries(triangles);
-      // toNonIndexed() creates temporary CPU geometry, never retained as GPU state.
-      pieces.forEach((g) => g.dispose());
-      triangles.forEach((g) => g.dispose());
-      if (merged) {
-        const m = mesh(ownGeometry(merged), surfaceMats[surface], world);
-        m.receiveShadow = true;
-        m.castShadow = surface !== 'floor';
-      }
-    }
-    const strips: { position: Vec3; size: Vec3 }[] = [],
-      panels: { position: Vec3; size: Vec3 }[] = [],
-      grid: { position: Vec3; size: Vec3 }[] = [];
-    for (let x = -18; x <= 18; x += 4) {
-      grid.push({ position: v3(x, 0.008, 0), size: v3(0.025, 0.012, 43) });
-      panels.push({ position: v3(x, 3.1, -21.94), size: v3(3.65, 5.5, 0.12) });
-      strips.push({ position: v3(x, 0.35, -21.84), size: v3(2.6, 0.055, 0.06) });
-    }
-    for (let z = -20; z <= 20; z += 4) {
-      grid.push({ position: v3(0, 0.01, z), size: v3(39, 0.012, 0.025) });
-      for (const x of [-19.94, 19.94]) {
-        panels.push({ position: v3(x, 3.1, z), size: v3(0.12, 5.5, 3.7) });
-        strips.push({ position: v3(x > 0 ? 19.82 : -19.82, 0.35, z), size: v3(0.05, 0.055, 2.7) });
-      }
-    }
-    for (const x of [-8.08, 8.08]) {
-      strips.push({ position: v3(x, 3.63, -3), size: v3(0.04, 0.04, 24) });
-    }
-    stamps(grid, standard(0x435c69, 0.2, 0.75));
-    stamps(panels, standard(0x2d4554, 0.4, 0.58));
-    stamps(strips, accent);
-    const fixtures: { position: Vec3; size: Vec3 }[] = [];
-    for (const z of [-16, -8, 0, 8, 16])
-      for (const x of [-12, 0, 12])
-        fixtures.push({ position: v3(x, 9.83, z), size: v3(3.2, 0.025, 0.18) });
-    stamps(fixtures, glow(0xb4d9df));
-    // Large, legible landmarks and light fixtures, not random maze noise.
-    label(world, `0${level.id} / ${level.name.toUpperCase()}`, 0, 5.7, -21.85, 11);
-    for (const x of [-12, 12]) {
-      const sign = label(world, x < 0 ? 'WEST / RAMP' : 'EAST / RAMP', x, 2, 20.9, 3);
-      sign.rotation.y = Math.PI;
-    }
-    const exitSign = label(
-      world,
-      level.id === 4 ? 'RECOVERY / DOCK' : 'EXIT / AIRLOCK',
-      0,
-      2.7,
-      level.id === 4 ? 21.8 : -21.8,
-      4
-    );
-    if (level.id === 4) exitSign.rotation.y = Math.PI;
-    if (level.id === 5) ring(world, glow(0x78c9c1, 0.45), 0, 0.025, 6, 8.4, 0.025);
-    for (const obj of level.objectives)
-      objectives.push(consoleModel(obj.position, String(obj.id).padStart(2, '0')));
-    for (const p of level.terminals) consoleModel(p, 'AMMO', true);
-    const crateMat = standard(0x8a795d, 0.3, 0.65),
-      dark = standard(0x243746, 0.4);
-    for (const p of level.crates) {
-      const g = new Group();
-      g.position.set(p.x, p.y, p.z);
-      world.add(g);
-      rounded(g, crateMat, 0, 0.55, 0, 1.1, 1.1, 1.1);
-      for (const x of [-0.35, 0.35]) rounded(g, dark, x, 0.55, 0, 0.08, 1.12, 1.12, 0.015);
-      label(g, 'SUPPLY', 0, 0.6, 0.56, 0.8);
-      crates.push(g);
-    }
-    for (const d of level.doors) {
-      const g = new Group();
-      g.position.set(d.position.x, d.position.y, d.position.z);
-      world.add(g);
-      rounded(g, standard(0x687c8b, 0.7), 0, 0, 0, d.size.x, d.size.y, d.size.z);
-      doors.push(g);
-    }
-    for (const h of level.hazards) {
-      const mat = glow(0xc78856, 0.55);
-      const m = mesh(
-        ownGeometry(new BoxGeometry(h.size.x, h.size.y, h.size.z)),
-        mat,
-        world,
-        h.position.x,
-        h.position.y,
-        h.position.z
-      );
-      hazards.push(m);
-    }
-    const exit = ring(world, accent, level.exit.x, 0.04, level.exit.z, 1.3, 0.05);
-    exit.name = 'exit-ring';
-    for (const d of level.decor) {
-      const g = new Group();
-      g.position.set(d.position.x, d.position.y, d.position.z);
-      g.scale.setScalar(d.scale);
-      world.add(g);
-      decorations.push(g);
-      if (d.kind === 'dna') {
-        const a = glow(0x7ad5ce, 0.7),
-          b = glow(0xd8ba8c, 0.65);
-        const dot = ownGeometry(new SphereGeometry(0.11, 10, 6));
-        const strands = [new InstancedMesh(dot, b, 44), new InstancedMesh(dot, a, 44)];
-        const rungGeometry = ownGeometry(new CylinderGeometry(0.035, 0.035, 1.5, 18));
-        const rungs = [
-          new InstancedMesh(rungGeometry, standard(0xb19b7d, 0.2), 11),
-          new InstancedMesh(rungGeometry, standard(0x75a7b6, 0.2), 11),
-        ];
-        const transform = new Object3D();
-        g.add(...strands, ...rungs);
-        for (let i = 0; i < 44; i++) {
-          const t = i * 0.28,
-            y = i * 0.12 - 2.5;
-          for (let strand = 0; strand < 2; strand++) {
-            const angle = t + strand * Math.PI;
-            transform.position.set(Math.sin(angle) * 0.75, y, Math.cos(angle) * 0.75);
-            transform.rotation.set(0, 0, 0);
-            transform.updateMatrix();
-            strands[strand].setMatrixAt(i, transform.matrix);
-          }
-          if (i % 2 === 0) {
-            transform.position.set(0, y, 0);
-            transform.rotation.set(0, t, Math.PI / 2);
-            transform.updateMatrix();
-            rungs[(i / 2) % 2].setMatrixAt(Math.floor(i / 4), transform.matrix);
-          }
-        }
-        for (const batch of [...strands, ...rungs]) batch.instanceMatrix.needsUpdate = true;
-        ring(g, accent, 0, -2.65, 0, 1.05, 0.04);
-        label(g, 'DNA / HOLOGRAM', 0, -2.3, 0.9, 1.6);
-      } else if (d.kind === 'tank') {
-        cylinder(g, dark, 0, 0.15, 0, 0.8, 0.3);
-        cylinder(g, dark, 0, 3, 0, 0.8, 0.25);
-        const glass = standard(0x69aeb5, 0.1, 0.18);
-        glass.transparent = true;
-        glass.opacity = 0.27;
-        glass.depthWrite = false;
-        cylinder(g, glass, 0, 1.65, 0, 0.72, 2.7);
-        ball(g, accent, 0, 1.6, 0, 0.38);
-        ring(g, accent, 0, 0.35, 0, 0.76, 0.025);
-      } else {
-        for (let i = 0; i < 5; i++) {
-          const r = ring(g, accent, 0, 0.3 + i * 0.3, 0, 0.6 + i * 0.12, 0.035);
-          r.rotation.z = i * 0.3;
-        }
-        cylinder(g, dark, 0, 0.1, 0, 1.2, 0.2);
-        label(g, 'SIGNAL / HOLOGRAM', 0, 1.1, 1, 2);
-      }
-    }
-    for (const id of WEAPON_IDS) buildGun(id);
-    const fxGeometry = ownGeometry(new SphereGeometry(1, 10, 6));
-    for (let i = 0; i < TUNING.maxEffects; i++) {
-      const m = mesh(fxGeometry, glow(0x96dfd7, 0.7), world);
-      m.visible = false;
-      effects.push(m);
-    }
-    const points = [];
-    for (let i = 0; i < 100; i++)
-      points.push(Math.sin(i * 37.1) * 18, 1 + ((i * 0.73) % 8), Math.cos(i * 19.7) * 20);
-    const geometry = ownGeometry(new BufferGeometry());
-    geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
-    const mat = new PointsMaterial({
-      color: 0xa4c5c8,
-      size: 0.035,
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false,
-    });
-    materials.add(mat);
-    dust = new Points(geometry, mat);
-    world.add(dust);
+    const air = new BufferGeometry();
+    air.setAttribute('position', new Float32BufferAttribute(fan, 3));
+    const glow = add(air, own(new MeshBasicMaterial({ color: paintOf(look.danger), transparent: true, opacity: 0.13, depthWrite: false, side: DoubleSide })));
+    glow.position.set(sweep.position.x, sweep.position.y, sweep.position.z);
+    glow.name = 'beam-air';
+    glow.renderOrder = 3;
+    beam = { mesh, angle };
   }
+  function build(s: GameState) {
+    clear();
+    level = s.level;
+    const theme = readTheme(probe);
+    look = lookOf(s.level.color, theme);
+    const chosen = PALETTES[palette] ?? null;
+    if (chosen) look.accent = theme.dark ? mix(chosen, [255, 255, 255], 0.2) : chosen;
+    const host = canvas.closest<HTMLElement>('[data-game-root]');
+    for (const [name, c] of Object.entries({ plate: look.plate, ink: look.plateInk, accent: look.accent, danger: look.danger, amber: look.amber, good: look.good, line: look.line, wall: look.cover, floor: look.floor }))
+      host?.style.setProperty(`--proof-${name}`, css(c));
+    scene.fog = new Fog(paintOf(look.low), 20, 92);
+    gl.setClearColor(paintOf(look.low));
+    const shadeTint = mix([255, 255, 255], look.shade, 0.3);
+    for (const [h, d] of [[sky, sun], [viewSky, viewSun]] as const) {
+      h.color.copy(paintOf(shadeTint)).multiplyScalar(0.74);
+      h.groundColor.copy(paintOf(shadeTint)).multiplyScalar(0.46);
+      d.intensity = Math.PI * 0.46;
+    }
+    still = stillMaterial();
+    buildBackdrop();
+
+    // The building: one mesh, and one set of drawn edges.
+    const blocks: BufferGeometry[] = [],
+      glass: BufferGeometry[] = [],
+      edges: number[] = [];
+    for (const solid of level.solids) {
+      const g = solidGeometry(solid),
+        e = new EdgesGeometry(g, 20);
+      if (solid.surface !== 'floor') edges.push(...e.getAttribute('position').array);
+      e.dispose();
+      (solid.surface === 'glass' ? glass : blocks).push(tint(g, look[solid.surface]));
+    }
+    const landmarks = level.decor.map((d) => landmark(d, look));
+    const scenery = landmarks.flatMap((l) => l.still);
+    const shell = add(merge(blocks), still);
+    shell.castShadow = shell.receiveShadow = true;
+    if (scenery.length) {
+      const m = add(merge(scenery), still);
+      m.castShadow = m.receiveShadow = true;
+    }
+    if (glass.length) {
+      const m = add(merge(glass), lambert({ transparent: true, opacity: 0.32, depthWrite: false }));
+      m.renderOrder = 4;
+    }
+    const drawn = new BufferGeometry();
+    drawn.setAttribute('position', new Float32BufferAttribute(edges, 3));
+    const pen = own(new LineBasicMaterial({ color: paintOf(look.line), transparent: true, opacity: 0.8 }));
+    world.add(new LineSegments(own(drawn), pen));
+    for (const part of landmarks.flatMap((l) => l.moving)) {
+      const m = add(part.geometry, lambert());
+      m.position.set(...part.at);
+      moving.push({ mesh: m, part });
+    }
+
+    // What moves: blocks with their own edges, and a dashed outline where one is going to be.
+    const count = level.movers.length;
+    if (count) {
+      movers = instances(tint(new BoxGeometry(1, 1, 1), look.cover), lambert({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), count);
+      movers.castShadow = movers.receiveShadow = true;
+      const g = own(new BufferGeometry());
+      g.setAttribute('position', new Float32BufferAttribute(new Float32Array(count * 72), 3).setUsage(DynamicDrawUsage));
+      moverEdges = new LineSegments(g, pen);
+      moverEdges.frustumCulled = false;
+      world.add(moverEdges);
+      const dashes = own(new LineDashedMaterial({ color: paintOf(look.accent), dashSize: 0.28, gapSize: 0.2 }));
+      for (const m of level.movers) {
+        const outline = new Float32Array(72);
+        if (m.walkable) boxEdges(outline, 0, m.at[1], m.size, m.rotation ?? 0);
+        else if (m.cycle) boxEdges(outline, 0, v3(m.at[0].x, 0.02, m.at[0].z), v3(m.size.x + 0.3, 0.001, m.size.z + 0.3), m.rotation ?? 0);
+        const o = own(new BufferGeometry());
+        o.setAttribute('position', new Float32BufferAttribute(outline, 3));
+        const l = new LineSegments(o, dashes);
+        l.computeLineDistances();
+        world.add(l);
+        ghosts.push(l);
+      }
+    }
+
+    for (const o of level.objectives) {
+      const g = new Group();
+      g.position.set(o.position.x, o.position.y, o.position.z);
+      world.add(g);
+      add(merge([rod(look.line, [0, 0, 0], [0, 0.1, 0], 0.62, 0.58, 8), rod(look.cover, [0, 0.1, 0], [0, 0.78, 0], 0.4, 0.26, 8), rod(look.line, [0, 0.78, 0], [0, 0.9, 0], 0.32, 0.5, 8)]), still, g).castShadow = true;
+      const gem = add(
+        o.kind === 'packet' ? merge([box([255, 255, 255], [0, 0, 0], [0.5, 0.36, 0.5]), box([150, 150, 150], [0, 0, 0], [0.52, 0.38, 0.1]), box([150, 150, 150], [0, 0, 0], [0.1, 0.38, 0.52])])
+          : o.kind === 'shield' ? merge([ball([255, 255, 255], [0, 0, 0], 0.2, 0), hoop([190, 190, 190], [0, 0, 0], 0.36, 0.045, 12)]) : ball([255, 255, 255], [0, 0, 0], [0.24, 0.32, 0.24], 0),
+        lambert(), g
+      );
+      gem.position.y = 1.16;
+      gem.scale.setScalar(0.72);
+      const s2 = board(sign(String(o.id), look.plate, look.plateInk), 0.62, 0.62);
+      s2.position.set(o.position.x, o.position.y + 2.15, o.position.z);
+      consoles.push({ gem, sign: s2, drawn: '' });
+    }
+    exitSign = board(sign('EXIT', look.plate, look.plateInk), 1.5, 0.5);
+    exitSign.position.set(level.exit.x, level.exit.y + 2.5, level.exit.z);
+    const rack = instances(merge([
+      rod(look.line, [0, 0, 0], [0, 0.08, 0], 0.5, 0.5, 6), rod(mix(look.accent, look.low, 0.25), [0, 0.08, 0], [0, 0.72, 0], 0.4, 0.4, 6), rod(look.line, [0, 0.72, 0], [0, 0.78, 0], 0.44, 0.44, 6),
+      ...[0, 1, 2].map((i) => rod(look.amber, [Math.sin((i * TAU) / 3) * 0.19, 0.78, Math.cos((i * TAU) / 3) * 0.19], [Math.sin((i * TAU) / 3) * 0.19, 1.12, Math.cos((i * TAU) / 3) * 0.19], 0.1, 0.06, 7)),
+    ]), still, level.terminals.length);
+    level.terminals.forEach((p, i) => rack.setMatrixAt(i, new Matrix4().makeTranslation(p.x, p.y, p.z)));
+    rack.castShadow = true;
+    crates = instances(merge([box(mix(look.amber, look.low, 0.35), [0, 0.5, 0], [1, 1, 1]), box(mix(look.amber, look.line, 0.4), [0, 0.5, 0], [1.03, 0.16, 1.03]), box(mix(look.amber, look.line, 0.4), [0, 0.5, 0], [0.16, 1.03, 1.03])]), lambert(), level.crates.length);
+    crates.castShadow = true;
+    const pennant = tint(new BufferGeometry().setAttribute('position', new Float32BufferAttribute([0.02, 1.95, 0, 0.75, 1.72, 0, 0.02, 1.5, 0], 3)) as BufferGeometry, [255, 255, 255]);
+    flags = instances(merge([rod([120, 120, 120], [0, 0, 0], [0, 2, 0], 0.035, 0.025, 5), pennant]), lambert({ side: DoubleSide }), level.checkpoints.length);
+
+    shapes = {
+      ring: own(new RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2)), disc: own(new CircleGeometry(1, 48).rotateX(-Math.PI / 2)),
+      strip: own(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5)), tube: own(new CylinderGeometry(1, 1, 1, 48, 1, true).translate(0, 0.5, 0)),
+      bar: own(new BoxGeometry(1, 1, 1)), orb: own(new IcosahedronGeometry(1, 1)),
+    };
+    pickups = {
+      ammo: instances(merge([-0.12, 0, 0.12].flatMap((x) => [rod(look.amber, [x, 0, 0], [x, 0.24, 0], 0.055, 0.055, 7), rod(look.line, [x, 0.24, 0], [x, 0.36, 0], 0.055, 0.015, 7)])), lambert(), TUNING.maxPickups),
+      health: instances(merge([box(look.good, [0, 0.18, 0], [0.42, 0.15, 0.15]), box(look.good, [0, 0.18, 0], [0.15, 0.42, 0.15])]), lambert(), TUNING.maxPickups),
+    };
+    const flat = () => own(new MeshBasicMaterial({ color: 0xffffff }));
+    bolts = instances(new IcosahedronGeometry(1, 1), flat(), TUNING.maxProjectiles);
+    rims = instances(new IcosahedronGeometry(1, 1), own(new MeshBasicMaterial({ color: paintOf(look.foe), side: BackSide })), TUNING.maxProjectiles);
+    flecks = instances(new PlaneGeometry(1, 0.6), own(new MeshBasicMaterial({ side: DoubleSide })), FLECKS);
+    for (const m of [bolts, flecks]) for (let i = 0; i < m.count; i++) m.setColorAt(i, tone.setRGB(1, 1, 1));
+    buildBeam(s);
+
+    for (const id of WEAPON_IDS) {
+      const model = gunModel(id, look),
+        group = new Group();
+      add(model.body, lambert(), group);
+      const gauge = add(model.gauge, own(new MeshBasicMaterial({ vertexColors: true })), group);
+      group.scale.setScalar(HELD);
+      hands.add(group);
+      guns.set(id, { group, gauge, model });
+    }
+    const star: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      const p = (k: number, r: number) => [Math.sin((k / 18) * TAU) * r, Math.cos((k / 18) * TAU) * r, 0];
+      star.push(0, 0, 0, ...p(i * 2 - 1, 0.032), ...p(i * 2, 0.115), 0, 0, 0, ...p(i * 2, 0.115), ...p(i * 2 + 1, 0.032));
+    }
+    flash = add(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(star, 3)) as BufferGeometry, own(new MeshBasicMaterial({ color: paintOf(look.amber), side: DoubleSide })), hands);
+    flash.visible = false;
+    shadowsDue = 2;
+    stale = false;
+  }
+  /** The twelve edges of a turned box, written into a list of points. */
+  function boxEdges(out: Float32Array, from: number, at: Vec3, size: Vec3, rotation: number) {
+    const c = Math.cos(rotation),
+      n = Math.sin(rotation);
+    const corner = (i: number) => {
+      const x = (i & 1 ? 0.5 : -0.5) * size.x,
+        y = (i & 2 ? 0.5 : -0.5) * size.y,
+        z = (i & 4 ? 0.5 : -0.5) * size.z;
+      return [at.x + x * c + z * n, at.y + y, at.z - x * n + z * c];
+    };
+    let k = from;
+    for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) {
+      out.set(corner(a), k);
+      out.set(corner(b), k + 3);
+      k += 6;
+    }
+  }
+  /** A flat sign on the floor or in the air for this frame only. */
+  function mark(shape: MarkShape, color: RGB, alpha: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, turn = 0) {
+    let m = marks[marked];
+    if (!m) {
+      m = { shape, mesh: new Mesh(shapes[shape], own(new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))) };
+      m.mesh.renderOrder = 3;
+      world.add(m.mesh);
+      marks.push(m);
+    }
+    marked++;
+    if (m.shape !== shape) {
+      m.shape = shape;
+      m.mesh.geometry = shapes[shape];
+    }
+    const paint = m.mesh.material as MeshBasicMaterial;
+    paint.color.setRGB(color[0] / 255, color[1] / 255, color[2] / 255, SRGBColorSpace);
+    paint.opacity = alpha;
+    m.mesh.visible = true;
+    m.mesh.position.set(x, y, z);
+    m.mesh.rotation.set(0, turn, 0);
+    m.mesh.scale.set(sx, sy, sz);
+    return m.mesh;
+  }
+  const from = new Vector3(),
+    to = new Vector3(),
+    ahead = new Vector3(0, 0, 1),
+    turnTo = new Quaternion();
+  function bar(color: RGB, alpha: number, a: Vec3, b: Vec3, thick: number) {
+    from.set(a.x, a.y, a.z);
+    to.set(b.x, b.y, b.z);
+    const length = Math.max(0.01, from.distanceTo(to));
+    const m = mark('bar', color, alpha, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, thick, thick, length);
+    m.quaternion.copy(turnTo.setFromUnitVectors(ahead, to.sub(from).normalize()));
+  }
+
+  function wakeActor(e: Enemy): Actor {
+    const spare = resting.get(e.kind)?.pop();
+    if (spare) {
+      spare.group.visible = true;
+      return spare;
+    }
+    let rig = rigs.get(e.kind);
+    if (!rig) {
+      rig = enemyRig(e.kind, look);
+      [rig.body, rig.eye, ...rig.limbs.map((l) => l.geometry)].forEach(own);
+      rigs.set(e.kind, rig);
+    }
+    const group = new Group(),
+      skin = lambert({ side: DoubleSide }),
+      eye = own(new MeshBasicMaterial());
+    world.add(group);
+    group.add(new Mesh(rig.body, skin), new Mesh(rig.eye, eye));
+    const limbs = rig.limbs.map((l) => {
+      const mesh = new Mesh(l.geometry, skin);
+      mesh.position.set(...l.at);
+      group.add(mesh);
+      return { kind: l.kind, index: l.index, angle: l.angle, mesh };
+    });
+    return { kind: e.kind, group, skin, eye, limbs };
+  }
+  function drawEnemies(s: GameState, t: number, calm: boolean) {
+    const live = new Set(s.enemies.map((e) => e.id));
+    for (const [id, a] of actors)
+      if (!live.has(id)) {
+        a.group.visible = false;
+        resting.set(a.kind, [...(resting.get(a.kind) ?? []), a]);
+        actors.delete(id);
+      }
+    const shape = compileWorld(s.level);
+    for (const e of s.enemies) {
+      let a = actors.get(e.id);
+      if (!a) actors.set(e.id, (a = wakeActor(e)));
+      const x = lerp(e.previous.x, e.position.x, t),
+        y = lerp(e.previous.y, e.position.y, t),
+        z = lerp(e.previous.z, e.position.z, t),
+        speed = Math.hypot(e.velocity.x, e.velocity.z),
+        beat = s.time * 9 + e.id * 1.7,
+        stunned = e.stunFor > 0;
+      const open = e.kind === 'guardian' && s.mission.objectives.includes(e.phase + 1);
+      a.group.position.set(x, y + (calm || e.kind === 'flyer' || e.kind === 'guardian' ? 0 : Math.abs(Math.sin(beat)) * Math.min(0.05, speed * 0.02)), z);
+      a.group.rotation.set(0, -e.yaw, 0);
+      const warning = e.attacking ? 1 : 0,
+        blink = e.attacking && !calm ? 0.5 + 0.5 * Math.sin(s.time * 34) : warning;
+      if (e.kind === 'charger') a.group.rotation.x = e.attacking ? 0.14 : e.chargeFor > 0 ? -0.1 : stunned ? 0.24 : 0;
+      if (e.kind === 'flyer') a.group.rotation.set(e.attacking ? -0.3 : 0.06, -e.yaw, calm ? 0 : Math.sin(s.time * 2 + e.id) * 0.14);
+      if (stunned && !calm) a.group.rotation.z = Math.sin(s.time * 18) * 0.06;
+      if (e.hurtFor > 0) a.skin.emissive.copy(paintOf(look.danger)).multiplyScalar(0.75);
+      else a.skin.emissive.setRGB(0, 0, 0);
+      const mood = stunned ? look.foeTrim : e.kind === 'guardian' ? (open ? look.danger : look.foeTrim) : warning ? mix(look.danger, [255, 255, 255], blink * 0.65) : look.danger;
+      a.eye.color.setRGB(mood[0] / 255, mood[1] / 255, mood[2] / 255, SRGBColorSpace);
+      for (const limb of a.limbs) {
+        const m = limb.mesh;
+        if (limb.kind === 'leg') m.rotation.x = calm ? 0 : Math.sin(beat + limb.index * (e.kind === 'charger' ? Math.PI * 0.75 : TAU / 3)) * Math.min(0.55, speed * 0.17 + (e.chargeFor > 0 ? 0.55 : 0));
+        else if (limb.kind === 'wing') m.rotation.z = limb.angle * (e.attacking ? 0.5 : calm ? 0.16 : 0.16 + Math.sin(s.time * 11 + e.id) * 0.3);
+        else if (limb.kind === 'crown') m.visible = limb.index >= e.phase;
+        else if (e.kind === 'sentry') m.rotation.y = -limb.angle * (e.attacking ? 0.62 : 0);
+        else {
+          const spin = calm ? 0 : s.time * (open ? 0.25 : 0.7),
+            out = open ? 0.75 : 0;
+          m.rotation.y = spin;
+          m.position.set(Math.sin(limb.angle + spin) * out, 0.75 + (open ? 0.35 : 0), Math.cos(limb.angle + spin) * out);
+        }
+      }
+      // A shadow under each one, so a flyer's height and a charger's place on the floor can be read.
+      const drop = e.kind === 'flyer' ? rayDistance(shape, v3(x, y + 0.3, z), v3(0, -1, 0), 16) - 0.3 : 0;
+      const size = e.kind === 'guardian' ? 1.7 : e.kind === 'charger' ? 0.8 : e.kind === 'flyer' ? 0.6 : 0.52;
+      mark('disc', look.shade, 0.34, x, y - drop + 0.02, z, size, 1, size);
+      if (stunned) mark('ring', look.amber, 0.9, x, y + (e.kind === 'charger' ? 1.65 : 1.8), z, 0.42, 1, 0.42);
+      if (e.kind === 'charger' && e.charge && (e.attacking || e.chargeFor > 0)) {
+        const turn = Math.atan2(-e.charge.x, -e.charge.z),
+          long = 13.2 * (e.attacking ? 1 : e.chargeFor / 1.2);
+        mark('strip', look.danger, 0.24, x, y + 0.03, z, 1.5, 1, long, turn);
+        if (e.attacking) mark('strip', look.danger, 0.5, x, y + 0.035, z, 1.5, 1, long * (1 - Math.max(0, e.windup) / 0.8), turn);
+      }
+      if (!e.attacking) continue;
+      const c = enemyCenter(e);
+      if (e.kind === 'flyer') {
+        const aim = e.aim ?? v3(s.player.position.x, s.player.position.y + 0.9, s.player.position.z),
+          d = Math.hypot(aim.x - c.x, aim.y - c.y, aim.z - c.z) || 1,
+          dir = v3((aim.x - c.x) / d, (aim.y - c.y) / d, (aim.z - c.z) / d),
+          far = rayDistance(shape, c, dir, 34);
+        bar(look.danger, e.aim ? 0.85 : 0.4, c, v3(c.x + dir.x * far, c.y + dir.y * far, c.z + dir.z * far), e.aim ? 0.07 : 0.025);
+      } else if (e.kind === 'guardian') {
+        const move = guardianMove(e),
+          k = 1 - Math.max(0, e.windup) / { fan: 0.9, wave: 1.2, call: 0.8 }[move];
+        if (move === 'wave') {
+          mark('disc', look.danger, 0.2 + 0.35 * k, x, y + 0.04, z, 2.4 * k, 1, 2.4 * k);
+          mark('ring', look.danger, 0.9, x, y + 0.05, z, 2.4, 1, 2.4);
+        } else if (move === 'call') mark('tube', look.amber, 0.35, x, y, z, 0.5 + k * 0.4, 9, 0.5 + k * 0.4);
+        else {
+          const wide = e.phase ? 2 : 1,
+            face = Math.atan2(s.player.position.x - x, s.player.position.z - z);
+          for (let i = -wide; i <= wide; i++) mark('strip', look.danger, 0.12 + 0.3 * k, x, y + 0.04, z, 0.35, 1, 3 + 9 * k, face + Math.PI - i * 0.17);
+        }
+      } else if (e.kind === 'scout') {
+        const k = Math.max(0, e.windup) / 0.55;
+        mark('ring', look.danger, 0.85, x, y + 0.03, z, 0.55 + k * 0.8, 1, 0.55 + k * 0.8);
+      }
+    }
+  }
+  function drawMission(s: GameState, calm: boolean) {
+    const target = objectiveTarget(s).position,
+      drift = calm ? 0 : s.time;
+    s.level.objectives.forEach((o, i) => {
+      const done = s.mission.objectives.includes(o.id),
+        working = s.mission.working === o.id,
+        next = !done && target.x === o.position.x && target.y === o.position.y && target.z === o.position.z,
+        c = consoles[i],
+        state = done ? 'done' : next ? 'next' : 'later';
+      if (c.drawn !== state) {
+        c.drawn = state;
+        const [text, plate, ink]: [string, RGB, RGB] = done ? ['✓', look.good, [255, 255, 255]] : next ? [String(o.id), look.accent, look.plate] : [String(o.id), look.plate, look.plateInk];
+        c.sign.material.map = sign(text, plate, ink);
+        const gem = c.gem.material as MeshLambertMaterial;
+        gem.color.copy(paintOf(done ? look.good : next ? look.amber : look.deck));
+      }
+      // Up close the number and the column of light have done their work.
+      const near = smooth((Math.hypot(camera.position.x - o.position.x, camera.position.z - o.position.z) - 2) / 2.5);
+      c.sign.visible = near > 0.02;
+      c.sign.material.opacity = near * (state === 'later' ? 0.6 : 1);
+      c.gem.visible = !(done && o.kind === 'packet');
+      c.gem.rotation.y = next || working ? drift * 1.4 : 0;
+      c.gem.position.y = 1.18 + (next && !calm ? Math.sin(s.time * 2.4) * 0.04 : 0) - (done ? 0.08 : 0);
+      if (next && near > 0.02) mark('tube', look.accent, 0.16 * near, o.position.x, o.position.y, o.position.z, 0.42, 11, 0.42);
+      if (working && o.seconds) {
+        // Stay inside the ring; the disc fills as the console works.
+        const reach = o.reach ?? 8,
+          k = s.mission.work / o.seconds,
+          here = holding(s);
+        mark('ring', here ? look.accent : look.danger, 0.75, o.position.x, o.position.y + 0.05, o.position.z, reach, 1, reach);
+        mark('disc', here ? look.accent : look.danger, 0.16, o.position.x, o.position.y + 0.045, o.position.z, reach * k, 1, reach * k);
+      }
+    });
+    const e = s.level.exit,
+      open = s.mission.exitOpen;
+    exitSign.visible = open;
+    if (open) {
+      mark('tube', look.good, 0.22, e.x, e.y, e.z, 1.2, 9, 1.2);
+      mark('ring', look.good, 0.9, e.x, e.y + 0.04, e.z, 1.35, 1, 1.35);
+    }
+    s.level.crates.forEach((p, i) => crates!.setMatrixAt(i, (s.mission.crates[i]?.hp ?? 0) > 0 ? spotAt(p.x, p.y, p.z) : hidden));
+    crates!.instanceMatrix.needsUpdate = true;
+    s.level.checkpoints.forEach((p, i) => {
+      const reached = s.mission.checkpoints.includes(i);
+      flags!.setMatrixAt(i, spotAt(p.x, p.y, p.z, calm ? 0 : Math.sin(s.time * 1.3 + i) * 0.2));
+      flags!.setColorAt(i, paintOf(reached ? look.good : mix(look.deck, look.line, 0.35)));
+    });
+    flags!.instanceMatrix.needsUpdate = true;
+    if (flags!.instanceColor) flags!.instanceColor.needsUpdate = true;
+    s.level.shortcuts.forEach((p, i) => {
+      if (!p.lift) return;
+      const awake = shortcutOpen(s, i),
+        c = awake ? look.accent : look.line;
+      mark('disc', c, awake ? 0.5 : 0.18, p.from.x, p.from.y + 0.04, p.from.z, 1, 1, 1);
+      mark('ring', c, 0.9, p.from.x, p.from.y + 0.05, p.from.z, 1.15, 1, 1.15);
+      if (awake) for (let k = 0; k < 3; k++) { const h = calm ? k / 3 : (s.time * 0.8 + k / 3) % 1; mark('ring', c, 0.8 * (1 - h), p.from.x, p.from.y + 0.1 + h * 2.6, p.from.z, 0.95 - h * 0.3, 1, 0.95 - h * 0.3); }
+    });
+    s.level.hazards.forEach((h, i) => {
+      const phase = hazardPhase(s, i),
+        hot = phase === 'active';
+      mark('disc', phase === 'safe' ? look.line : look.danger, hot ? 0.6 : phase === 'warning' ? 0.32 : 0.08, h.position.x, h.position.y + 0.02, h.position.z, h.size.x / 2, 1, h.size.z / 2);
+      if (phase !== 'safe') mark('ring', look.danger, 0.9, h.position.x, h.position.y + 0.03, h.position.z, h.size.x / 2, 1, h.size.z / 2);
+      if (hot) mark('tube', look.danger, 0.3, h.position.x, h.position.y, h.position.z, h.size.x / 2, 2.6, h.size.z / 2);
+    });
+    const ray = sweepBeam(s),
+      air = world.getObjectByName('beam-air');
+    if (beam) {
+      beam.mesh.visible = Boolean(ray);
+      if (air) air.visible = Boolean(ray);
+      if (ray) {
+        beam.angle.value = ray.angle;
+        if (air) air.rotation.y = ray.angle;
+      }
+    }
+    for (const { mesh, part } of moving) {
+      if (part.spin === 'slow') mesh.rotation.y = drift * (part.index ? 0.8 : 0.12);
+      else if (part.spin === 'beam') mesh.rotation.y = ray?.angle ?? mesh.rotation.y;
+      else if (part.spin === 'slide') mesh.position.x = part.at[0] + Math.sin(drift * 0.16 + part.index) * 11;
+      else {
+        mesh.visible = !s.mission.objectives.includes(part.index + 1);
+        mesh.rotation.set(0.5 + part.index * 0.9 + drift * 0.2, drift * (0.3 - part.index * 0.17), 0);
+      }
+    }
+  }
+  function spotAt(x: number, y: number, z: number, turn = 0, size = 1) {
+    spot.position.set(x, y, z);
+    spot.rotation.set(0, turn, 0);
+    spot.scale.setScalar(size);
+    spot.updateMatrix();
+    return spot.matrix;
+  }
+  function drawMovers(s: GameState) {
+    if (!movers || !moverEdges) return;
+    const edge = moverEdges.geometry.getAttribute('position');
+    s.level.movers.forEach((m, i) => {
+      const k = moverPlace(s, i),
+        gone = m.gone && k >= 1,
+        at = v3(lerp(m.at[0].x, m.at[1].x, k), lerp(m.at[0].y, m.at[1].y, k), lerp(m.at[0].z, m.at[1].z, k));
+      if (moverPlaces[i] === k) return;
+      moverPlaces[i] = k;
+      shadowsDue = Math.max(shadowsDue, 1);
+      spot.position.set(at.x, at.y, at.z);
+      spot.rotation.set(0, m.rotation ?? 0, 0);
+      spot.scale.set(gone ? 0 : m.size.x, m.size.y, m.size.z);
+      spot.updateMatrix();
+      movers!.setMatrixAt(i, spot.matrix);
+      movers!.instanceMatrix.needsUpdate = true;
+      boxEdges(edge.array as Float32Array, i * 72, at, gone ? v3() : m.size, m.rotation ?? 0);
+      edge.needsUpdate = true;
+      ghosts[i].visible = m.walkable ? k === 0 : Boolean(m.cycle);
+    });
+  }
+  function drawShots(s: GameState, t: number, calm: boolean, low: boolean) {
+    const side = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    for (let i = 0; i < TUNING.maxProjectiles; i++) {
+      const p = s.projectiles[i];
+      if (!p) {
+        bolts.setMatrixAt(i, hidden);
+        rims.setMatrixAt(i, hidden);
+        continue;
+      }
+      const x = lerp(p.previous.x, p.position.x, t),
+        y = lerp(p.previous.y, p.position.y, t),
+        z = lerp(p.previous.z, p.position.z, t),
+        size = p.hostile ? 0.17 : 0.2;
+      bolts.setMatrixAt(i, spotAt(x, y, z, 0, size));
+      bolts.setColorAt(i, paintOf(p.hostile ? look.danger : look.good));
+      rims.setMatrixAt(i, spotAt(x, y, z, 0, size * 1.32));
+    }
+    for (const m of [bolts, rims]) m.instanceMatrix.needsUpdate = true;
+    if (bolts.instanceColor) bolts.instanceColor.needsUpdate = true;
+    for (const b of s.blasts) {
+      const k = blastRing(b);
+      mark('ring', look.danger, 0.95, b.position.x, b.position.y + 0.05, b.position.z, b.radius, 1, b.radius);
+      mark('disc', look.danger, 0.22, b.position.x, b.position.y + 0.04, b.position.z, b.radius, 1, b.radius);
+      mark('disc', look.danger, 0.42, b.position.x, b.position.y + 0.045, b.position.z, b.radius * k, 1, b.radius * k);
+      mark('orb', look.foe, 1, lerp(b.from.x, b.position.x, k), lerp(b.from.y + 0.9, b.position.y, k) + Math.sin(k * Math.PI) * 4.5, lerp(b.from.z, b.position.z, k), 0.24, 0.24, 0.24);
+    }
+    for (const w of s.waves) {
+      const r = waveRadius(w),
+        fade = 1 - r / WAVE.reach;
+      mark('tube', look.danger, 0.35 + 0.35 * fade, w.center.x, w.center.y, w.center.z, r, WAVE.height, r);
+      mark('ring', look.danger, 0.6, w.center.x, w.center.y + 0.05, w.center.z, r, 1, r);
+    }
+    let used = 0;
+    const effects = low ? s.effects.slice(-14) : s.effects;
+    for (const e of effects) {
+      const k = 1 - e.life / e.duration;
+      if (e.kind === 'tracer') {
+        // Your own shots leave from the weapon, not from between the eyes.
+        const start = e.hostile ? e.position : v3(e.position.x + side.x * 0.17, e.position.y - 0.14, e.position.z + side.z * 0.17);
+        bar(e.hostile ? look.danger : look.accent, (1 - k) * (e.hostile ? 0.95 : 0.7), start, e.end, e.hostile ? 0.1 * (1 - k) + 0.02 : 0.018);
+        continue;
+      }
+      if (e.kind === 'blast') {
+        const r = 0.3 + smooth(k) * (e.hostile ? 2.2 : 1.1);
+        mark('ring', e.hostile ? look.danger : look.amber, (1 - k) * 0.9, e.position.x, e.position.y, e.position.z, r, 1, r);
+        if (k < 0.3) mark('orb', e.hostile ? look.danger : look.amber, 0.85 * (1 - k / 0.3), e.position.x, e.position.y, e.position.z, 0.25 + k * 1.6, 0.25 + k * 1.6, 0.25 + k * 1.6);
+      }
+      // Scraps of paper, thrown from where it happened.
+      const n = calm ? 0 : e.kind === 'blast' ? 16 : e.kind === 'hit' ? 6 : e.kind === 'pickup' ? 8 : 3;
+      for (let i = 0; i < n && used < FLECKS; i++) {
+        const seed = e.id * 7.3 + i * 13.1,
+          a = speck(seed) * TAU,
+          up = 0.4 + speck(seed + 1) * 1.1,
+          push = (0.35 + speck(seed + 2) * 0.65) * (e.kind === 'blast' ? 4.4 : 1.9),
+          at = k * e.duration;
+        spot.position.set(e.position.x + Math.cos(a) * push * at, e.position.y + up * push * at - 6 * at * at, e.position.z + Math.sin(a) * push * at);
+        // A scrap about to land in the eye would fill the picture.
+        if (spot.position.distanceTo(camera.position) < 1.6) continue;
+        spot.rotation.set(seed + k * 9, seed * 2 + k * 7, seed);
+        spot.scale.setScalar((e.kind === 'blast' ? 0.19 : 0.085) * (1 - k * k));
+        spot.updateMatrix();
+        flecks.setMatrixAt(used, spot.matrix);
+        flecks.setColorAt(used++, paintOf([look.danger, look.amber, look.accent, look.foe][e.kind === 'pickup' ? 1 + (i % 2) : e.kind === 'impact' ? 2 + (i % 2) : i % 4]));
+      }
+    }
+    for (let i = used; i < FLECKS; i++) flecks.setMatrixAt(i, hidden);
+    flecks.instanceMatrix.needsUpdate = true;
+    if (flecks.instanceColor) flecks.instanceColor.needsUpdate = true;
+    const next = { ammo: 0, health: 0 };
+    for (const p of s.pickups) {
+      const lift = calm ? 0 : Math.sin(s.time * 2.6 + p.id) * 0.06;
+      if (next[p.kind] < TUNING.maxPickups) pickups[p.kind].setMatrixAt(next[p.kind]++, spotAt(p.position.x, p.position.y + 0.32 + lift, p.position.z, calm ? 0 : s.time * 1.5, 1.25));
+      mark('disc', p.kind === 'ammo' ? look.amber : look.good, 0.35, p.position.x, p.position.y + 0.03, p.position.z, 0.42, 1, 0.42);
+    }
+    for (const kind of ['ammo', 'health'] as const) {
+      for (let i = next[kind]; i < TUNING.maxPickups; i++) pickups[kind].setMatrixAt(i, hidden);
+      pickups[kind].instanceMatrix.needsUpdate = true;
+    }
+  }
+  let held: WeaponId = 'carbine',
+    drawnAt = -9,
+    swayX = 0,
+    swayY = 0,
+    lastYaw = 0,
+    lastPitch = 0,
+    dip = 0;
+  function drawHands(s: GameState, settings: ArcadeSettings, calm: boolean) {
+    const p = s.player,
+      motion = calm ? 0 : settings.motion / 0.35,
+      speed = Math.min(1, Math.hypot(p.velocity.x, p.velocity.z) / TUNING.sprintSpeed);
+    if (held !== p.weapon) {
+      held = p.weapon;
+      drawnAt = s.time;
+    }
+    if (s.time < drawnAt) drawnAt = -9;
+    const turned = Math.atan2(Math.sin(p.yaw - lastYaw), Math.cos(p.yaw - lastYaw));
+    swayX = lerp(swayX, Math.max(-0.06, Math.min(0.06, turned * 0.9)), 0.18);
+    swayY = lerp(swayY, Math.max(-0.05, Math.min(0.05, (p.pitch - lastPitch) * 0.9)), 0.18);
+    lastYaw = p.yaw;
+    lastPitch = p.pitch;
+    dip = lerp(dip, p.grounded ? 0 : Math.max(-1, Math.min(1, -p.velocity.y / 9)), 0.2);
+    const tool = WEAPONS[p.weapon],
+      reload = p.reloading > 0 ? Math.sin(Math.min(1, 1 - p.reloading / tool.reload) * Math.PI) : 0,
+      raise = 1 - smooth((s.time - drawnAt) / 0.22),
+      kick = Math.max(0, s.muzzleFor) / 0.08;
+    const walk = s.time * 9.5;
+    hands.position.set(
+      0.29 * Math.max(0.6, Math.min(1, camera.aspect / 1.35)) + (Math.sin(walk / 2) * 0.011 * speed - swayX) * motion,
+      -0.215 + (-Math.abs(Math.cos(walk / 2)) * 0.012 * speed + swayY + dip * 0.02) * motion - reload * 0.13 - raise * 0.3,
+      -0.8 + Math.min(1, kick) * (p.weapon === 'carbine' ? 0.035 : 0.075) * (calm ? 0.4 : 1)
+    );
+    hands.rotation.set(0.03 + Math.min(1, kick) * (p.weapon === 'carbine' ? 0.05 : 0.16) * (calm ? 0.3 : 1) - reload * 0.55 - raise * 0.6, 0.075, -reload * 0.5);
+    for (const [id, gun] of guns) {
+      gun.group.visible = id === p.weapon;
+      if (id !== p.weapon) continue;
+      gun.gauge.scale.x = Math.max(0.02, p.magazines[id] / tool.capacity);
+      flash.visible = s.muzzleFor > 0 && s.status === 'playing';
+      flash.position.set(...gun.model.muzzle).multiplyScalar(HELD);
+      flash.rotation.z = s.shots * 1.3;
+      flash.scale.setScalar(id === 'carbine' ? 0.75 : 1.15);
+    }
+  }
+
   function resize() {
     if (disposed || lost) return;
     const rect = canvas.getBoundingClientRect(),
       width = Math.max(1, Math.round(rect.width)),
-      height = Math.max(1, Math.round(rect.height));
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1.75) * quality;
-    const targetWidth = Math.round(width * dpr),
-      targetHeight = Math.round(height * dpr);
-    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      height = Math.max(1, Math.round(rect.height)),
+      coarse = matchMedia('(pointer: coarse)').matches,
+      dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2) * quality;
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
       gl.setPixelRatio(dpr);
       gl.setSize(width, height, false);
     }
@@ -696,271 +857,114 @@ export function createProofreaderPresentation(
     camera.updateProjectionMatrix();
     viewCamera.updateProjectionMatrix();
   }
-  const lostHandler = (event: Event) => {
+  const announce = (gone: boolean) => canvas.dispatchEvent(new CustomEvent('proof:context', { detail: { lost: gone }, bubbles: true }));
+  const onLost = (event: Event) => {
     event.preventDefault();
     lost = true;
-    canvas.dispatchEvent(
-      new CustomEvent('proof:context', { detail: { lost: true }, bubbles: true })
-    );
+    announce(true);
   };
-  const restoredHandler = () => {
+  const onRestored = () => {
     lost = false;
     lastTime = 0;
+    stale = true;
     resize();
-    canvas.dispatchEvent(
-      new CustomEvent('proof:context', { detail: { lost: false }, bubbles: true })
-    );
+    announce(false);
   };
-  canvas.addEventListener('webglcontextlost', lostHandler);
-  canvas.addEventListener('webglcontextrestored', restoredHandler);
+  const onTheme = () => {
+    stale = true;
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
+  document.addEventListener('khc:theme-change', onTheme);
+
   function draw(settings: ArcadeSettings, reduced: boolean, timestamp: number, alpha: number) {
     if (disposed || lost) return;
-    const s = getState();
-    if (currentLevel !== s.level) build(s);
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    if (settings.graphics !== lastGraphics) {
-      lastGraphics = settings.graphics;
-      quality =
-        settings.graphics === 'low' ? 0.85 : settings.graphics === 'high' ? 1 : coarse ? 0.9 : 1;
+    const s = getState(),
+      coarse = matchMedia('(pointer: coarse)').matches;
+    if (palette !== settings.palette) {
+      palette = settings.palette;
+      stale = true;
+    }
+    if (stale || level !== s.level) build(s);
+    if (settings.graphics !== graphics) {
+      graphics = settings.graphics;
+      quality = graphics === 'low' ? 0.7 : 1;
+      const cast = graphics !== 'low';
+      if (cast !== gl.shadowMap.enabled) {
+        gl.shadowMap.enabled = sun.castShadow = cast;
+        still.needsUpdate = true;
+      }
+      shadowsDue = 2;
       resize();
     }
-    gl.shadowMap.enabled = settings.graphics !== 'low' && !coarse && quality > 0.85;
-    key.castShadow = gl.shadowMap.enabled;
-    if (previousPalette !== settings.palette) {
-      previousPalette = settings.palette;
-      const colors = [s.level.color, 0x70bdf1, 0xf3c17f, 0xc5a4f2];
-      accent.color.setHex(colors[settings.palette]);
-      accent.emissive.copy(accent.color);
-    }
-    const t = s.status === 'playing' ? Math.max(0, Math.min(1, alpha)) : 1;
-    camera.position.set(
-      s.player.previous.x + (s.player.position.x - s.player.previous.x) * t,
-      s.player.previous.y + (s.player.position.y - s.player.previous.y) * t + TUNING.eyeHeight,
-      s.player.previous.z + (s.player.position.z - s.player.previous.z) * t
-    );
-    camera.rotation.set(s.player.pitch, -s.player.yaw, 0, 'YXZ');
-    // Three's camera looks down -Z; positive gameplay pitch looks up.
-    camera.rotation.x = s.player.pitch;
-    if (camera.fov !== settings.fov) {
-      camera.fov = settings.fov;
+    const t = s.status === 'playing' ? Math.max(0, Math.min(1, alpha)) : 1,
+      p = s.player,
+      fallen = s.status === 'over';
+    camera.position.set(lerp(p.previous.x, p.position.x, t), lerp(p.previous.y, p.position.y, t) + (fallen ? 0.5 : TUNING.eyeHeight), lerp(p.previous.z, p.position.z, t));
+    const shake = reduced ? 0 : Math.max(0, s.damageFor) * settings.motion * 0.09;
+    camera.rotation.set(p.pitch, -p.yaw, fallen ? 0.35 : Math.sin(s.time * 60) * shake, 'YXZ');
+    const fast = !reduced && s.status === 'playing' && Math.hypot(p.velocity.x, p.velocity.z) > TUNING.moveSpeed + 0.6 ? 5 * settings.motion : 0,
+      // The setting is the width of a wide board; a tall one keeps the same sense of the sides.
+      wide = settings.fov * (camera.aspect < 1.2 ? 1.06 : 0.92),
+      fov = lerp(camera.fov, wide + fast, s.status === 'playing' && !reduced ? 0.2 : 1);
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    const active = new Set(s.enemies.map((e) => e.id));
-    for (const [id, a] of actors)
-      if (!active.has(id)) {
-        a.group.visible = false;
-        const entries = pool.get(a.kind) ?? [];
-        entries.push(a);
-        pool.set(a.kind, entries);
-        actors.delete(id);
-      }
-    for (const enemy of s.enemies) {
-      let a = actors.get(enemy.id);
-      if (!a) {
-        a = pool.get(enemy.kind)?.pop() ?? buildActor(enemy.kind);
-        actors.set(enemy.id, a);
-        a.group.visible = true;
-      }
-      a.group.position.set(
-        enemy.previous.x + (enemy.position.x - enemy.previous.x) * t,
-        enemy.previous.y + (enemy.position.y - enemy.previous.y) * t,
-        enemy.previous.z + (enemy.position.z - enemy.previous.z) * t
-      );
-      a.group.rotation.y = -enemy.yaw;
-      a.warning.visible = enemy.attacking;
-      a.warning.scale.setScalar(0.8 + Math.max(0, enemy.windup) * 0.2);
-      const coreMat = a.core.material as MeshBasicMaterial;
-      coreMat.color.setHex(
-        enemy.kind === 'guardian' && !s.mission.objectives.includes(enemy.phase + 1)
-          ? 0x506c8d
-          : enemy.hurtFor > 0
-            ? 0xffd2a4
-            : enemy.kind === 'charger'
-              ? 0xeeba70
-              : 0xf58f86
-      );
-      for (let i = 0; i < a.parts.length; i++) {
-        const p = a.parts[i];
-        if (enemy.kind === 'guardian')
-          p.rotation.y = reduced ? i * 0.4 : s.time * (0.3 + i * 0.1) * (i % 2 ? -1 : 1);
-        else if (enemy.kind === 'flyer') p.rotation.y = reduced ? 0 : s.time * 5;
-        else
-          p.rotation.x = reduced
-            ? 0
-            : Math.sin(s.time * 7 + i * 2) *
-              Math.min(0.2, Math.hypot(enemy.velocity.x, enemy.velocity.z) * 0.06);
-      }
-    }
-    for (let i = 0; i < objectives.length; i++) {
-      const complete = s.mission.objectives.includes(s.level.objectives[i].id);
-      objectives[i].scale.y = complete ? 0.8 : 1;
-    }
-    for (let i = 0; i < crates.length; i++) crates[i].visible = (s.mission.crates[i]?.hp ?? 0) > 0;
-    for (let i = 0; i < doors.length; i++) {
-      const fraction = doorOpenFraction(s, i),
-        d = s.level.doors[i];
-      doors[i].visible = fraction < 1;
-      doors[i].position.y = d.position.y + (d.size.y + 0.4) * fraction;
-    }
-    for (let i = 0; i < hazards.length; i++) {
-      const phase = hazardPhase(s, i),
-        mat = hazards[i].material as MeshBasicMaterial;
-      mat.color.setHex(phase === 'active' ? 0xe57460 : phase === 'warning' ? 0xf6c57f : 0x487281);
-      mat.opacity = phase === 'active' ? 0.85 : phase === 'warning' ? 0.45 : 0.16;
-    }
-    const livePickups = new Set(s.pickups.map((p) => p.id));
-    for (const [id, g] of pickups)
-      if (!livePickups.has(id)) {
-        g.visible = false;
-        pickupPool.push(g);
-        pickups.delete(id);
-      }
-    for (const item of s.pickups) {
-      let g = pickups.get(item.id);
-      if (!g) {
-        g = pickupPool.pop();
-        if (!g) {
-          g = new Group();
-          world.add(g);
-          rounded(g, glow(0x96dfab), 0, 0, 0, 0.34, 0.34, 0.34);
-        }
-        g.visible = true;
-        ((g.children[0] as Mesh).material as MeshBasicMaterial).color.setHex(
-          item.kind === 'health' ? 0x96dfab : s.level.color
-        );
-        pickups.set(item.id, g);
-      }
-      g.position.set(
-        item.position.x,
-        item.position.y + 0.45 + (reduced ? 0 : Math.sin(s.time * 2 + item.id) * 0.045),
-        item.position.z
-      );
-      g.rotation.y = reduced ? 0 : s.time * 0.5;
-    }
-    const liveProjectiles = new Set(s.projectiles.map((p) => p.id));
-    for (const [id, m] of projectiles)
-      if (!liveProjectiles.has(id)) {
-        m.visible = false;
-        projectilePool.push(m);
-        projectiles.delete(id);
-      }
-    for (const p of s.projectiles) {
-      let m = projectiles.get(p.id);
-      if (!m) {
-        m = projectilePool.pop() ?? ball(world, glow(0xf3a07f), 0, 0, 0, 1);
-        m.visible = true;
-        m.scale.setScalar(p.hostile ? 0.13 : 0.2);
-        (m.material as MeshBasicMaterial).color.setHex(p.hostile ? 0xf3a07f : 0xb5a3f5);
-        projectiles.set(p.id, m);
-      }
-      m.position.set(
-        p.previous.x + (p.position.x - p.previous.x) * t,
-        p.previous.y + (p.position.y - p.previous.y) * t,
-        p.previous.z + (p.position.z - p.previous.z) * t
-      );
-    }
-    const effectList = settings.graphics === 'low' ? s.effects.slice(-16) : s.effects;
-    for (let i = 0; i < effects.length; i++) {
-      const m = effects[i],
-        e = effectList[i];
-      m.visible = Boolean(e);
-      if (!e) continue;
-      const progress = 1 - e.life / e.duration;
-      m.position.set(e.position.x, e.position.y, e.position.z);
-      const mat = m.material as MeshBasicMaterial;
-      mat.color.setHex(e.hostile ? 0xf19d83 : e.kind === 'blast' ? 0xc9a8ed : 0xa4e7d7);
-      mat.opacity = (1 - progress) * 0.7;
-      if (e.kind === 'tracer') {
-        const end = new Vector3(e.end.x, e.end.y, e.end.z),
-          begin = new Vector3(e.position.x, e.position.y, e.position.z);
-        m.position.add(end).multiplyScalar(0.5);
-        m.scale.set(0.012, Math.max(0.01, begin.distanceTo(end) / 2), 0.012);
-        m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), end.sub(begin).normalize());
-      } else {
-        m.quaternion.identity();
-        m.scale.setScalar(
-          e.kind === 'blast' ? 0.12 + progress * (reduced ? 0.25 : 0.8) : 0.045 + progress * 0.08
-        );
-      }
-    }
-    for (const [id, g] of guns) {
-      g.visible = id === s.player.weapon;
-    }
-    const motion = reduced ? 0 : settings.motion,
-      velocity = Math.hypot(s.player.velocity.x, s.player.velocity.z),
-      reload = s.player.reloading / [1.2, 1.6, 1.8][WEAPON_IDS.indexOf(s.player.weapon)];
-    weaponRoot.position.set(
-      0.3 + Math.sin(s.time * 5) * velocity * 0.001 * motion,
-      -0.24 + Math.cos(s.time * 10) * velocity * 0.001 * motion,
-      -0.95 + s.muzzleFor * 0.35
-    );
-    weaponRoot.rotation.set(
-      -Math.sin(reload * Math.PI) * 0.45,
-      0,
-      -Math.sin(reload * Math.PI) * 0.45
-    );
-    const wall = rayDistance(
-      compileWorld(s.level),
-      eyePosition(s),
-      direction(s.player.yaw, s.player.pitch),
-      0.7
-    );
-    weaponRoot.position.z += Math.max(0, 0.65 - wall) * 0.5;
-    if (dust) {
-      dust.visible = !reduced && settings.graphics !== 'low';
-      dust.rotation.y = motion * s.time * 0.003;
+    camera.updateMatrixWorld();
+    backdrop.position.set(camera.position.x, 0, camera.position.z);
+    marked = 0;
+    drawMovers(s);
+    drawMission(s, reduced);
+    drawEnemies(s, t, reduced);
+    drawShots(s, t, reduced, graphics === 'low');
+    for (let i = marked; i < marks.length; i++) marks[i].mesh.visible = false;
+    drawHands(s, settings, reduced);
+    if (shadowsDue > 0 && gl.shadowMap.enabled) {
+      gl.shadowMap.needsUpdate = true;
+      shadowsDue--;
     }
     gl.info.reset();
     gl.clear();
     gl.render(scene, camera);
-    gl.clearDepth();
-    gl.render(view, viewCamera);
+    if (s.status !== 'ready' && !fallen) {
+      gl.clearDepth();
+      gl.render(view, viewCamera);
+    }
     frames++;
-    if (
-      lastTime &&
-      timestamp - lastTime > 8 &&
-      timestamp - lastTime < 100 &&
-      s.status === 'playing'
-    ) {
-      frameAverage = frameAverage * 0.98 + (timestamp - lastTime) * 0.02;
+    if (lastTime && timestamp - lastTime > 8 && timestamp - lastTime < 100 && s.status === 'playing') {
+      average = average * 0.98 + (timestamp - lastTime) * 0.02;
       samples++;
-      if (
-        settings.graphics === 'auto' &&
-        samples > 180 &&
-        frameAverage > (coarse ? 37 : 23) &&
-        quality > 0.75
-      ) {
-        quality = Math.max(0.75, quality - 0.1);
+      if (graphics === 'auto' && samples > 180 && average > (coarse ? 37 : 23) && quality > 0.65) {
+        quality = Math.max(0.65, quality - 0.12);
         samples = 0;
         resize();
       }
     }
     lastTime = timestamp;
   }
-  function eyePosition(s: GameState) {
-    return add(s.player.position, v3(0, TUNING.eyeHeight, 0));
-  }
   return {
     draw,
     resize,
+    look: () => look,
+    project(q) {
+      const at = new Vector3(q.x, q.y, q.z).applyMatrix4(camera.matrixWorldInverse),
+        ahead = at.z < -0.05;
+      at.applyMatrix4(camera.projectionMatrix);
+      return { x: at.x / 2 + 0.5, y: 0.5 - at.y / 2, ahead };
+    },
     stats: () => ({
-      frames,
-      calls: gl.info.render.calls,
-      triangles: gl.info.render.triangles,
-      width: canvas.width,
-      height: canvas.height,
-      quality,
-      lost,
-      geometries: gl.info.memory.geometries,
-      textures: gl.info.memory.textures,
+      frames, calls: gl.info.render.calls, triangles: gl.info.render.triangles, width: canvas.width, height: canvas.height, quality, lost,
+      geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
     }),
     dispose() {
       if (disposed) return;
       disposed = true;
-      canvas.removeEventListener('webglcontextlost', lostHandler);
-      canvas.removeEventListener('webglcontextrestored', restoredHandler);
-      cleanupLevel();
-      key.shadow.map?.dispose();
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+      document.removeEventListener('khc:theme-change', onTheme);
+      clear();
+      sun.shadow.map?.dispose();
       gl.dispose();
       gl.forceContextLoss();
     },

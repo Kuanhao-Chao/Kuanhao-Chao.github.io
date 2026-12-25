@@ -8,131 +8,113 @@ import '../../styles/proofreader.css';
 <ArcadeShell
   game="proofreader"
   title="Proofreader"
-  lead="Enter a genome-maintenance simulation: explore layered biotech laboratories, work around cover, and bring three distinct tools to six handcrafted missions."
+  lead="Six buildings, each with its own floor plan and its own trick: bridges to build, blocks that rise and sink, launch pads, moving crates, a sweeping beam and a three-shield guardian. Three weapons, five kinds of enemy, and checkpoints on the way."
   goal="Hold out against each wave. Pick up ammunition as you go."
-  controls="WASD moves · mouse/drag aims · click/F fires · Space jumps · Shift sprints · R reloads · E interacts · 1–3 selects tools · P pauses. Touch: left moves, right aims; use Fire, Jump, and the tool buttons."
+  controls="WASD moves, the mouse or arrow keys aim, click or F fires, Space jumps, Shift sprints, R reloads, E uses, 1 to 3 or Q change weapon, M opens the map, P pauses, Escape lets go of the mouse. Touch: the left half moves, the right half aims, with buttons to fire, jump, reload and change weapon."
 >
   <ProofreaderEditions slot="editions" edition="3d" />
   <ProofreaderLogo slot="logo" size={42} />
   <Fragment slot="hud">
-    <div class="game-stat"><span>Integrity</span><strong data-proof-health>100</strong></div>
-    <div class="game-stat"><span>Ammo</span><strong data-proof-ammo>24 / 120</strong></div>
-    <div class="game-stat game-stat--extra"><span>Floor</span><strong data-proof-floor>1 / 2</strong></div>
-    <div class="game-stat game-stat--extra"><span>Score</span><strong data-proof-score>0</strong></div>
-    <div class="game-stat game-stat--extra"><span>Best</span><strong data-proof-best>0</strong></div>
+    <div class="game-stat"><span>Score</span><strong data-proof-score>0</strong></div>
+    <div class="game-stat"><span>Best</span><strong data-proof-best>0</strong></div>
   </Fragment>
   <Fragment slot="playfield">
-    <div class="proof-mission-display" aria-hidden="true">
-      <span data-proof-bearing>↑</span><div>
-        <strong data-proof-objective>Explore the atrium</strong><small data-proof-distance></small>
+    <div class="proof-hurt-edge" aria-hidden="true"></div>
+    <div class="proof-hurt-from" aria-hidden="true"></div>
+    <div class="proof-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="proof-hit-marker" aria-hidden="true"><i></i><i></i></div>
+    <div class="proof-waypoint" data-proof-waypoint aria-hidden="true" hidden><i></i><span data-proof-distance></span></div>
+    <div class="proof-top">
+    <div class="proof-goal" aria-hidden="true"><strong data-proof-objective>Find the way in</strong><i class="proof-meter"></i></div>
+    <p class="proof-toast" data-proof-notice role="status" aria-live="polite"></p>
+    </div>
+    <div class="proof-boss" data-proof-boss hidden>
+      <span></span><progress max="260" value="260" aria-label="Guardian's health"></progress>
+    </div>
+    <button type="button" class="proof-map" data-proof-map-toggle aria-expanded="false" aria-label="Larger map">
+      <canvas data-proof-map aria-hidden="true"></canvas>
+    </button>
+    <div class="proof-vitals">
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M7.5 2h5v5.5H18v5h-5.5V18h-5v-5.5H2v-5h5.5z" fill="currentColor"></path></svg>
+      <strong data-proof-health aria-label="Health">100</strong><i class="proof-meter" aria-hidden="true"></i>
+    </div>
+    <div class="proof-gun">
+      <p><strong data-proof-ammo>24</strong> <span data-proof-reserve>/ 120</span><small data-proof-weapon-name>Precision carbine</small></p>
+      <div class="proof-arsenal" role="group" aria-label="Weapons">
+        <button type="button" data-proof-weapon="carbine" aria-pressed="true" aria-label="Carbine">
+          <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M1 5h13V3h6v2h13v3H20l-2 1h-3l-2 6H9l1-6H6l-5 3z" fill="currentColor"></path></svg><kbd>1</kbd>
+        </button>
+        <button type="button" data-proof-weapon="scatter" aria-pressed="false" aria-label="Scatter">
+          <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M1 5h11l2-2h13V1h5v11h-5v-2H16l-3 1-2 4H7l1-5H5l-4 2z" fill="currentColor"></path></svg><kbd>2</kbd>
+        </button>
+        <button type="button" data-proof-weapon="pulse" aria-pressed="false" aria-label="Pulse">
+          <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M1 4h11l3-2h5v2a5 5 0 1 1 0 6v2h-5l-2-1-2 4H7l1-5-7 1z" fill="currentColor"></path></svg><kbd>3</kbd>
+        </button>
       </div>
     </div>
-    <div class="proof-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="proof-hit-marker" aria-hidden="true">×</div>
-    <div class="proof-damage-edge" aria-hidden="true"></div>
-    <div class="proof-weapon-readout" aria-hidden="true">
-      <span data-proof-weapon>Precision carbine</span><small data-proof-reload></small>
-    </div>
-    <div class="proof-context" data-proof-context></div>
-    <div class="proof-boss" data-proof-boss hidden>
-      <span></span><progress max="180" value="180" aria-label="Guardian phase integrity"></progress>
-    </div>
-    <div class="proof-map" data-proof-map-panel hidden>
-      <canvas
-        width="360"
-        height="400"
-        data-proof-map
-        aria-label="Sector map. Your position is a teal arrow; the objective is a gold dot."
-      ></canvas>
-    </div>
+    <button type="button" class="proof-use" data-proof-use hidden></button>
     <div class="proof-stick" data-proof-stick hidden aria-hidden="true"><span></span></div>
     <div class="proof-touch-actions">
-      <button type="button" data-proof-sprint aria-pressed="false" aria-label="Hold to sprint"
-        >Sprint</button
-      >
-      <button type="button" data-proof-jump aria-pressed="false" aria-label="Jump">Jump</button>
-      <button
-        type="button"
-        data-proof-fire
-        aria-pressed="false"
-        class="proof-fire"
-        aria-label="Fire selected weapon; drag on touch to aim while firing">Fire</button
-      >
-    </div>
-  </Fragment>
-  <Fragment slot="actions">
-    <div class="proof-arsenal" aria-label="Weapon selection">
-      <button type="button" data-proof-weapon="carbine" aria-pressed="true"
-        ><small>01</small> Carbine</button
-      >
-      <button type="button" data-proof-weapon="scatter" aria-pressed="false"
-        ><small>02</small> Scatter</button
-      >
-      <button type="button" data-proof-weapon="pulse" aria-pressed="false"
-        ><small>03</small> Pulse</button
-      >
-    </div>
-    <div class="proof-tools">
+      <button type="button" data-proof-cycle>Swap</button>
       <button type="button" data-proof-reload>Reload</button>
-      <button type="button" data-proof-use disabled>Use</button>
-      <button type="button" data-proof-cycle>Next tool</button>
-      <button type="button" data-proof-lock>Lock mouse</button>
-      <button type="button" data-proof-map-toggle>Map · M</button>
+      <button type="button" data-proof-jump aria-pressed="false">Jump</button>
+      <button type="button" class="proof-fire" data-proof-fire aria-pressed="false" aria-label="Fire; drag to aim while firing">Fire</button>
     </div>
   </Fragment>
-  <div slot="readout" class="arcade-ribbon proof-log">
-    <strong>Mission log</strong><span data-proof-notice
-      >Choose a sector or begin your expedition.</span
-    ><small data-proof-checkpoint>Mission entry</small>
-  </div>
-  <Fragment slot="keyboard"><kbd>WASD</kbd> move · mouse aims · click fires · <kbd>R</kbd> reloads · <kbd>E</kbd> uses</Fragment>
-  <Fragment slot="touch">Left half moves, right half aims. Fire and Jump are on the board.</Fragment>
+  <Fragment slot="keyboard"><kbd>WASD</kbd> move · mouse aims · click fires · <kbd>Space</kbd> jumps · <kbd>E</kbd> uses · <kbd>Esc</kbd> frees the mouse</Fragment>
+  <Fragment slot="touch">Left half moves, right half aims. Push the stick all the way to sprint.</Fragment>
   <Fragment slot="guide">
     <div class="proof-guide-grid">
       <section>
-        <h3>Explore in three dimensions</h3><p>
-          Ramps and stairs connect every required destination. Bridges have real space below them.
-          Look up for drones and raised firing positions. The compass points toward the next
-          objective; ↑ and ↓ beside its distance indicate another floor. M opens a floor-aware map.
+        <h3>Six buildings</h3><p>
+          <strong>Replication Fork:</strong> two arms, and a bridge you put together.{' '}
+          <strong>Cover Circuit:</strong> a ring where the cover rises and sinks.{' '}
+          <strong>Gap Chamber:</strong> launch pads around a reactor that vents.{' '}
+          <strong>Supply Run:</strong> packets that move the crates between two floors.{' '}
+          <strong>Signal Lock:</strong> a beam that turns; stay behind something when it passes.{' '}
+          <strong>Fidelity Core:</strong> three shields and the guardian behind them.
         </p>
       </section>
       <section>
-        <h3>Choose your tool</h3><p>
-          <strong>Carbine:</strong> precise, sustained medium-range fire. <strong>Scatter:</strong> a
-          close-range burst that rewards careful positioning. <strong>Pulse:</strong> a slower explosive
-          projectile for groups. All three are available immediately. Each has its own magazine and reserve
-          ammunition; R reloads.
+        <h3>Finding your way</h3><p>
+          The diamond marks your next goal and its distance, and waits at the side of the picture when the goal
+          is behind you. The small map shows the floor you are on; press M, or tap it, for a larger one.
         </p>
       </section>
       <section>
-        <h3>Read the encounter</h3><p>
-          Scouts reposition; horned chargers commit to a rush after a warning; armored sentries
-          protect their front; winged drones move above the floor. Gold rings announce attacks.
-          Walls, bridges, and machinery block fire. Vents and barriers show a steady amber warning
-          before becoming harmful.
+        <h3>Three weapons</h3><p>
+          <strong>Carbine:</strong> precise and steady. <strong>Scatter:</strong> strong up close, weak far away.{' '}
+          <strong>Pulse:</strong> slow, but it bursts and catches groups. You have all three from the start. Each
+          has its own magazine and reserve, and the bar on the weapon shows what is left in the magazine.
         </p>
       </section>
       <section>
-        <h3>Recover and continue</h3><p>
-          Use blue ammunition consoles with E, or the Use button, for free refills. Break marked
-          crates for supplies. Safe-sector checkpoints restore integrity and ammunition after an
-          encounter. Defeat offers a checkpoint retry; Restart always begins the entire mission.
+        <h3>Every attack is announced</h3><p>
+          <strong>Scouts</strong> draw a closing ring, then shoot; keep moving. <strong>Chargers</strong> mark
+          their lane; step aside and they are stunned if they hit a wall. <strong>Sentries</strong> hide behind a
+          plate that opens only when they fire, or go round them; leave the ring their shell will land in.{' '}
+          <strong>Flyers</strong> draw a line that locks just before they fire. The <strong>guardian</strong>{' '}
+          sends fans of shots, waves you jump over, and helpers.
         </p>
       </section>
       <section>
-        <h3>Master the campaign</h3><p>
-          Uninterrupted clears can earn three medals: clear, at least 70% shot accuracy, and no
-          damage. A scatter volley or pulse explosion counts as one accurate shot if it damages an
-          enemy. Checkpoint clears unlock the next mission but are unranked. Practice has unlimited
-          shots and prevents damage without saving progress.
+        <h3>Keeping going</h3><p>
+          Ammunition consoles refill all three weapons for free. Crates and defeated enemies drop supplies.
+          Flags are checkpoints: they save your place and fill your health. After a defeat you can go on from the
+          last flag; that run still opens the next mission but sets no record.
         </p>
       </section>
       <section>
-        <h3>Play comfortably</h3><p>
-          Mouse lock is optional: drag to aim if it is unavailable. On phones, the left thumb moves
-          and the right side aims; drag the Fire button to aim while firing. Push the movement stick
-          fully forward to sprint. Landscape Focus view gives the largest playfield. Graphics, field
-          of view, motion, aiming assistance, and key bindings are adjustable below.
+        <h3>Medals and practice</h3><p>
+          Three medals per mission: finish it, hit with at least 70% of your shots, and take less than 50 damage.
+          Practice opens every mission, keeps you from harm, and saves nothing.
+        </p>
+      </section>
+      <section>
+        <h3>Making it comfortable</h3><p>
+          The game holds your mouse while you play, and Escape lets go. You can turn that off below, and then
+          moving over the picture aims. Speed, aiming help, sensitivity, field of view, weapon motion and every
+          key can be changed too. Slower speed and aiming help keep their own records.
         </p>
       </section>
     </div>

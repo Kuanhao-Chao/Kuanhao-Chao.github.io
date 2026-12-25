@@ -1,6 +1,6 @@
-/** Proofreader v3: deterministic, serializable 3D gameplay. No DOM, GPU, clocks, or audio. */
+/** Proofreader, rules version 4: deterministic, serializable 3D gameplay. No DOM, GPU, clocks, or audio. */
 import type { RunOptions, RunResult, RunStatus } from './arcade';
-import { createLevel, type EnemyKind, type ProofLevel } from './proofreaderLevels';
+import { createLevel, type EnemyKind, type EnemyStart, type ObjectiveDefinition, type ProofLevel } from './proofreaderLevels';
 import {
   add,
   compileWorld,
@@ -86,6 +86,10 @@ export interface Player {
   coyote: number;
   jumpBuffer: number;
   jumpHeld: boolean;
+  /** Thrown by a pad: the flight keeps its own course until the feet touch down. */
+  thrown: boolean;
+  /** The last place with floor all round it, for anyone who falls out of the building. */
+  safe: Vec3;
   weapon: WeaponId;
   magazines: Record<WeaponId, number>;
   reserves: Record<WeaponId, number>;
@@ -105,8 +109,15 @@ export interface Enemy {
   attackIn: number;
   windup: number;
   attacking: boolean;
+  /** Where a flyer's beam is locked. Null while it is still following the player. */
+  aim: Vec3 | null;
+  /** A charger's lane, fixed when the warning starts. */
   charge: Vec3 | null;
   chargeFor: number;
+  stunFor: number;
+  /** Which way a scout is stepping, and which attack of its round the guardian is on. */
+  side: 1 | -1;
+  beat: number;
   hurtFor: number;
   path: Vec3[];
   pathIn: number;
@@ -122,6 +133,22 @@ export interface ProofProjectile {
   damage: number;
   radius: number;
   shot: number;
+}
+/** A shell in the air. The ring on the floor is where it will land. */
+export interface Blast {
+  id: number;
+  from: Vec3;
+  position: Vec3;
+  radius: number;
+  fuse: number;
+  life: number;
+}
+/** A ring that runs outward along the floor from the guardian. */
+export interface Wave {
+  id: number;
+  center: Vec3;
+  age: number;
+  hit: boolean;
 }
 export interface ProofEffect {
   id: number;
@@ -156,9 +183,10 @@ interface MissionState {
   objectives: number[];
   checkpoints: number[];
   crates: { id: number; hp: number }[];
-  holdout: number;
-  holdoutSpawned: boolean;
-  holdoutWaves: number;
+  /** The console being worked, how many seconds of it are done, and how many waves it has brought. */
+  working: number;
+  work: number;
+  workWaves: number;
   exitOpen: boolean;
   objectiveTimes: Record<number, number>;
 }
@@ -173,6 +201,8 @@ export interface GameState {
   player: Player;
   enemies: Enemy[];
   projectiles: ProofProjectile[];
+  blasts: Blast[];
+  waves: Wave[];
   pickups: ProofPickup[];
   effects: ProofEffect[];
   mission: MissionState;
@@ -188,6 +218,7 @@ export interface GameState {
   nextId: number;
   muzzleFor: number;
   hitFor: number;
+  killFor: number;
   damageFor: number;
   retries: number;
   checkpoint: { label: string; data: Snapshot } | null;
@@ -221,13 +252,13 @@ export const enemyCenter = (e: Enemy) =>
   add(e.position, v3(0, e.kind === 'guardian' ? 1.7 : e.kind === 'flyer' ? 0.35 : 0.8, 0));
 const radius = (e: Enemy) =>
   e.kind === 'guardian' ? 1.3 : e.kind === 'charger' ? 0.6 : e.kind === 'flyer' ? 0.55 : 0.45;
-const maxHp: Record<EnemyKind, number> = {
-  scout: 36,
-  charger: 90,
-  sentry: 108,
-  flyer: 54,
-  guardian: 180,
-};
+const maxHp: Record<EnemyKind, number> = { scout: 54, charger: 126, sentry: 180, flyer: 54, guardian: 900 };
+/** How fast each turns to face the player, in radians a second. A sentry is slow enough to run round. */
+const turnRate: Record<EnemyKind, number> = { scout: 7, charger: 6, sentry: 0.6, flyer: 7, guardian: 2.5 };
+export const WAVE = { speed: 7, height: 0.5, reach: 26 } as const;
+export const waveRadius = (w: Pick<Wave, 'age'>) => 1.5 + w.age * WAVE.speed;
+/** How full the ring on the floor is: 0 when the shell leaves, 1 when it lands. */
+export const blastRing = (b: Pick<Blast, 'fuse' | 'life'>) => 1 - Math.max(0, b.fuse) / b.life;
 function emit(s: GameState, event: string) {
   s.lastEvent = event;
   if (s.events.length < 32) s.events.push(event);
@@ -239,7 +270,7 @@ function effect(
   end = position,
   hostile = false
 ) {
-  const duration = kind === 'blast' ? 0.5 : kind === 'tracer' ? 0.085 : 0.25;
+  const duration = kind === 'blast' ? 0.5 : kind === 'tracer' ? (hostile ? 0.28 : 0.085) : 0.25;
   if (s.effects.length >= TUNING.maxEffects) s.effects.shift();
   s.effects.push({
     id: s.nextId++,
@@ -291,6 +322,8 @@ export function createGame(seed = 1, options?: Partial<RunOptions>, level?: Proo
       coyote: 0,
       jumpBuffer: 0,
       jumpHeld: false,
+      thrown: false,
+      safe: { ...position },
       weapon: 'carbine',
       magazines,
       reserves,
@@ -299,16 +332,19 @@ export function createGame(seed = 1, options?: Partial<RunOptions>, level?: Proo
     },
     enemies: [],
     projectiles: [],
+    blasts: [],
+    waves: [],
     pickups: [],
     effects: [],
     mission: {
       triggered: [],
-      objectives: [],
+      // Endless has no consoles to work, so every bridge is out and every pad is awake.
+      objectives: run.mode === 'classic' ? world.objectives.map((o) => o.id) : [],
       checkpoints: [],
       crates: world.crates.map((_, i) => ({ id: i, hp: 36 })),
-      holdout: 0,
-      holdoutSpawned: false,
-      holdoutWaves: 0,
+      working: 0,
+      work: 0,
+      workWaves: 0,
       exitOpen: false,
       objectiveTimes: {},
     },
@@ -324,10 +360,11 @@ export function createGame(seed = 1, options?: Partial<RunOptions>, level?: Proo
     nextId: 1,
     muzzleFor: 0,
     hitFor: 0,
+    killFor: 0,
     damageFor: 0,
     retries: 0,
     checkpoint: null,
-    notice: 'All three tools are ready. Find the first encounter.',
+    notice: world.trick,
     intermission: 0,
     lastDamageYaw: 0,
     context: '',
@@ -356,35 +393,49 @@ export function turnBy(s: GameState, yaw: number, pitch = 0) {
 export function setAimAssist(s: GameState, on: boolean) {
   s.aimAssist = Boolean(on);
 }
+/** How far a moving part has gone from its first place (0) to its second (1). */
+export function moverPlace(s: GameState, index: number): number {
+  const m = s.level.movers[index];
+  const ease = (t: number) => {
+    const u = Math.max(0, Math.min(1, t));
+    return u * u * (3 - 2 * u);
+  };
+  if (m.cycle) {
+    const { up, down, offset } = m.cycle;
+    const t = (s.time + offset) % (up + down + 2 * m.travel);
+    return t < up + m.travel ? ease((t - up) / m.travel) : 1 - ease((t - up - m.travel - down) / m.travel);
+  }
+  if (m.relay === undefined || !s.mission.objectives.includes(m.relay)) return 0;
+  const since = s.mission.objectiveTimes[m.relay];
+  return since === undefined ? 1 : ease((s.time - since) / m.travel);
+}
 export function dynamicBoxes(s: GameState): DynamicBox[] {
-  return [
-    ...s.level.doors
-      .map((d, i) => ({ d, i, fraction: doorOpenFraction(s, i) }))
-      .filter(({ fraction }) => fraction < 1)
-      .map(({ d, i, fraction }) => ({
-        id: -i - 1,
-        position: add(d.position, v3(0, (d.size.y + 0.4) * fraction, 0)),
-        size: d.size,
-      })),
-    ...s.mission.crates
-      .filter((c) => c.hp > 0)
-      .map((c) => ({
-        id: c.id,
-        position: add(s.level.crates[c.id], v3(0, 0.55, 0)),
-        size: v3(1.1, 1.1, 1.1),
-      })),
-  ];
+  const boxes: DynamicBox[] = [];
+  s.level.movers.forEach((m, i) => {
+    const place = moverPlace(s, i);
+    if (place >= 1 && (m.gone || m.cycle)) return;
+    boxes.push({ id: -i - 1, position: add(scale(m.at[0], 1 - place), scale(m.at[1], place)), size: m.size, rotation: m.rotation });
+  });
+  for (const c of s.mission.crates)
+    if (c.hp > 0) boxes.push({ id: c.id, position: add(s.level.crates[c.id], v3(0, 0.55, 0)), size: v3(1.1, 1.1, 1.1) });
+  return boxes;
 }
-export function doorOpenFraction(s: GameState, index: number): number {
-  const relay = s.level.doors[index].relay;
-  if (!s.mission.objectives.includes(relay)) return 0;
-  const time = s.mission.objectiveTimes[relay];
-  if (time === undefined) return 1;
-  const t = Math.max(0, Math.min(1, (s.time - time) / 0.6));
-  return t * t * (3 - 2 * t);
-}
+/** How near you can stand to the middle of a console, in metres. */
+const STAND_OFF = 0.95;
+const bridgeOut = (s: GameState) => (i: number) => moverPlace(s, i) >= 1;
+export const shortcutOpen = (s: GameState, i: number) => {
+  const relay = s.level.shortcuts[i].relay;
+  return relay === undefined || s.mission.objectives.includes(relay);
+};
 export function pathTo(s: GameState, to: Vec3, from = s.player.position): Vec3[] {
-  return findWorldPath(compileWorld(s.level), from, to, dynamicBoxes(s));
+  return findWorldPath(compileWorld(s.level), from, to, dynamicBoxes(s), {
+    bridge: bridgeOut(s),
+    shortcut: (i) => shortcutOpen(s, i),
+  });
+}
+/** Whether there is floor under a point, within a short step down. */
+export function floorAt(s: GameState, p: Vec3, boxes = dynamicBoxes(s)): boolean {
+  return rayDistance(compileWorld(s.level), add(p, v3(0, 0.6, 0)), v3(0, -1, 0), 1.5, boxes) < 1.5;
 }
 export function hasLineOfSight(s: GameState, a: Vec3, b: Vec3) {
   return visible(compileWorld(s.level), a, b, dynamicBoxes(s));
@@ -423,14 +474,24 @@ function sphereRay(origin: Vec3, dir: Vec3, center: Vec3, r: number): number {
   if (d2 > r * r || along < 0) return Infinity;
   return Math.max(0, along - Math.sqrt(Math.max(0, r * r - d2)));
 }
-function hurtEnemy(s: GameState, e: Enemy, damage: number) {
+/** Whether a sentry's plate is between it and a shot that comes from `from`. */
+export function plateFaces(e: Enemy, from: Vec3): boolean {
+  if (e.kind !== 'sentry' || e.attacking) return false;
+  const toward = unit(v3(from.x - e.position.x, 0, from.z - e.position.z)),
+    facing = direction(e.yaw);
+  return toward.x * facing.x + toward.z * facing.z > 0.5;
+}
+function hurtEnemy(s: GameState, e: Enemy, damage: number, from = s.player.position) {
   if (!e.alive) return false;
-  if (e.kind === 'guardian' && !s.mission.objectives.includes(e.phase + 1)) return false;
-  if (e.kind === 'sentry') {
-    const toward = unit(subtract(s.player.position, e.position)),
-      facing = direction(e.yaw);
-    if (toward.x * facing.x + toward.z * facing.z > 0.8 && e.windup <= 0) damage *= 0.45;
+  if (e.kind === 'guardian' && !s.mission.objectives.includes(e.phase + 1)) {
+    emit(s, 'block');
+    return false;
   }
+  if (plateFaces(e, from)) {
+    damage *= 0.25;
+    emit(s, 'block');
+  }
+  if (e.kind === 'charger' && e.stunFor > 0) damage *= 2;
   e.hp -= damage;
   e.hurtFor = 0.16;
   s.hitFor = 0.13;
@@ -442,11 +503,13 @@ function hurtEnemy(s: GameState, e: Enemy, damage: number) {
     e.attacking = false;
     e.windup = 0;
     e.attackIn = 2;
+    e.beat = 0;
     s.score += 100;
-    s.notice = `Guardian phase ${e.phase + 1}: reach shield relay ${e.phase + 1}.`;
+    s.notice = e.phase === 1 ? 'A new shield is up. Watch the floor: it sends waves now.' : 'The last shield is up, and it calls for help.';
     emit(s, 'wave');
   } else {
     e.alive = false;
+    s.killFor = 0.4;
     s.kills++;
     s.score += e.kind === 'guardian' ? 500 : e.kind === 'scout' ? 30 : 50;
     emit(s, 'kill');
@@ -575,7 +638,7 @@ function hurtPlayer(s: GameState, damage: number, source: Vec3) {
   if (announce) emit(s, 'hurt');
   if (s.player.health <= 0) {
     s.status = 'over';
-    s.notice = 'Integrity depleted. Retry your checkpoint or restart for mastery.';
+    s.notice = 'Out of health. Go back to your checkpoint, or start the mission again.';
     emit(s, 'over');
   }
 }
@@ -601,12 +664,16 @@ function spawn(s: GameState, kind: EnemyKind, position: Vec3) {
     hp: maxHp[kind],
     maxHp: maxHp[kind],
     alive: true,
-    yaw: 0,
-    attackIn: 1.3,
+    yaw: Math.atan2(s.player.position.x - resolved.x, -(s.player.position.z - resolved.z)),
+    attackIn: kind === 'guardian' ? 2.5 : 1.1 + (s.nextId % 4) * 0.25,
     windup: 0,
     attacking: false,
+    aim: null,
     charge: null,
     chargeFor: 0,
+    stunFor: 0,
+    side: s.nextId % 2 ? 1 : -1,
+    beat: 0,
     hurtFor: 0,
     path: [],
     pathIn: 0,
@@ -632,19 +699,71 @@ function hostileShot(s: GameState, e: Enemy, dir: Vec3, offset = 0) {
     id: s.nextId++,
     position: origin,
     previous: { ...origin },
-    velocity: scale(heading, e.kind === 'guardian' ? 9 : 8),
+    velocity: scale(heading, e.kind === 'guardian' ? 10 : 11),
     life: 5,
     hostile: true,
-    damage: e.kind === 'guardian' ? 15 : 10,
+    damage: e.kind === 'guardian' ? 14 : 10,
     radius: 0.16,
     shot: 0,
   });
 }
-function updateEnemies(s: GameState, dt: number) {
+/** What the guardian does next. Waves arrive with its second shield, helpers with its last. */
+export function guardianMove(e: Enemy): 'fan' | 'wave' | 'call' {
+  const moves = (['fan', 'wave', 'call'] as const).slice(0, e.phase + 1);
+  return moves[e.beat % moves.length];
+}
+const windupOf = (e: Enemy) =>
+  e.kind === 'guardian'
+    ? { fan: 0.9, wave: 1.2, call: 0.8 }[guardianMove(e)]
+    : { scout: 0.55, charger: 0.8, sentry: 0.9, flyer: 1.1 }[e.kind];
+const pauseOf: Record<EnemyKind, number> = { scout: 1.5, charger: 1.6, sentry: 2.4, flyer: 2.2, guardian: 1.5 };
+const FLYER_LOCK = 0.55;
+
+/** The end of a warning: the attack itself. */
+function attack(s: GameState, e: Enemy, canSee: boolean, world: ReturnType<typeof compileWorld>, boxes: DynamicBox[]) {
+  const center = enemyCenter(e),
+    toPlayer = unit(subtract(add(s.player.position, v3(0, 0.95, 0)), center));
+  if (e.kind === 'charger') {
+    e.chargeFor = 1.2;
+  } else if (e.kind === 'scout') {
+    if (canSee) hostileShot(s, e, toPlayer);
+  } else if (e.kind === 'sentry') {
+    const drop = rayDistance(world, eye(s), v3(0, -1, 0), 8, boxes);
+    s.blasts.push({ id: s.nextId++, from: center, position: add(eye(s), v3(0, -drop, 0)), radius: 2.2, fuse: 1.25, life: 1.25 });
+    emit(s, 'lob');
+  } else if (e.kind === 'flyer' && e.aim) {
+    const dir = unit(subtract(e.aim, center)),
+      reach = rayDistance(world, center, dir, 34, boxes),
+      hit = sphereRay(center, dir, add(s.player.position, v3(0, 0.9, 0)), 0.55);
+    effect(s, 'tracer', center, add(center, scale(dir, Math.min(reach, hit))), true);
+    emit(s, 'zap');
+    if (hit < reach) hurtPlayer(s, 14, center);
+    e.aim = null;
+  } else if (e.kind === 'guardian') {
+    const move = guardianMove(e);
+    if (move === 'fan') {
+      const wide = e.phase ? 2 : 1;
+      if (canSee) for (let i = -wide; i <= wide; i++) hostileShot(s, e, toPlayer, i * 0.17);
+    } else if (move === 'wave') {
+      s.waves.push({ id: s.nextId++, center: { ...e.position }, age: 0, hit: false });
+      emit(s, 'slam');
+    } else if (s.enemies.filter((x) => x.alive).length < 4) {
+      const nodes = world.nodes.filter((n) => Math.abs(n.y - e.position.y) < 1 && distance(n, s.player.position) > 9 && distance(n, e.position) > 5);
+      for (const kind of ['scout', 'charger'] as const) {
+        const node = nodes[Math.floor(random(s) * nodes.length)];
+        if (node) spawn(s, kind, v3(node.x, node.y, node.z));
+      }
+    }
+    e.beat++;
+  }
+}
+
+function updateEnemies(s: GameState, dt: number, boxes: DynamicBox[]) {
   const world = compileWorld(s.level),
-    boxes = dynamicBoxes(s),
-    expert = s.run.difficulty === 'expert' ? 1.15 : 1;
-  for (const e of s.enemies) {
+    expert = s.run.difficulty === 'expert' ? 1.15 : 1,
+    bridge = bridgeOut(s);
+  const floor = (p: Vec3) => floorAt(s, p, boxes);
+  for (const e of [...s.enemies]) {
     if (!e.alive) continue;
     e.previous = { ...e.position };
     e.hurtFor = Math.max(0, e.hurtFor - dt);
@@ -652,65 +771,114 @@ function updateEnemies(s: GameState, dt: number) {
     e.pathIn -= dt;
     const center = enemyCenter(e),
       delta = subtract(eye(s), center),
-      d = distance(center, eye(s));
+      d = distance(center, eye(s)),
+      level = Math.abs(e.position.y - s.player.position.y) < 1.2;
     const canSee = visible(world, center, eye(s), boxes);
-    e.yaw = Math.atan2(delta.x, -delta.z);
+    const settle = () => {
+      e.velocity.x = 0;
+      e.velocity.z = 0;
+      e.velocity.y -= TUNING.gravity * dt;
+      e.position = resolveBody(world, add(e.position, scale(e.velocity, dt)), e.velocity, 1.6, 0.4, boxes).position;
+    };
+    if (e.stunFor > 0) {
+      e.stunFor = Math.max(0, e.stunFor - dt);
+      settle();
+      continue;
+    }
+    if (e.chargeFor <= 0 && !(e.kind === 'charger' && e.attacking)) {
+      const turn = normalizeAngle(Math.atan2(delta.x, -delta.z) - e.yaw),
+        most = turnRate[e.kind] * expert * dt;
+      e.yaw = normalizeAngle(e.yaw + Math.max(-most, Math.min(most, turn)));
+    }
     if (e.chargeFor > 0 && e.charge) {
       e.chargeFor -= dt;
-      const next = add(e.position, scale(e.charge, 7 * dt));
-      const support = rayDistance(world, add(next, v3(0, 0.5, 0)), v3(0, -1, 0), 1.2);
-      if (support >= 1.2) e.chargeFor = 0;
-      else e.position = resolveBody(world, next, e.velocity, 1.6, 0.4, boxes).position;
-      if (distance(e.position, s.player.position) < 1.1 && canSee) {
-        hurtPlayer(s, 20, e.position);
+      const stride = 11 * dt,
+        next = add(e.position, scale(e.charge, stride));
+      if (!floor(next)) {
         e.chargeFor = 0;
+        e.stunFor = 0.6;
+        continue;
       }
+      const at = resolveBody(world, add(next, v3(0, -0.02, 0)), v3(), 1.6, 0.4, boxes).position;
+      const gained = (at.x - e.position.x) * e.charge.x + (at.z - e.position.z) * e.charge.z;
+      e.position = at;
+      if (gained < stride * 0.4) {
+        e.chargeFor = 0;
+        e.stunFor = 2;
+        effect(s, 'impact', add(e.position, add(scale(e.charge, 0.5), v3(0, 0.8, 0))));
+        emit(s, 'stun');
+      } else if (Math.hypot(at.x - s.player.position.x, at.z - s.player.position.z) < 1.1 && level) {
+        hurtPlayer(s, 24, e.position);
+        s.player.velocity.x += e.charge.x * 7;
+        s.player.velocity.z += e.charge.z * 7;
+        e.chargeFor = 0;
+        e.stunFor = 0.6;
+      } else if (e.chargeFor <= 0) e.stunFor = 0.6;
       continue;
     }
     if (e.attacking) {
       e.windup -= dt;
+      if (e.kind === 'flyer' && !e.aim && e.windup <= FLYER_LOCK) e.aim = add(s.player.position, v3(0, 0.9, 0));
       if (e.windup <= 0) {
+        attack(s, e, canSee, world, boxes);
         e.attacking = false;
-        e.attackIn = e.kind === 'guardian' ? 1.8 : 2.2;
-        if (e.kind === 'charger') {
-          e.charge ??= unit(v3(delta.x, 0, delta.z));
-          e.chargeFor = 0.7;
-        } else if (canSee) {
-          hostileShot(s, e, unit(delta));
-          if (e.kind === 'guardian' && e.phase > 0) {
-            hostileShot(s, e, unit(delta), -0.18);
-            hostileShot(s, e, unit(delta), 0.18);
-          }
-        }
+        e.attackIn = pauseOf[e.kind] / expert;
       }
+      if (e.kind !== 'flyer' && e.kind !== 'guardian') settle();
       continue;
     }
-    if (e.attackIn <= 0 && canSee && d < (e.kind === 'charger' ? 7 : 30)) {
+    const ready = e.kind === 'charger' ? canSee && level && d < 11 && d > 1.5 : e.kind === 'guardian' ? d < 40 : canSee && d < 30;
+    if (e.attackIn <= 0 && ready) {
       e.attacking = true;
-      if (e.kind === 'charger') e.charge = unit(v3(delta.x, 0, delta.z));
-      e.windup = e.kind === 'guardian' ? 1.2 : e.kind === 'charger' ? 0.85 : 0.7;
+      e.aim = null;
+      e.windup = windupOf(e) / expert;
+      if (e.kind === 'charger') {
+        e.charge = unit(v3(delta.x, 0, delta.z));
+        e.yaw = Math.atan2(e.charge.x, -e.charge.z);
+      }
+      emit(s, 'warn');
       continue;
     }
     if (e.kind === 'guardian') continue;
     if (e.kind === 'flyer') {
-      const desired = add(
+      let desired = add(
         s.player.position,
-        v3(Math.sin(s.time * 0.65 + e.id) * 5, 2.5, Math.cos(s.time * 0.65 + e.id) * 5)
+        v3(Math.sin(s.time * 0.5 + e.id) * 7, 3.2, Math.cos(s.time * 0.5 + e.id) * 7)
       );
-      const next = add(e.position, scale(unit(subtract(desired, e.position)), 1.7 * expert * dt));
+      if (!canSee) {
+        // Out of sight it follows the floors like everyone else, but over the ledges and up the pads.
+        if (e.pathIn <= 0) {
+          e.path = findWorldPath(world, e.position, s.player.position, boxes, { bridge, shortcut: () => true });
+          e.pathIn = 1;
+        }
+        while (e.path.length && distance(e.path[0], subtract(e.position, v3(0, 1.4, 0))) < 1) e.path.shift();
+        if (e.path[0]) desired = add(e.path[0], v3(0, 1.4, 0));
+      }
+      const next = add(e.position, scale(unit(subtract(desired, e.position)), 3 * expert * dt));
       e.position = resolveBody(world, next, e.velocity, 0.7, 0.35, boxes).position;
       continue;
     }
-    if (d < 1.2 && canSee) {
-      if (e.attackIn <= 0) {
-        hurtPlayer(s, 8, e.position);
-        e.attackIn = 1;
+    // Close by and in sight: a scout steps from side to side, a sentry stands its ground.
+    if (canSee && d < (e.kind === 'scout' ? 13 : e.kind === 'sentry' ? 14 : 1.6)) {
+      if (e.kind === 'scout') {
+        const away = d < 5 ? -1 : 0,
+          to = unit(v3(delta.x, 0, delta.z));
+        const go = unit(v3(-to.z * e.side + to.x * away, 0, to.x * e.side + to.z * away));
+        const next = add(e.position, scale(go, 0.7));
+        if (!floor(next) || !visible(world, center, add(next, v3(0, 0.8, 0)), boxes) || random(s) < dt * 0.45) e.side = -e.side as 1 | -1;
+        else {
+          e.velocity.x = go.x * 2.5 * expert;
+          e.velocity.z = go.z * 2.5 * expert;
+          e.velocity.y -= TUNING.gravity * dt;
+          e.position = resolveBody(world, add(e.position, scale(e.velocity, dt)), e.velocity, 1.6, 0.4, boxes).position;
+          continue;
+        }
       }
+      settle();
       continue;
     }
-    if (canSee && d < (e.kind === 'sentry' ? 9 : 4) && d > 2.2) continue;
     if (e.pathIn <= 0) {
-      e.path = findWorldPath(world, e.position, s.player.position, boxes);
+      e.path = findWorldPath(world, e.position, s.player.position, boxes, { bridge });
       e.pathIn = 0.8 + (e.id % 5) * 0.08;
     }
     while (
@@ -719,15 +887,14 @@ function updateEnemies(s: GameState, dt: number) {
     )
       e.path.shift();
     const target = e.path[0];
-    if (target) {
-      const heading = unit(v3(target.x - e.position.x, 0, target.z - e.position.z)),
-        speed = (e.kind === 'charger' ? 2.1 : e.kind === 'sentry' ? 1.1 : 1.8) * expert;
-      e.velocity.x = heading.x * speed;
-      e.velocity.z = heading.z * speed;
-    } else {
-      e.velocity.x = 0;
-      e.velocity.z = 0;
+    if (!target) {
+      settle();
+      continue;
     }
+    const heading = unit(v3(target.x - e.position.x, 0, target.z - e.position.z)),
+      speed = (e.kind === 'charger' ? 3 : e.kind === 'sentry' ? 1.4 : 2.8) * expert;
+    e.velocity.x = heading.x * speed;
+    e.velocity.z = heading.z * speed;
     e.velocity.y -= TUNING.gravity * dt;
     e.position = resolveBody(
       world,
@@ -774,9 +941,8 @@ function updateEnemies(s: GameState, dt: number) {
       ).position;
     }
 }
-function updateProjectiles(s: GameState, dt: number) {
-  const world = compileWorld(s.level),
-    boxes = dynamicBoxes(s);
+function updateProjectiles(s: GameState, dt: number, boxes: DynamicBox[]) {
+  const world = compileWorld(s.level);
   for (const p of s.projectiles) {
     p.previous = { ...p.position };
     p.life -= dt;
@@ -791,11 +957,11 @@ function updateProjectiles(s: GameState, dt: number) {
         p.position,
         dir,
         add(s.player.position, v3(0, 0.9, 0)),
-        0.65 + p.radius
+        0.45 + p.radius
       );
       if (hit <= Math.min(length, travel)) {
         p.position = add(p.position, scale(dir, Math.max(0, hit)));
-        hurtPlayer(s, p.damage, p.previous);
+        hurtPlayer(s, p.damage, subtract(p.previous, scale(dir, 4)));
         p.life = 0;
         effect(s, 'impact', p.position, p.position, true);
         continue;
@@ -809,7 +975,8 @@ function updateProjectiles(s: GameState, dt: number) {
             target = e;
           }
         }
-    if (travel < length) {
+    // The ray was cut off at length + radius; taking the radius off again can round to a hair under length.
+    if (travel < length - 1e-9) {
       p.position = add(p.position, scale(dir, Math.max(0, travel)));
       p.life = 0;
       effect(s, p.hostile ? 'impact' : 'blast', p.position, p.position, p.hostile);
@@ -823,7 +990,7 @@ function updateProjectiles(s: GameState, dt: number) {
               (e === target || d < 3) &&
               visible(world, add(p.position, scale(dir, -0.06)), center, boxes)
             )
-              connected = hurtEnemy(s, e, p.damage * Math.max(0.3, 1 - d / 4)) || connected;
+              connected = hurtEnemy(s, e, p.damage * Math.max(0.3, 1 - d / 4), e === target ? p.previous : p.position) || connected;
           }
         if (connected) s.hits++;
         for (const box of boxes)
@@ -842,6 +1009,45 @@ function updateProjectiles(s: GameState, dt: number) {
     } else p.position = add(p.position, delta);
   }
   s.projectiles = s.projectiles.filter((p) => p.life > 0);
+}
+/** Shells landing, rings running along the floor, and the beam on its mast. */
+function updateDangers(s: GameState, dt: number, boxes: DynamicBox[]) {
+  const world = compileWorld(s.level),
+    p = s.player.position;
+  for (const b of s.blasts) {
+    b.fuse -= dt;
+    if (b.fuse > 0) continue;
+    effect(s, 'blast', add(b.position, v3(0, 0.3, 0)), b.position, true);
+    emit(s, 'boom');
+    if (Math.hypot(p.x - b.position.x, p.z - b.position.z) < b.radius && Math.abs(p.y - b.position.y) < 1.8) hurtPlayer(s, 24, b.position);
+  }
+  s.blasts = s.blasts.filter((b) => b.fuse > 0);
+  for (const w of s.waves) {
+    const before = waveRadius(w);
+    w.age += dt;
+    const at = Math.hypot(p.x - w.center.x, p.z - w.center.z);
+    if (w.hit || at < before - 0.3 || at > waveRadius(w) + 0.3 || Math.abs(p.y - w.center.y) > WAVE.height) continue;
+    // A pillar breaks the ring for whoever stands behind it.
+    if (!visible(world, add(w.center, v3(0, 0.6, 0)), add(p, v3(0, 0.6, 0)), boxes)) continue;
+    w.hit = true;
+    hurtPlayer(s, 18, w.center);
+  }
+  s.waves = s.waves.filter((w) => waveRadius(w) < WAVE.reach);
+  const beam = sweepBeam(s);
+  if (beam) {
+    const from = s.level.sweep!.position,
+      off = normalizeAngle(Math.atan2(p.x - from.x, p.z - from.z) - beam.angle);
+    const away = Math.hypot(p.x - from.x, p.z - from.z);
+    if (Math.abs(off) < beam.width / 2 && away > s.level.sweep!.near && away < s.level.sweep!.reach && visible(world, from, add(p, v3(0, 0.9, 0)), boxes))
+      hurtPlayer(s, 30 * dt, from);
+  }
+}
+/** The turning beam, until the mast is yours. */
+export function sweepBeam(s: GameState): { angle: number; width: number } | null {
+  const sweep = s.level.sweep;
+  if (!sweep || (s.run.mode !== 'classic' && s.mission.objectives.length === s.level.objectives.length)) return null;
+  // It has just passed the entrance when the mission starts, so there is time to look round.
+  return { angle: normalizeAngle(0.6 + (s.time / sweep.period) * Math.PI * 2), width: sweep.width };
 }
 export function hazardPhase(s: GameState, index: number): 'safe' | 'warning' | 'active' {
   const h = s.level.hazards[index],
@@ -867,41 +1073,64 @@ function interactable(
   }
   return null;
 }
+function finishObjective(s: GameState, objective: ObjectiveDefinition) {
+  s.mission.objectives.push(objective.id);
+  s.mission.objectiveTimes[objective.id] = s.time;
+  s.mission.working = 0;
+  s.mission.work = 0;
+  s.mission.workWaves = 0;
+  s.score += 100;
+  emit(s, 'relay');
+  effect(s, 'pickup', objective.position);
+  s.notice =
+    objective.kind === 'shield'
+      ? 'The shield is down. Fire at the guardian now.'
+      : objective.kind === 'packet'
+        ? `${objective.label} is yours. The crates are moving.`
+        : `${objective.label} is done.`;
+}
 export function interact(s: GameState): boolean {
   if (s.status !== 'playing') return false;
   const item = interactable(s);
   if (!item) return false;
   if (item.kind === 'terminal') {
     refill(s);
-    s.notice = 'All three weapons resupplied. Terminals never award points.';
+    s.notice = 'All three weapons are full.';
     emit(s, 'pickup');
     return true;
   }
   const objective = s.level.objectives.find((o) => o.id === item.id)!;
-  if (objective.requires && !s.mission.objectives.includes(objective.requires)) {
-    s.notice = 'Restore bridge power at relay 1 first.';
+  if (s.mission.working === objective.id) return false;
+  const first = s.level.objectives.find((o) => o.id === objective.requires);
+  if (first && !s.mission.objectives.includes(first.id)) {
+    s.notice = `Not yet. First: ${first.label}.`;
     return false;
   }
   if (objective.kind === 'shield') {
     const boss = s.enemies.find((e) => e.alive && e.kind === 'guardian');
     if (!boss || boss.phase + 1 !== objective.id) {
-      s.notice = 'This shield relay belongs to a later guardian phase.';
+      s.notice = 'This shield is not up yet.';
       return false;
     }
-  } else if (s.enemies.some((e) => e.alive && distance(e.position, s.player.position) < 6)) {
-    s.notice = 'Clear nearby threats before using the console.';
+  } else if (s.enemies.some((e) => e.alive && distance(e.position, s.player.position) < 6 && hasLineOfSight(s, eye(s), enemyCenter(e)))) {
+    s.notice = 'Too close: clear the enemies next to you first.';
     return false;
   }
-  s.mission.objectives.push(item.id);
-  s.mission.objectiveTimes[item.id] = s.time;
-  s.score += 100;
-  emit(s, 'relay');
-  effect(s, 'pickup', objective.position);
-  s.notice =
-    objective.kind === 'shield'
-      ? 'Guardian core exposed. Choose your firing position.'
-      : `${objective.label} secured. Follow the next objective marker.`;
+  if (objective.seconds) {
+    s.mission.working = objective.id;
+    s.mission.work = 0;
+    s.mission.workWaves = 0;
+    s.notice = `${objective.label} is working. Stay near it.`;
+    emit(s, 'switch');
+  } else finishObjective(s, objective);
   return true;
+}
+/** Close enough to a working console for it to keep going. */
+export function holding(s: GameState): boolean {
+  const o = s.level.objectives.find((x) => x.id === s.mission.working);
+  if (!o) return false;
+  const p = s.player.position;
+  return Math.hypot(p.x - o.position.x, p.z - o.position.z) < (o.reach ?? 8) && Math.abs(p.y - o.position.y) < 2.5;
 }
 function saveCheckpoint(s: GameState, label: string) {
   const { level: _level, checkpoint: _checkpoint, runTime: _time, retries: _retries, ...data } = s;
@@ -920,12 +1149,13 @@ export function retryCheckpoint(s: GameState): boolean {
   s.status = 'paused';
   s.player.previous = { ...s.player.position };
   s.player.velocity = v3();
+  s.player.thrown = false;
   s.player.jumpHeld = false;
   s.player.jumpBuffer = 0;
   s.interactHeld = false;
   s.effects = [];
   s.events = [];
-  s.notice = 'Checkpoint restored · completion unlocks the next sector, but this run is unranked.';
+  s.notice = 'Back at your checkpoint. You can still finish; this run sets no record.';
   return true;
 }
 function updateMission(s: GameState, dt: number) {
@@ -936,17 +1166,28 @@ function updateMission(s: GameState, dt: number) {
     }
     return;
   }
-  for (const encounter of s.level.encounters) {
-    if (
-      s.mission.triggered.includes(encounter.id) ||
-      distance(s.player.position, encounter.trigger) > encounter.radius
-    )
-      continue;
-    s.mission.triggered.push(encounter.id);
-    s.wave = s.mission.triggered.length;
-    for (const e of encounter.enemies) spawn(s, e.kind, e.position);
+  const bring = (enemies: EnemyStart[]) => {
+    s.wave++;
+    for (const e of enemies) spawn(s, e.kind, e.position);
     emit(s, 'wave');
-    s.notice = `Encounter ${encounter.id}: use cover and watch the attack indicators.`;
+  };
+  for (const encounter of s.level.encounters) {
+    if (s.mission.triggered.includes(encounter.id)) continue;
+    const near = encounter.trigger && distance(s.player.position, encounter.trigger) <= (encounter.radius ?? 5);
+    if (!near && !(encounter.after && s.mission.objectives.includes(encounter.after))) continue;
+    s.mission.triggered.push(encounter.id);
+    bring(encounter.enemies);
+  }
+  const working = s.level.objectives.find((o) => o.id === s.mission.working);
+  if (working?.seconds) {
+    if (holding(s)) s.mission.work += dt;
+    else s.mission.work = Math.max(0, s.mission.work - dt * 0.5);
+    const due = working.waves?.[s.mission.workWaves];
+    if (due && s.mission.work >= due.at) {
+      s.mission.workWaves++;
+      bring(due.enemies);
+    }
+    if (s.mission.work >= working.seconds) finishObjective(s, working);
   }
   const alive = s.enemies.some(
     (e) =>
@@ -965,26 +1206,13 @@ function updateMission(s: GameState, dt: number) {
     s.mission.checkpoints.push(i);
     s.player.health = 100;
     refill(s);
-    saveCheckpoint(s, `Safe sector ${i + 1}`);
-    s.notice = `Checkpoint ${i + 1} saved · integrity and ammunition restored.`;
+    saveCheckpoint(s, `Checkpoint ${i + 1}`);
+    s.notice = 'Checkpoint saved. Health and ammunition are full.';
   }
-  const objectivesDone = s.mission.objectives.length === s.level.objectives.length;
-  if (s.level.id === 5 && objectivesDone && distance(s.player.position, v3(0, 0, 6)) < 8.5) {
-    const wavesDue = s.mission.holdout >= 34 ? 3 : s.mission.holdout >= 18 ? 2 : 1;
-    if (s.mission.holdoutWaves < wavesDue) {
-      s.mission.holdoutSpawned = true;
-      s.mission.holdoutWaves++;
-      for (const p of [v3(-8, 0, 12), v3(8, 0, 12), v3(0, 5, -10)])
-        spawn(s, p.y > 0 ? 'flyer' : 'scout', p);
-      emit(s, 'wave');
-    }
-    s.mission.holdout = Math.min(45, s.mission.holdout + dt);
-  }
+  // Whoever is left far behind does not matter; whoever is at the door does.
   s.mission.exitOpen =
-    objectivesDone &&
-    s.mission.triggered.length === s.level.encounters.length &&
-    !s.enemies.some((e) => e.alive) &&
-    (s.level.id !== 5 || s.mission.holdout >= 45);
+    s.mission.objectives.length === s.level.objectives.length &&
+    !s.enemies.some((e) => e.alive && (e.kind === 'guardian' || distance(e.position, s.level.exit) < 14));
   if (s.mission.exitOpen && distance(s.player.position, s.level.exit) < 1.5) {
     s.status = 'won';
     s.score += 300;
@@ -992,46 +1220,23 @@ function updateMission(s: GameState, dt: number) {
   }
 }
 export function objectiveTarget(s: GameState): { position: Vec3; label: string } {
+  const near = (from: Vec3) =>
+    s.enemies.filter((e) => e.alive).sort((a, b) => distance(a.position, from) - distance(b.position, from))[0];
   if (s.run.mode === 'classic')
+    return { position: near(s.player.position)?.position ?? s.level.terminals[0], label: `Wave ${s.wave}` };
+  if (s.mission.exitOpen) return { position: s.level.exit, label: s.level.exitLabel };
+  const working = s.level.objectives.find((o) => o.id === s.mission.working);
+  if (working)
     return {
-      position: s.level.terminals[0],
-      label: `Survive wave ${s.wave} · ammunition terminal`,
+      position: working.position,
+      label: `${holding(s) ? 'Hold on' : 'Go back'} · ${working.label} · ${Math.ceil(working.seconds! - s.mission.work)}\u00a0s`,
     };
-  if (s.mission.exitOpen)
-    return {
-      position: s.level.exit,
-      label: s.level.id === 4 ? 'Deliver packets to the recovery dock' : 'Exit airlock is open',
-    };
-  const encounter = s.level.encounters.find((e) => !s.mission.triggered.includes(e.id));
   const boss = s.enemies.find((e) => e.alive && e.kind === 'guardian');
-  const objective = s.level.objectives.find(
-    (o) =>
-      !s.mission.objectives.includes(o.id) &&
-      (!o.requires || s.mission.objectives.includes(o.requires)) &&
-      (o.kind !== 'shield' || boss?.phase === o.id - 1)
-  );
-  const enemy = s.enemies
-    .filter((e) => e.alive)
-    .sort(
-      (a, b) => distance(a.position, s.player.position) - distance(b.position, s.player.position)
-    )[0];
-  if (boss && objective && !s.mission.objectives.includes(boss.phase + 1))
-    return { position: objective.position, label: `Disable ${objective.label.toLowerCase()}` };
-  if (enemy)
-    return {
-      position: enemy.position,
-      label: enemy.kind === 'guardian' ? 'Guardian core exposed' : 'Clear the active encounter',
-    };
+  if (boss && s.mission.objectives.includes(boss.phase + 1)) return { position: boss.position, label: 'Fire at the guardian' };
+  const objective = s.level.objectives.find((o) => !s.mission.objectives.includes(o.id));
+  if (objective?.kind === 'shield' && !boss) return { position: s.level.encounters[0].trigger!, label: 'Go down into the pit' };
   if (objective) return { position: objective.position, label: objective.label };
-  if (encounter)
-    return { position: encounter.trigger, label: `Investigate encounter ${encounter.id}` };
-  return {
-    position: s.level.id === 5 ? v3(0, 0, 6) : s.level.exit,
-    label:
-      s.level.id === 5
-        ? `${distance(s.player.position, v3(0, 0, 6)) >= 8.5 ? 'Reach control zone' : 'Defend control zone'} · ${Math.ceil(45 - s.mission.holdout)} s`
-        : 'Return to the airlock',
-  };
+  return { position: near(s.level.exit)?.position ?? s.level.exit, label: 'Clear the way out' };
 }
 export function step(s: GameState, elapsed: number, input: StepInput = IDLE_INPUT) {
   if (s.status !== 'playing' || !Number.isFinite(elapsed) || elapsed <= 0) return;
@@ -1042,6 +1247,7 @@ export function step(s: GameState, elapsed: number, input: StepInput = IDLE_INPU
   s.effects = s.effects.filter((e) => (e.life -= dt) > 0);
   s.muzzleFor = Math.max(0, s.muzzleFor - dt);
   s.hitFor = Math.max(0, s.hitFor - dt);
+  s.killFor = Math.max(0, s.killFor - dt);
   s.damageFor = Math.max(0, s.damageFor - dt);
   const p = s.player;
   p.previous = { ...p.position };
@@ -1068,8 +1274,14 @@ export function step(s: GameState, elapsed: number, input: StepInput = IDLE_INPU
   const f = direction(p.yaw),
     side = direction(p.yaw + Math.PI / 2),
     blend = 1 - Math.exp(-(p.grounded ? 18 : 5) * dt);
-  p.velocity.x += (((f.x * forward + side.x * strafe) / n) * speed - p.velocity.x) * blend;
-  p.velocity.z += (((f.z * forward + side.z * strafe) / n) * speed - p.velocity.z) * blend;
+  if (p.thrown) {
+    // A little steering, but the pad decides where the flight ends.
+    p.velocity.x += ((f.x * forward + side.x * strafe) / n) * 3 * dt;
+    p.velocity.z += ((f.z * forward + side.z * strafe) / n) * 3 * dt;
+  } else {
+    p.velocity.x += (((f.x * forward + side.x * strafe) / n) * speed - p.velocity.x) * blend;
+    p.velocity.z += (((f.z * forward + side.z * strafe) / n) * speed - p.velocity.z) * blend;
+  }
   p.coyote = p.grounded ? 0.1 : Math.max(0, p.coyote - dt);
   p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
   if (input.jump && !p.jumpHeld) p.jumpBuffer = 0.12;
@@ -1081,26 +1293,55 @@ export function step(s: GameState, elapsed: number, input: StepInput = IDLE_INPU
     p.jumpBuffer = 0;
     emit(s, 'jump');
   }
+  if (p.grounded)
+    s.level.shortcuts.forEach((pad, i) => {
+      if (!pad.lift || !shortcutOpen(s, i) || Math.hypot(p.position.x - pad.from.x, p.position.z - pad.from.z) > 0.9 || Math.abs(p.position.y - pad.from.y) > 0.6) return;
+      const rise = pad.to.y - pad.from.y,
+        flight = (pad.lift + Math.sqrt(pad.lift ** 2 - 2 * TUNING.gravity * rise)) / TUNING.gravity;
+      p.velocity = v3((pad.to.x - p.position.x) / flight, pad.lift, (pad.to.z - p.position.z) / flight);
+      p.grounded = false;
+      p.coyote = 0;
+      p.thrown = true;
+      emit(s, 'launch');
+    });
   p.velocity.y -= TUNING.gravity * dt;
-  const resolved = moveBody(
-    compileWorld(s.level),
-    p.position,
-    p.velocity,
-    dt,
-    p.grounded,
-    dynamicBoxes(s)
-  );
+  const world = compileWorld(s.level),
+    boxes = dynamicBoxes(s);
+  const resolved = moveBody(world, p.position, p.velocity, dt, p.grounded, boxes);
   p.position = resolved.position;
+  // Consoles and racks are things you walk up to, not into.
+  for (const at of [...s.level.objectives.map((o) => o.position), ...s.level.terminals]) {
+    const dx = p.position.x - at.x,
+      dz = p.position.z - at.z,
+      away = Math.hypot(dx, dz),
+      up = p.position.y - at.y;
+    if (away >= STAND_OFF || up < -0.4 || up > 0.9) continue;
+    p.position.x = at.x + (away > 1e-4 ? dx / away : 1) * STAND_OFF;
+    p.position.z = at.z + (away > 1e-4 ? dz / away : 0) * STAND_OFF;
+  }
+  if (resolved.grounded && !p.grounded) emit(s, 'land');
   p.grounded = resolved.grounded;
+  if (p.grounded) {
+    p.thrown = false;
+    if (
+      distance(p.safe, p.position) > 0.5 &&
+      [v3(0.8), v3(-0.8), v3(0, 0, 0.8), v3(0, 0, -0.8)].every(
+        (side) => rayDistance(world, add(p.position, add(side, v3(0, 0.6, 0))), v3(0, -1, 0), 1.2) < 1.2
+      )
+    )
+      p.safe = { ...p.position };
+  }
   if (p.position.y < -5) {
     hurtPlayer(s, 25, p.position);
-    p.position = { ...s.level.spawn };
+    p.position = { ...p.safe };
     p.previous = { ...p.position };
     p.velocity = v3();
+    p.thrown = false;
   }
   if (input.fire) fire(s);
-  updateEnemies(s, dt);
-  updateProjectiles(s, dt);
+  updateEnemies(s, dt, boxes);
+  updateProjectiles(s, dt, boxes);
+  updateDangers(s, dt, boxes);
   for (let i = 0; i < s.level.hazards.length; i++) {
     const h = s.level.hazards[i],
       pos = p.position;
@@ -1143,8 +1384,8 @@ export function proofResult(s: GameState): RunResult {
     medals: [
       won && eligible,
       won && eligible && s.shots > 0 && s.hits / s.shots >= 0.7,
-      won && eligible && s.damageTaken === 0,
+      won && eligible && s.damageTaken < 50,
     ],
-    detail: `${won ? 'Sector complete' : 'Run ended'} · ${s.kills} threats · ${s.shots ? Math.round((s.hits / s.shots) * 100) : 0}% accuracy · ${s.runTime.toFixed(1)} s${eligible ? '' : ` · ${s.retries} checkpoint retries · unranked`}`,
+    detail: `${won ? 'Mission complete' : 'Run ended'} · ${s.kills} enemies · ${s.shots ? Math.round((s.hits / s.shots) * 100) : 0}% accuracy · ${s.runTime.toFixed(1)} s${eligible ? '' : ` · ${s.retries} checkpoint retries · unranked`}`,
   };
 }

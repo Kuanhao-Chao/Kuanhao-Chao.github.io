@@ -363,7 +363,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Proofreader',
     detail:
-      'First-person 3D biotech shooter set across six multi-level labs, with three weapons, robotic enemies, a three-phase boss, and keyboard or touch controls.',
+      'First-person 3D shooter through six buildings, each with its own floor plan and its own trick, with three weapons, enemies that announce every attack, a three-shield guardian, and keyboard, mouse or touch controls.',
     url: '/games/proofreader/',
   },
   {

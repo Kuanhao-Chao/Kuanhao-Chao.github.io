@@ -32,13 +32,13 @@ async function migration(browser, baseURL) {
   const sources = {
     [oldProgress]: original,
     [oldSettings]: JSON.stringify({ sound: false, speed: 0.8, assist: true, sensitivity: 1.2 }),
-    'khc-arcade-proofreader-v3': JSON.stringify({
-      version: 3,
+    'khc-arcade-proofreader-v4': JSON.stringify({
+      version: 4,
       unlocked: 1,
       cleared: [],
       records: {},
     }),
-    'khc-arcade-proofreader-settings-v3': '{"fov":80,"graphics":"low"}',
+    'khc-arcade-proofreader-settings-v4': '{"fov":80,"graphics":"low"}',
   };
   const context = await newAuditContext(browser, { baseURL, reducedMotion: 'reduce' });
   await context.addInitScript((entries) => {

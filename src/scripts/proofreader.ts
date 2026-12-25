@@ -13,9 +13,12 @@ import {
   proofResult,
   pathTo,
   objectiveTarget,
+  holding,
   hasLineOfSight,
+  floorAt,
+  sweepBeam,
   distance,
-  normalizeAngle as normalizeAngleForUI,
+  normalizeAngle,
   WEAPON_IDS,
   WEAPONS,
   IDLE_INPUT,
@@ -25,6 +28,7 @@ import {
   type WeaponId,
 } from '../lib/proofreader';
 import { mountArcade } from './arcadeBrowser';
+import { createProofMap, waypoint } from './proofreaderHud';
 import { createProofreaderPresentation, type ProofPresentation } from './proofreaderScene';
 import { setLabel } from '../lib/domLabel';
 
@@ -39,6 +43,8 @@ interface ProofreaderTestApi {
   weapon(id: WeaponId): void;
   interact(): boolean;
   route(to: Vec3): Vec3[];
+  floor(at: Vec3): boolean;
+  beam(): ReturnType<typeof sweepBeam>;
   visible(a: Vec3, b: Vec3): boolean;
   target(): ReturnType<typeof objectiveTarget>;
   pause(): void;
@@ -78,10 +84,35 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     number,
     { side: 'move' | 'look'; x: number; y: number; lastX: number; lastY: number }
   >();
-  const stick = root.querySelector<HTMLElement>('[data-proof-stick]');
+  const part = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-proof-${name}]`);
+  const stick = part('stick'),
+    fireButton = part('fire'),
+    use = part<HTMLButtonElement>('use')!,
+    goal = part('waypoint')!,
+    boss = part('boss')!,
+    toast = part('notice')!,
+    mapButton = part<HTMLButtonElement>('map-toggle')!,
+    chips = [...root.querySelectorAll<HTMLButtonElement>('[data-proof-weapon]')],
+    drawMap = createProofMap(part<HTMLCanvasElement>('map')!);
+  let noticed = '',
+    noticedAt = 0;
+  /** Pressed and let go again before a step ran. It still counts, for one step. */
+  const tapped = new Set<string>();
+  const on = (action: string) => held.has(action) || tapped.has(action);
+  function press(action: string) {
+    held.add(action);
+    tapped.add(action);
+  }
+  function advance(dt: number) {
+    step(state, dt, input);
+    pendingEvents.push(...state.events);
+    if (!tapped.size) return;
+    tapped.clear();
+    keyboard();
+  }
   function syncFire() {
-    input.fire = held.has('fire') || mouseFire || buttonFire;
-    root?.querySelector('[data-proof-fire]')?.setAttribute('aria-pressed', String(input.fire));
+    input.fire = on('fire') || mouseFire || buttonFire;
+    fireButton?.setAttribute('aria-pressed', String(input.fire));
   }
   function keyboard() {
     input.forward = Math.max(
@@ -94,14 +125,15 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     );
     input.turn = Number(held.has('turnRight')) - Number(held.has('turnLeft'));
     input.look = Number(held.has('lookUp')) - Number(held.has('lookDown'));
-    input.jump = held.has('jump');
+    input.jump = on('jump');
     input.sprint = held.has('sprint') || move.y > 0.9;
-    input.reload = held.has('reload');
-    input.interact = held.has('interact');
+    input.reload = on('reload');
+    input.interact = on('interact');
     syncFire();
   }
   function release() {
     held.clear();
+    tapped.clear();
     pointers.clear();
     move = { x: 0, y: 0 };
     mouse = null;
@@ -116,9 +148,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
       weapon: undefined,
     });
     if (stick) stick.hidden = true;
-    root
-      ?.querySelectorAll('[data-proof-jump],[data-proof-sprint]')
-      .forEach((button) => button.setAttribute('aria-pressed', 'false'));
+    part('jump')?.setAttribute('aria-pressed', 'false');
     syncFire();
   }
   const primary = root.querySelector<HTMLButtonElement>('[data-arcade-primary]')!;
@@ -184,7 +214,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
             if (held.has(action)) held.delete(action);
             else held.add(action);
           }
-        } else if (down) held.add(action);
+        } else if (down) press(action);
         else held.delete(action);
         keyboard();
       },
@@ -192,8 +222,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
         setAimAssist(state, settings.assist);
       },
       step(dt) {
-        step(state, dt, input);
-        pendingEvents.push(...state.events);
+        advance(dt);
         if (pendingEvents.length > 128) pendingEvents.splice(0, pendingEvents.length - 128);
       },
       events: () => pendingEvents.splice(0),
@@ -202,49 +231,62 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
         const p = state.player,
           w = WEAPONS[p.weapon],
           target = objectiveTarget(state);
-        root.dataset.proofWeapon = p.weapon;
-        root.dataset.proofHit = String(state.hitFor > 0);
-        root.dataset.proofHurt = String(state.damageFor > 0);
-        for (const button of root.querySelectorAll<HTMLButtonElement>('[data-proof-weapon]'))
-          button.setAttribute('aria-pressed', String(button.dataset.proofWeapon === p.weapon));
-        const use = root.querySelector<HTMLButtonElement>('[data-proof-use]');
-        if (use) {
-          use.disabled = !state.context;
-          setLabel(use, state.context ? 'Use · E' : 'Use');
+        root.dataset.proofTool = p.weapon;
+        root.dataset.proofHitting = String(state.hitFor > 0);
+        root.dataset.proofKilling = String(state.killFor > 0);
+        root.dataset.proofHurting = String(state.damageFor > 0);
+        root.dataset.proofLow = String(p.health <= 30);
+        root.dataset.proofReloading = String(p.reloading > 0);
+        for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.proofWeapon === p.weapon));
+        // The prompt is the button: nothing to press, nothing to see.
+        use.hidden = !state.context || state.status !== 'playing';
+        root.style.setProperty('--proof-health', String(Math.max(0, p.health / 100)));
+        root.style.setProperty('--proof-reloading', String(p.reloading > 0 ? 1 - p.reloading / w.reload : 0));
+        root.style.setProperty('--proof-hurt-from', `${normalizeAngle(state.lastDamageYaw - p.yaw)}rad`);
+        const job = state.level.objectives.find((o) => o.id === state.mission.working);
+        root.style.setProperty('--proof-work', String(job?.seconds ? state.mission.work / job.seconds : 0));
+        root.dataset.proofHolding = !job ? 'none' : holding(state) ? 'yes' : 'no';
+        const far = distance(p.position, target.position),
+          up = target.position.y - p.position.y,
+          tall = canvas.clientHeight < 460 || canvas.clientWidth < 560;
+        const at = presentation && waypoint(
+          presentation.project({ ...target.position, y: target.position.y + 2.7 }),
+          tall ? { left: 0.09, right: 0.91, top: 0.27, bottom: 0.6 } : { left: 0.05, right: 0.95, top: 0.17, bottom: 0.78 }
+        );
+        goal.hidden = !at || state.status !== 'playing' || far < 3;
+        if (at) {
+          goal.style.left = `${at.x * 100}%`;
+          goal.style.top = `${at.y * 100}%`;
+          goal.style.setProperty('--proof-turn', `${at.angle}rad`);
+          goal.dataset.edge = String(at.edge);
         }
-        const compass = root.querySelector<HTMLElement>('[data-proof-bearing]');
-        if (compass)
-          compass.style.rotate = `${normalizeAngleForUI(Math.atan2(target.position.x - p.position.x, -(target.position.z - p.position.z)) - p.yaw)}rad`;
-        const boss = state.enemies.find((e) => e.kind === 'guardian');
-        const bossPanel = root.querySelector<HTMLElement>('[data-proof-boss]');
-        if (bossPanel) {
-          bossPanel.hidden = !boss;
-          const meter = bossPanel.querySelector<HTMLProgressElement>('progress');
-          if (meter && boss) {
-            meter.value = boss.hp;
-            meter.max = boss.maxHp;
-          }
-          setLabel(
-            bossPanel.querySelector('span'),
-            boss
-              ? `Guardian ${boss.phase + 1}/3 · ${state.mission.objectives.includes(boss.phase + 1) ? 'core exposed' : 'shielded — follow relay marker'}`
-              : ''
-          );
+        const guardian = state.enemies.find((e) => e.kind === 'guardian' && e.alive);
+        boss.hidden = !guardian;
+        if (guardian) {
+          const meter = boss.querySelector('progress')!;
+          meter.max = guardian.maxHp;
+          meter.value = guardian.hp;
+          const open = state.mission.objectives.includes(guardian.phase + 1);
+          boss.dataset.open = String(open);
+          setLabel(boss.querySelector('span'), `Guardian · ${open ? 'open, fire now' : `shield ${guardian.phase + 1} of 3 is up`}`);
         }
-        drawMap();
+        if (state.notice !== noticed) {
+          noticed = state.notice;
+          noticedAt = state.time;
+        }
+        toast.dataset.old = String(state.status === 'playing' && state.time - noticedAt > 5);
+        if (presentation) drawMap(state, presentation.look(), mapButton.getAttribute('aria-expanded') === 'true');
         return {
           health: String(Math.ceil(p.health)),
-          ammo: `${p.magazines[p.weapon]} / ${p.reserves[p.weapon]}`,
+          ammo: String(p.magazines[p.weapon]),
+          reserve: `/ ${p.reserves[p.weapon]}`,
           wave: String(state.wave),
-          score: String(state.score),
-          weapon: w.name,
-          reload: p.reloading > 0 ? `Reloading · ${p.reloading.toFixed(1)} s` : '',
+          score: String(Math.floor(state.score)),
+          'weapon-name': p.reloading > 0 ? 'Reloading' : w.name,
           objective: target.label,
-          distance: `${Math.round(distance(p.position, target.position))} m ${target.position.y - p.position.y > 2 ? '↑' : target.position.y - p.position.y < -2 ? '↓' : ''}`,
-          floor: `${Math.max(1, Math.min(state.level.floors, Math.round(p.position.y / 3.6) + 1))} / ${state.level.floors}`,
-          context: state.context ? `E · ${state.context}` : '',
+          distance: `${Math.round(far)} m${up > 2 ? ' up' : up < -2 ? ' down' : ''}`,
+          use: state.context,
           notice: state.notice,
-          checkpoint: `${state.checkpoint?.label ?? 'Mission entry'}${state.retries ? ` · ${state.retries} retries · unranked` : ''}`,
         };
       },
     });
@@ -276,14 +318,20 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     actionSound();
     return fired;
   }
-  function cycleWeapon() {
-    switchWeapon(state, WEAPON_IDS[(WEAPON_IDS.indexOf(state.player.weapon) + 1) % 3]);
+  function cycleWeapon(by = 1) {
+    switchWeapon(state, WEAPON_IDS[(WEAPON_IDS.indexOf(state.player.weapon) + by) % 3]);
     runtime.notify();
   }
   function toggleMap() {
-    const map = root?.querySelector<HTMLElement>('[data-proof-map-panel]');
-    if (map) map.hidden = !map.hidden;
-    drawMap();
+    mapButton.setAttribute('aria-expanded', String(mapButton.getAttribute('aria-expanded') !== 'true'));
+    runtime.notify();
+  }
+  /** The mouse belongs to the game while you play, unless you turned that off or the browser refuses. */
+  function capture() {
+    if (locked || !runtime.settings.capture || state.status !== 'playing') return;
+    try {
+      void canvas!.requestPointerLock()?.catch(() => {});
+    } catch {}
   }
   function look(dx: number, dy: number, factor = 0.003) {
     turnBy(
@@ -294,8 +342,15 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   }
 
   runtime.listen<PointerEvent>(canvas, 'pointerdown', (e) => {
-    if (e.button > 0 || !engage()) return;
+    if (e.button > 0) return;
+    const resting = state.status !== 'playing';
+    if (!engage()) return;
     canvas.focus({ preventScroll: true });
+    if (e.pointerType === 'mouse') {
+      capture();
+      // The click that wakes the game is not a shot.
+      if (resting) return;
+    }
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {}
@@ -325,11 +380,11 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   runtime.listen<PointerEvent>(canvas, 'pointermove', (e) => {
     if (state.status !== 'playing') return;
     if (e.pointerType === 'mouse') {
-      if (mouse && !locked) {
-        look(e.clientX - mouse.x, e.clientY - mouse.y);
-        mouse = { x: e.clientX, y: e.clientY };
-        runtime.notify();
-      }
+      if (locked) return;
+      // Without the lock, moving over the picture aims, pressed or not.
+      if (mouse) look(e.clientX - mouse.x, e.clientY - mouse.y);
+      mouse = { x: e.clientX, y: e.clientY };
+      runtime.notify();
       return;
     }
     const p = pointers.get(e.pointerId);
@@ -355,14 +410,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   });
   const pointerEnd = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') {
-      const wasDown = mouse !== null;
-      mouse = null;
-      if (
-        !runtime.settings.toggle ||
-        e.type === 'pointercancel' ||
-        (e.type === 'lostpointercapture' && wasDown)
-      )
-        mouseFire = false;
+      if (!runtime.settings.toggle || e.type === 'pointercancel') mouseFire = false;
       syncFire();
     }
     if (pointers.get(e.pointerId)?.side === 'move') {
@@ -375,6 +423,9 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   };
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
     runtime.listen<PointerEvent>(canvas, name, pointerEnd);
+  runtime.listen(canvas, 'pointerleave', () => {
+    mouse = null;
+  });
   runtime.listen<PointerEvent>(window, 'pointerup', (e) => {
     if (e.pointerType === 'mouse' && !runtime.settings.toggle) {
       mouseFire = false;
@@ -387,57 +438,60 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
       runtime.notify();
     }
   });
-  const lock = root.querySelector<HTMLButtonElement>('[data-proof-lock]')!;
-  runtime.listen(lock, 'click', () => {
-    if (locked) document.exitPointerLock();
-    else if (engage()) {
-      try {
-        void canvas
-          .requestPointerLock()
-          ?.catch(() => setLabel(lock, 'Drag to aim · lock unavailable'));
-      } catch {
-        setLabel(lock, 'Drag to aim · lock unavailable');
-      }
-    }
+  // Start, Resume and Next stage take the mouse too, when a mouse pressed them.
+  let pressedWith = '';
+  runtime.listen<PointerEvent>(root, 'pointerdown', (e) => {
+    pressedWith = e.pointerType;
   });
+  runtime.listen<MouseEvent>(root.querySelector('[data-arcade-overlay]')!, 'click', (e) => {
+    if (e.detail > 0 && pressedWith === 'mouse') capture();
+  });
+  let turned = 0;
+  runtime.listen<WheelEvent>(
+    canvas,
+    'wheel',
+    (e) => {
+      if (!locked) return;
+      e.preventDefault();
+      if (Math.abs(e.deltaY) < 4 || e.timeStamp - turned < 180) return;
+      turned = e.timeStamp;
+      cycleWeapon(e.deltaY > 0 ? 1 : 2);
+    },
+    { passive: false }
+  );
   runtime.listen(document, 'pointerlockchange', () => {
     const before = locked;
     locked = document.pointerLockElement === canvas;
-    setLabel(lock, locked ? 'Release mouse · Esc' : 'Lock mouse');
+    mouse = null;
     if (before && !locked) runtime.pause();
   });
-  runtime.listen(document, 'pointerlockerror', () =>
-    setLabel(lock, 'Drag to aim · lock unavailable')
-  );
   runtime.listen<CustomEvent<{ lost: boolean }>>(canvas, 'proof:context', (e) => {
     contextLost = e.detail.lost;
     runtime.pause();
     primary.disabled = contextLost;
     setLabel(
-      root.querySelector('[data-proof-notice]'),
-      contextLost
-        ? 'Graphics interrupted. Waiting for the browser to restore WebGL.'
-        : 'Graphics restored. Select Resume when ready.'
+      root.querySelector('[data-arcade-overlay-detail]'),
+      contextLost ? 'The picture was interrupted. Waiting for the browser to bring it back.' : 'The picture is back. Resume when you are ready.'
     );
     if (!contextLost) runtime.notify();
   });
-  function holdButton(selector: string, action: 'fire' | 'jump' | 'sprint') {
+  function holdButton(selector: string, action: 'fire' | 'jump') {
     const button = root?.querySelector<HTMLButtonElement>(selector);
     if (!button) return;
     let lastPointer = -Infinity,
       keyboardHeld = false;
     let activePointer: number | null = null,
       aimPoint: { x: number; y: number } | null = null;
-    function set(on: boolean) {
+    function set(down: boolean) {
       if (action === 'fire') {
-        buttonFire = on;
+        buttonFire = down;
         syncFire();
       } else {
-        if (on) held.add(action);
+        if (down) press(action);
         else held.delete(action);
         keyboard();
       }
-      button?.setAttribute('aria-pressed', String(on));
+      button?.setAttribute('aria-pressed', String(down));
     }
     runtime.listen<PointerEvent>(button, 'pointerdown', (e) => {
       e.preventDefault();
@@ -494,7 +548,6 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
         else shoot();
       } else {
         set(true);
-        step(state, 1 / 120, input);
         set(false);
       }
       runtime.notify();
@@ -502,75 +555,33 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
   }
   holdButton('[data-proof-fire]', 'fire');
   holdButton('[data-proof-jump]', 'jump');
-  holdButton('[data-proof-sprint]', 'sprint');
-  runtime.listen(root.querySelector('[data-proof-reload]')!, 'click', () => {
+  runtime.listen(part('reload')!, 'click', () => {
     if (!engage()) return;
     reload(state);
     actionSound();
   });
-  runtime.listen(root.querySelector('[data-proof-use]')!, 'click', () => {
+  runtime.listen(use, 'click', () => {
     if (!engage()) return;
     interact(state);
     actionSound();
   });
-  runtime.listen(root.querySelector('[data-proof-cycle]')!, 'click', () => {
+  runtime.listen(part('cycle')!, 'click', () => {
     if (engage()) cycleWeapon();
   });
-  runtime.listen(root.querySelector('[data-proof-map-toggle]')!, 'click', toggleMap);
-  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-proof-weapon]'))
+  runtime.listen(mapButton, 'click', toggleMap);
+  for (const button of chips)
     runtime.listen(button, 'click', () => {
       if (!engage()) return;
       switchWeapon(state, button.dataset.proofWeapon as WeaponId);
       actionSound();
     });
-  function drawMap() {
-    const surface = root?.querySelector<HTMLCanvasElement>('[data-proof-map]');
-    if (!surface || surface.parentElement?.hidden) return;
-    const ctx = surface.getContext('2d');
-    if (!ctx) return;
-    const w = 180,
-      h = 200,
-      scale = 3.8;
-    surface.width = w * 2;
-    surface.height = h * 2;
-    ctx.scale(2, 2);
-    ctx.fillStyle = 'rgba(10,27,40,.94)';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#65818f';
-    ctx.lineWidth = 0.7;
-    const px = (x: number) => w / 2 + x * scale,
-      pz = (z: number) => h / 2 + z * scale;
-    for (const solid of state.level.solids) {
-      if (solid.surface === 'floor') continue;
-      const top = solid.position.y + (solid.kind === 'ramp' ? solid.size.y : solid.size.y / 2);
-      if (Math.abs(top - state.player.position.y) > 2 && solid.surface !== 'wall') continue;
-      ctx.strokeRect(
-        px(solid.position.x - solid.size.x / 2),
-        pz(solid.position.z - solid.size.z / 2),
-        solid.size.x * scale,
-        solid.size.z * scale
-      );
-    }
-    const target = objectiveTarget(state);
-    ctx.fillStyle = '#f2c581';
-    ctx.beginPath();
-    ctx.arc(px(target.position.x), pz(target.position.z), 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.save();
-    ctx.translate(px(state.player.position.x), pz(state.player.position.z));
-    ctx.rotate(state.player.yaw);
-    ctx.fillStyle = '#7eddd0';
-    ctx.beginPath();
-    ctx.moveTo(0, -5);
-    ctx.lineTo(3, 4);
-    ctx.lineTo(-3, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#d1e9ec';
-    ctx.font = '11px sans-serif';
-    ctx.fillText(`FLOOR ${Math.max(1, Math.round(state.player.position.y / 3.6) + 1)}`, 8, 14);
-  }
+  // A button in the picture hands the keyboard back, or the next W goes nowhere. Someone
+  // working through the buttons with Tab stays put, unless the button has just gone away.
+  for (const button of [use, mapButton, part('reload')!, part('cycle')!, ...chips])
+    runtime.listen<MouseEvent>(button, 'click', (e) => {
+      if (e.detail > 0 || button.hidden) canvas.focus({ preventScroll: true });
+    });
+
   window.__proofreaderInstances = (window.__proofreaderInstances ?? 0) + 1;
   window.__proofreader = {
     state: () => state,
@@ -578,8 +589,7 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
     restart: runtime.restart,
     tick(frames = 1) {
       for (let i = 0; i < Math.max(1, Math.min(36000, frames)); i++) {
-        step(state, 1 / 120, input);
-        pendingEvents.push(...state.events);
+        advance(1 / 120);
       }
       pendingEvents = pendingEvents.slice(-128);
       runtime.notify();
@@ -599,6 +609,8 @@ export function initProofreader(parent: ParentNode = document): ProofreaderContr
       return changed;
     },
     route: (to) => pathTo(state, to),
+    floor: (at) => floorAt(state, at),
+    beam: () => sweepBeam(state),
     visible: (a, b) => hasLineOfSight(state, a, b),
     target: () => objectiveTarget(state),
     pause: runtime.pause,

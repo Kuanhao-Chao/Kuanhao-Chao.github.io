@@ -438,7 +438,7 @@ game('jetpack-joyride', 'JetpackJoyride', 'Arcade', 'Jetpack Joyride', 'Fly thro
 game('100-floor-descent', 'FloorDescent', 'Platform game', '100-Floor Descent', 'Drop from platform to platform down a cave, in English or Traditional Chinese.');
 game('crispr-commander', 'CrisprCommander', 'Molecular arcade', 'CRISPR Commander', 'Match the PAM, choose Cas9 or Cas12a, and cut viral DNA to protect the cell.');
 game('phage-defense', 'PhageDefense', 'Tower defense', 'Phage Defense', 'Place molecular defenses, manage ATP, and protect a bacterium through fifteen waves.');
-game('proofreader', 'Proofreader', '3D shooter', 'Proofreader', 'Six genome-maintenance missions through 3D biotech laboratories.');
+game('proofreader', 'Proofreader', '3D shooter', 'Proofreader', 'Six buildings, each with its own trick: bridges, launch pads, a sweeping beam and a guardian.');
 game('proofreader-classic', 'ProofreaderClassic', 'Pixel-art shooter', 'Proofreader Classic', 'The edition from before 3D: six sectors, or one endless run.');
 game('bay-route', 'BayRoute', 'Pathfinding lab', 'BayRoute', 'Compare Dijkstra, A*, BFS and other route-finding algorithms on worked examples and city roads.', 'Learning tool');
 const lantern = 'little-light-below/icon.png';

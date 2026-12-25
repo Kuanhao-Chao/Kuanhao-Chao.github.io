@@ -14,6 +14,8 @@ import {
   proofResult,
   pathTo,
   hasLineOfSight,
+  floorAt,
+  sweepBeam,
   hazardPhase,
   objectiveTarget,
   WEAPONS,
@@ -37,6 +39,7 @@ import {
   add,
   unit,
   subtract,
+  type Solid,
 } from './proofreaderWorld';
 import { emptyProgress, recordResult, decodeProgress, rulesVersion, challengeUrl } from './arcade';
 import { driveProofreader3D } from '../../scripts/lib/proofreaderAgent.mjs';
@@ -45,7 +48,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 describe('legal-input campaign witnesses', () => {
   for (const difficulty of ['standard', 'expert'] as const)
     for (let stage = 1; stage <= 6; stage++)
-      it(`${difficulty} sector ${stage} is completable without teleportation or granted health`, () => {
+      it(`${difficulty} mission ${stage} can be finished with legal input and no granted health`, () => {
         const s = createGame(2100 + stage, { stage, difficulty });
         start(s);
         const input = { ...IDLE_INPUT };
@@ -57,6 +60,8 @@ describe('legal-input campaign witnesses', () => {
           turn: (yaw: number, pitch: number) => turnBy(s, yaw, pitch),
           setInput: (next: Partial<StepInput>) => Object.assign(input, next),
           interact: () => interact(s),
+          floor: (p: Vec3) => floorAt(s, p),
+          beam: () => sweepBeam(s),
           tick: (n: number) => ticks(s, n, input),
         };
         const result = driveProofreader3D({ api, maxIterations: 7000 });
@@ -71,13 +76,15 @@ function room(): ProofLevel {
   const level = createLevel(1);
   return {
     ...level,
-    solids: [level.solids[0]],
+    solids: [{ id: 'floor', kind: 'box', position: v3(0, -0.15, 0), size: v3(50, 0.3, 50), surface: 'floor', walkable: true }],
     encounters: [],
     objectives: [{ id: 1, position: v3(15, 0, -18), label: 'Test relay', kind: 'relay' }],
     checkpoints: [],
     terminals: [],
     crates: [],
-    doors: [],
+    movers: [],
+    shortcuts: [],
+    sweep: undefined,
     hazards: [],
     decor: [],
     spawn: v3(0, 0.02, 10),
@@ -91,6 +98,8 @@ function playing(level = room(), practice = false) {
 function ticks(s: GameState, n: number, input = IDLE_INPUT) {
   for (let i = 0; i < n; i++) step(s, 1 / 120, input);
 }
+/** A floor above the room, eight metres square. */
+const slab = (top: number): Solid => ({ id: 'slab', kind: 'box', position: v3(0, top - 0.15, 0), size: v3(8, 0.3, 8), surface: 'deck', walkable: true });
 function enemy(position = v3(0, 0, 0), kind: Enemy['kind'] = 'scout'): Enemy {
   return {
     id: 100,
@@ -98,15 +107,19 @@ function enemy(position = v3(0, 0, 0), kind: Enemy['kind'] = 'scout'): Enemy {
     position,
     previous: { ...position },
     velocity: v3(),
-    hp: kind === 'guardian' ? 180 : 108,
-    maxHp: kind === 'guardian' ? 180 : 108,
+    hp: 108,
+    maxHp: 108,
     alive: true,
     yaw: Math.PI,
     attackIn: 100,
     windup: 0,
     attacking: false,
+    aim: null,
     charge: null,
     chargeFor: 0,
+    stunFor: 0,
+    side: 1,
+    beat: 0,
     hurtFor: 0,
     path: [],
     pathIn: 100,
@@ -119,10 +132,10 @@ function aim(s: GameState, target: Enemy) {
   s.player.pitch = Math.asin(d.y);
 }
 
-describe('Proofreader real 3D levels', () => {
-  it('merges stairs and sloped ramps into one visible terrain mesh', () => {
-    const pieces = createLevel(2)
-      .solids.filter((s) => s.surface === 'ramp')
+describe('the world under the rules', () => {
+  it('merges every solid of a building into one visible mesh', () => {
+    const pieces = createLevel(5)
+      .solids
       .map(solidGeometry)
       .map((g) => (g.index ? g.toNonIndexed() : g));
     const merged = mergeGeometries(pieces);
@@ -142,49 +155,42 @@ describe('Proofreader real 3D levels', () => {
     const nodes = compileWorld(level).nodes;
     expect(nodes.some((n) => n.x === 0 && n.z === 0 && n.y < 1)).toBe(false);
   });
-  it('does not cut a diagonal off a ramp before reaching the upper deck', () => {
-    const world = compileWorld(createLevel(3));
-    const a = world.nodes.find((n) => n.x === -12 && n.z === -12 && n.y > 6);
-    const b = world.nodes.find((n) => n.x === -10 && n.z === -14 && n.y > 7);
-    expect(a).toBeDefined();
-    expect(!b || !a!.links.includes(b.id)).toBe(true);
-  });
-  for (let stage = 1; stage <= 6; stage++)
-    it(`sector ${stage} has reachable objectives, terminals, checkpoints and exits on distinct floors`, () => {
-      const s = playing(createLevel(stage));
-      const world = compileWorld(s.level);
-      expect(world.nodes.length).toBeGreaterThan(200);
-      expect(s.level.floors).toBe(stage < 3 ? 2 : 3);
-      const targets = [
-        s.level.exit,
-        ...s.level.objectives.map((o) => o.position),
-        ...s.level.terminals,
-        ...s.level.checkpoints,
-        ...s.level.encounters.map((e) => e.trigger),
-      ];
-      for (const target of targets)
-        expect(pathTo(s, target), `No path to ${JSON.stringify(target)}`).not.toHaveLength(0);
-      expect(new Set(world.nodes.map((n) => Math.round(n.y))).size).toBeGreaterThan(2);
-    });
   it('supports walking under a bridge and standing on its upper surface', () => {
-    const world = compileWorld(createLevel(1));
-    const below = resolveBody(world, v3(0, -0.02, -4), v3(0, -1, 0));
-    const above = resolveBody(world, v3(0, 3.59, -4), v3(0, -1, 0));
+    const level = room();
+    level.solids.push(slab(3.6));
+    const world = compileWorld(level);
+    const below = resolveBody(world, v3(0, -0.02, 0), v3(0, -1, 0));
+    const above = resolveBody(world, v3(0, 3.59, 0), v3(0, -1, 0));
     expect(below.position.y).toBeCloseTo(0, 3);
     expect(below.grounded).toBe(true);
     expect(above.position.y).toBeCloseTo(3.6, 3);
     expect(above.grounded).toBe(true);
-    expect(visible(world, v3(0, 1, -4), v3(0, 5, -4))).toBe(false);
-  });
-  it('stops rays at walls and ceilings but not open space', () => {
-    const world = compileWorld(createLevel(1));
-    expect(rayDistance(world, v3(0, 1, -4), v3(0, 1, 0), 10)).toBeCloseTo(2.3, 2);
-    expect(rayDistance(world, v3(0, 1, 18), v3(1, 0, 0), 50)).toBeCloseTo(20, 1);
-    expect(visible(world, v3(-13, 4.7, 0), v3(13, 4.7, 0))).toBe(true);
+    expect(visible(world, v3(0, 1, 0), v3(0, 5, 0))).toBe(false);
+    expect(rayDistance(world, v3(0, 1, 0), v3(0, 1, 0), 10)).toBeCloseTo(2.3, 2);
   });
 });
 
 describe('3D movement, timing and input', () => {
+  it('stops at a console or an ammunition rack instead of walking into it', () => {
+    for (let stage = 1; stage <= 6; stage++) {
+      const level = createLevel(stage);
+      for (const at of [...level.objectives.map((o) => o.position), ...level.terminals]) {
+        const s = createGame(3, { stage, mode: 'practice' });
+        start(s);
+        for (const yaw of [0, 1.7, 3.6, 5]) {
+          s.player.position = { x: at.x + Math.sin(yaw) * 1.6, y: at.y + 0.02, z: at.z + Math.cos(yaw) * 1.6 };
+          if (!floorAt(s, s.player.position) || !hasLineOfSight(s, eye(s), add(at, v3(0, 1.1, 0)))) continue;
+          s.player.previous = { ...s.player.position };
+          s.player.velocity = v3();
+          s.player.yaw = yaw;
+          for (let i = 0; i < 90; i++) {
+            step(s, 1 / 60, { ...IDLE_INPUT, forward: 1 });
+            if (Math.abs(s.player.position.y - at.y) < 0.6) expect(Math.hypot(s.player.position.x - at.x, s.player.position.z - at.z)).toBeGreaterThan(0.8);
+          }
+        }
+      }
+    }
+  });
   it('is deterministic and serializable, including snapshots', () => {
     const level = room(),
       a = playing(level),
@@ -252,21 +258,24 @@ describe('3D movement, timing and input', () => {
     expect(s.time).toBeCloseTo(1 / 30);
     expect(Number.isFinite(s.player.position.x)).toBe(true);
   });
-  it('walks continuously up a real ramp without a jump', () => {
-    const s = playing(createLevel(1), true);
-    s.player.position = v3(-13, 0.01, 18);
-    s.player.previous = { ...s.player.position };
-    ticks(s, 390, { ...IDLE_INPUT, forward: 1 });
-    expect(s.player.position.y).toBeGreaterThan(3.5);
-    expect(s.player.position.z).toBeLessThan(7);
-  });
-  it('walks up the authored staircase without requiring repeated jumps', () => {
-    const s = playing(createLevel(2), true);
-    s.mission.triggered = [1, 2];
-    s.player.position = v3(13, 0.01, 18);
-    ticks(s, 390, { ...IDLE_INPUT, forward: 1 });
-    expect(s.player.position.y).toBeGreaterThan(3.5);
-    expect(s.player.position.z).toBeLessThan(7);
+  it('walks up every ramp in every building without a jump', () => {
+    for (let stage = 1; stage <= 6; stage++) {
+      const level = { ...createLevel(stage), encounters: [], hazards: [], sweep: undefined };
+      for (const ramp of level.solids.filter((s) => s.kind === 'ramp')) {
+        const s = playing(level, true),
+          turn = ramp.rotation ?? 0,
+          half = ramp.size.z / 2;
+        s.player.position = v3(ramp.position.x + Math.sin(turn) * half, ramp.position.y + 0.02, ramp.position.z + Math.cos(turn) * half);
+        s.player.previous = { ...s.player.position };
+        s.player.yaw = -turn;
+        let top = -Infinity;
+        for (let i = 0; i < 480 && top < ramp.position.y + ramp.size.y - 0.1; i++) {
+          step(s, 1 / 120, { ...IDLE_INPUT, forward: 1 });
+          top = s.player.position.y;
+        }
+        expect(top, `mission ${stage}, ${ramp.id}`).toBeGreaterThan(ramp.position.y + ramp.size.y - 0.15);
+      }
+    }
   });
 });
 
@@ -282,14 +291,16 @@ describe('weapons, cover, supply and enemy tells', () => {
     expect(fire(s)).toBe(false);
   });
   it('aims in true 3D and cannot damage an enemy through an upper floor', () => {
-    const s = playing(createLevel(1));
-    s.player.position = v3(0, 0, -4);
-    const e = enemy(v3(0, 3.6, -4));
+    const level = room();
+    level.solids.push(slab(3.6));
+    const s = playing(level),
+      e = enemy(v3(0, 3.6, 3));
     s.enemies = [e];
+    s.player.position = v3(0, 0, 1);
     aim(s, e);
     fire(s);
     expect(e.hp).toBe(108);
-    s.player.position = v3(0, 0, 5);
+    s.player.position = v3(0, 0, 12);
     s.player.cooldown = 0;
     aim(s, e);
     fire(s);
@@ -396,32 +407,18 @@ describe('weapons, cover, supply and enemy tells', () => {
     s.enemies = [boss];
     aim(s, boss);
     fire(s);
-    expect(boss.hp).toBe(180);
+    expect(boss.hp).toBe(108);
     s.mission.objectives = [1];
     s.player.cooldown = 0;
     boss.hp = 1;
     fire(s);
     expect(boss.phase).toBe(1);
-    expect(boss.hp).toBe(180);
+    expect(boss.hp).toBe(108);
     s.player.cooldown = 0;
     fire(s);
-    expect(boss.hp).toBe(180);
+    expect(boss.hp).toBe(108);
   });
-  it('telegraphs chargers before moving or dealing damage', () => {
-    const s = playing(),
-      e = enemy(v3(0, 0, 5), 'charger');
-    e.attackIn = 0;
-    s.enemies = [e];
-    ticks(s, 1);
-    const initial = { ...e.position };
-    expect(e.attacking).toBe(true);
-    ticks(s, 60);
-    expect(e.position).toEqual(initial);
-    expect(s.player.health).toBe(100);
-    ticks(s, 70);
-    expect(e.position.z).toBeGreaterThan(5);
-  });
-  it('makes repeated terminal refills score-free and opens a relay door', () => {
+  it('makes repeated terminal refills score-free', () => {
     const level = room();
     level.terminals = [v3(0, 0, 10)];
     const s = playing(level);
@@ -453,7 +450,7 @@ describe('checkpoint and progress rules', () => {
     const result = proofResult(s);
     expect(result.recordEligible).toBe(false);
     expect(result.medals).toEqual([false, false, false]);
-    const progress = recordResult(emptyProgress(3), s.run, result);
+    const progress = recordResult(emptyProgress(4), s.run, result);
     expect(progress.unlocked).toBe(2);
     expect(progress.records).toEqual({});
   });
@@ -464,34 +461,21 @@ describe('checkpoint and progress rules', () => {
     s.run.mode = 'classic';
     expect(retryCheckpoint(s)).toBe(false);
   });
-  it('keeps the v2 games separate from Proofreader v3', () => {
+  it('gives the third medal for losing less than half a health bar', () => {
+    const s = playing();
+    s.status = 'won';
+    s.damageTaken = 49;
+    expect(proofResult(s).medals).toEqual([true, false, true]);
+    s.damageTaken = 50;
+    expect(proofResult(s).medals).toEqual([true, false, false]);
+  });
+  it('keeps the other arcade games on their own versions', () => {
     expect(rulesVersion('snake')).toBe(2);
     expect(rulesVersion('jetpack')).toBe(2);
-    expect(rulesVersion('proofreader')).toBe(3);
-    const old = JSON.stringify(emptyProgress());
-    expect(decodeProgress(old, 3)).toEqual(emptyProgress(3));
-    expect(challengeUrl('/games/proofreader/', playing().run, 3)).toContain('rules=3');
-  });
-  it('advances the lockdown only in the defended control zone', () => {
-    const s = playing(createLevel(5), true);
-    s.mission.objectives = [1, 2];
-    s.mission.triggered = s.level.encounters.map((e) => e.id);
-    ticks(s, 120);
-    expect(s.mission.holdout).toBe(0);
-    s.player.position = v3(0, 0, 6);
-    ticks(s, 120);
-    expect(s.mission.holdout).toBeCloseTo(1, 2);
-    expect(s.mission.holdoutWaves).toBe(1);
-    s.player.position = v3(0, 0, 19);
-    const time = s.mission.holdout;
-    ticks(s, 120);
-    expect(s.mission.holdout).toBe(time);
-  });
-  it('returns supply packets to the entry-side recovery dock', () => {
-    const s = playing(createLevel(4));
-    expect(s.level.exit.z).toBeGreaterThan(15);
-    s.mission.exitOpen = true;
-    expect(objectiveTarget(s).label).toContain('recovery dock');
+    expect(rulesVersion('proofreader')).toBe(4);
+    const old = JSON.stringify(emptyProgress(3));
+    expect(decodeProgress(old, 4)).toEqual(emptyProgress(4));
+    expect(challengeUrl('/games/proofreader/', playing().run, 4)).toContain('rules=4');
   });
   it('warns before hazards become harmful and provides a navigation target', () => {
     const s = playing(createLevel(3));

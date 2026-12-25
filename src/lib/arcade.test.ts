@@ -21,6 +21,8 @@ const result: RunResult = {
   detail: 'Clear',
 };
 
+import { createLevel } from './proofreaderLevels';
+
 describe('arcade campaigns and links', () => {
   it('ships six distinct fixed-seed stages for each game', () => {
     for (const stages of Object.values(CAMPAIGNS)) {
@@ -51,14 +53,15 @@ describe('arcade campaigns and links', () => {
   });
   it('keeps historical Classic campaign parameters separate from the 3D campaign', () => {
     expect(rulesVersion('proofreader-classic')).toBe(2);
-    expect(rulesVersion('proofreader')).toBe(3);
+    expect(rulesVersion('proofreader')).toBe(4);
     expect(isProofreader('proofreader-classic')).toBe(true);
     expect(isProofreader('proofreader')).toBe(true);
     expect(isProofreader('snake')).toBe(false);
     expect(CAMPAIGNS['proofreader-classic'].map((s) => s.goal)).toEqual([4, 6, 7, 8, 15, 1]);
     expect(CAMPAIGNS['proofreader-classic'].map((s) => s.par)).toEqual([100, 120, 140, 160, 180, 210]);
-    expect(CAMPAIGNS.proofreader[0].goal).toBe(6);
-    expect(CAMPAIGNS.proofreader[0].par).toBe(300);
+    // The mission list counts the same consoles and packets the buildings hold.
+    expect(CAMPAIGNS.proofreader.map((s) => s.goal)).toEqual([1, 2, 3, 4, 5, 6].map((n) => createLevel(n).objectives.length));
+    expect(CAMPAIGNS.proofreader.map((s) => s.name)).toEqual([1, 2, 3, 4, 5, 6].map((n) => createLevel(n).name));
     const o: RunOptions = { ...options, mode: 'classic', difficulty: 'expert', seed: 2026 };
     const url = challengeUrl('/games/proofreader-classic/', o, rulesVersion('proofreader-classic'));
     expect(url).toContain('/games/proofreader-classic/?');

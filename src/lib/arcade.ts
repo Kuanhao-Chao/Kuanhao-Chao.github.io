@@ -17,7 +17,8 @@ export interface CampaignStage {
   seed: number;
 }
 export const RULES_VERSION = 2;
-export const rulesVersion = (game: ArcadeGame): 2 | 3 => (game === 'proofreader' ? 3 : 2);
+/** Changed rules or maps mean a new version: new records, with the old ones kept beside them. */
+export const rulesVersion = (game: ArcadeGame): number => (game === 'proofreader' ? 4 : 2);
 /** Shared controls and medals, not shared maps, rules, scores, or renderer. */
 export const isProofreader = (game: ArcadeGame): boolean =>
   game === 'proofreader' || game === 'proofreader-classic';
@@ -70,44 +71,44 @@ export const CAMPAIGNS: Record<ArcadeGame, readonly CampaignStage[]> = {
   proofreader: [
     {
       name: 'Replication Fork',
-      lesson: 'Explore two floors, clear the fork, and activate the bridge console.',
-      goal: 6,
-      par: 300,
+      lesson: 'Bring out the bridge in the right arm, then climb round to the helicase.',
+      goal: 3,
+      par: 180,
       seed: 2101,
     },
     {
       name: 'Cover Circuit',
-      lesson: 'Use the maintenance ring to flank sentries and restore both relays.',
-      goal: 7,
-      par: 360,
+      lesson: 'The low walls rise and sink. Move between them, up and round the ring.',
+      goal: 2,
+      par: 210,
       seed: 2102,
     },
     {
       name: 'Gap Chamber',
-      lesson: 'Restore bridge power, climb to the observatory, and stabilize the reactor.',
-      goal: 12,
-      par: 420,
+      lesson: 'Three floors round a reactor. Each relay wakes the next launch pad.',
+      goal: 3,
+      par: 210,
       seed: 2103,
     },
     {
       name: 'Supply Run',
-      lesson: 'Recover three supply packets across the archive and return to the airlock.',
-      goal: 15,
-      par: 420,
+      lesson: 'Four packets among tall shelves. Each one you take moves the crates.',
+      goal: 4,
+      par: 240,
       seed: 2104,
     },
     {
       name: 'Signal Lock',
-      lesson: 'Disable two emitters across three floors, then survive the 45-second lockdown.',
-      goal: 24,
-      par: 480,
+      lesson: 'A beam sweeps the terraces. Cross the open while it looks away.',
+      goal: 3,
+      par: 240,
       seed: 2105,
     },
     {
       name: 'Fidelity Core',
-      lesson: 'Disable one shield relay per guardian phase, using all three levels for cover.',
-      goal: 13,
-      par: 480,
+      lesson: 'Turn off a shield, fire at the guardian, and jump its waves.',
+      goal: 3,
+      par: 240,
       seed: 2106,
     },
   ],
@@ -254,12 +255,12 @@ export interface RunRecord {
   medals: [boolean, boolean, boolean];
 }
 export interface ArcadeProgress {
-  version: 2 | 3;
+  version: number;
   unlocked: number;
   cleared: number[];
   records: Record<string, RunRecord>;
 }
-export const emptyProgress = (version: 2 | 3 = 2): ArcadeProgress => ({
+export const emptyProgress = (version = 2): ArcadeProgress => ({
   version,
   unlocked: 1,
   cleared: [],
@@ -268,7 +269,7 @@ export const emptyProgress = (version: 2 | 3 = 2): ArcadeProgress => ({
 const finite = (v: unknown, max = 1e9): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
 
-export function decodeProgress(raw: string | null, version: 2 | 3 = 2): ArcadeProgress {
+export function decodeProgress(raw: string | null, version = 2): ArcadeProgress {
   try {
     const value = JSON.parse(raw ?? 'null');
     if (!value || value.version !== version) return emptyProgress(version);
