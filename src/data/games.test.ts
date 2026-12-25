@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sideProjects } from './cv';
 
 describe('side-project catalog', () => {
+  it('is where the All games link on every game page goes', () => {
+    const layout = readFileSync('src/layouts/GameLayout.astro', 'utf8');
+    const [, page, place] = layout.match(/class="game-head-more" href="\/([a-z-]+)\/(?:#([a-z-]+))?"/)!;
+    const listing = readFileSync(`src/pages/${page}.astro`, 'utf8');
+    expect(place).toBeTruthy();
+    const section = listing.slice(listing.indexOf(`id="${place}"`));
+    expect(listing).toContain(`id="${place}"`);
+    expect(section).toContain('sideProjects.map');
+  });
   it('keeps the requested featured sequence and moves the four lower-priority games to the end', () => {
     expect(sideProjects.map((game) => game.name)).toEqual([
       'Biobaby',
