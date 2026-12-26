@@ -1,141 +1,202 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
-import BayRouteLogo from '../../components/games/BayRouteLogo.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
 import GameTools from '../../components/games/GameTools.astro';
-import { site } from '../../data/site';
+import BayRouteLogo from '../../components/games/BayRouteLogo.astro';
+import { PUZZLES } from '../../lib/bayRoute';
+import { BAYROUTE_TRIPS } from '../../lib/bayRouteTrips';
 import { ALGORITHMS } from '../../lib/pathfinding';
-import { BAYROUTE_EXAMPLES, BAYROUTE_TRIPS } from '../../lib/bayRouteTeaching';
-import 'leaflet/dist/leaflet.css';
+import { site } from '../../data/site';
+import '../../styles/bayRoute.css';
 
-const appLd = {
-  '@context': 'https://schema.org', '@type': 'SoftwareApplication',
-  name: 'BayRoute — Pathfinding Lab', url: `${site.url}/games/bay-route/`,
-  description: 'An offline-capable pathfinding teaching tool with worked examples, six algorithms, five-way comparisons and incomplete curated city road graphs.',
-  author: { '@id': `${site.url}/#person` }, applicationCategory: 'EducationalApplication', operatingSystem: 'Any', isAccessibleForFree: true,
+const gameLd = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoGame',
+  name: 'BayRoute',
+  description:
+    'Twelve small road maps. Draw the quickest route, watch a search algorithm look for it, then play the search yourself.',
+  url: `${site.url}/games/bay-route/`,
+  author: { '@id': `${site.url}/#person` },
+  applicationCategory: 'Game',
+  gamePlatform: ['Web browser', 'Mobile web browser'],
+  genre: ['Puzzle', 'Educational'],
+  inLanguage: 'en',
+  isAccessibleForFree: true,
 };
+const searches = [
+  ['dijkstra', 'Dijkstra'],
+  ['astar', 'A*'],
+  ['greedy', 'Greedy'],
+  ['bfs', 'Fewest roads'],
+  ['both', 'Both ends'],
+];
 ---
-<PageLayout title="BayRoute — Pathfinding Lab" eyebrow="Interactive learning tool" width="wide"
-  lead="See why shortest-path algorithms make different decisions. Step through weighted examples, inspect each expansion, then explore curated road graphs in five regions. The learning view works offline; basemaps are optional."
+
+<GameLayout
+  title="BayRoute"
+  lead="Draw the quickest way across a small map, then watch a search look for it. Later you play the search yourself, junction by junction, and close the one road that matters most. There are twelve maps, and each one teaches one idea."
   image="/og/games/bay-route.jpg"
-  description="Compare Dijkstra, A*, balanced bidirectional A*, greedy, BFS and DFS through worked examples and curated road networks. Offline, keyboard and mobile friendly.">
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(appLd)} />
-  <section class="br" data-br-root data-game-root data-gmap-token={import.meta.env.PUBLIC_GOOGLE_MAPS_API_KEY || ''} aria-label="BayRoute pathfinding lab">
-    <GameTools />
-    <div class="br-intro"><BayRouteLogo size={54} /><div><h2>Maps are context. The graph is the model.</h2><p>Read the weights, inspect the frontier, and compare the route—not just the animation.</p></div></div>
-    <div class="br-controls">
-      <label>Scene
-        <select data-br-scene>
-          <optgroup label="Worked examples">{BAYROUTE_EXAMPLES.map((example) => <option value={example.id}>{example.title}</option>)}</optgroup>
-          <optgroup label="Curated city trips">{BAYROUTE_TRIPS.map((trip) => <option value={trip.id}>{trip.title}</option>)}</optgroup>
-          <option value="custom" disabled hidden>Custom represented route</option>
-        </select>
-      </label>
-      <label>Algorithm<select data-br-algo>{Object.values(ALGORITHMS).map((algorithm) => <option value={algorithm.id}>{algorithm.name}</option>)}</select></label>
-      <label class="br-check"><input type="checkbox" data-br-race /> Five-algorithm comparison</label>
-      <button type="button" class="br-primary" data-br-run>Run search</button>
-    </div>
-    <p class="br-explanation" data-br-explanation></p>
-    <div class="br-endpoints">
-      <label>Start junction<select data-br-start-node aria-label="Start represented junction"></select></label>
-      <label>Goal junction<select data-br-goal-node aria-label="Goal represented junction"></select></label>
-      <label>Map click sets<select data-br-pick-target><option value="start">Start</option><option value="goal">Goal</option></select></label>
-    </div>
-    <div class="br-stage">
-      <div class="br-map" data-br-map>
-        <div class="br-basemap" data-br-basemap hidden></div>
-        <canvas data-br-canvas role="img" aria-label="Search graph: filled blue nodes are settled, amber outlined nodes are frontier, S is start and T is goal. Junction pickers provide a keyboard alternative to map clicks."></canvas>
+  description="Twelve small road maps by Kuan-Hao Chao: draw the quickest route, watch Dijkstra or A* look for it, then play the search yourself."
+>
+  <BayRouteLogo slot="logo" size={42} />
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
+
+  <section class="br" data-br-root data-game-root aria-label="BayRoute game">
+    <div class="game-frame br-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="This map">
+          <div class="game-stat" data-br-stat><span>Map</span><strong>1/12</strong></div>
+          <div class="game-stat" data-br-stat><span>Your route</span><strong>–</strong></div>
+          <div class="game-stat" data-br-stat><span>Best</span><strong>–</strong></div>
+          <div class="game-stat game-stat--extra" data-br-stat><span>Solved</span><strong>0/12</strong></div>
+        </div>
+        <div class="game-bar-actions">
+          <GameBarButton icon="arrow-left" label="Undo" data-br-undo disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-br-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-br-restart />
+        </div>
       </div>
-      <aside class="br-inspector">
-        <h3>Expansion inspector</h3>
-        <p data-br-inspector>Run a search, then step through its trace.</p>
-        <div class="br-legend"><span>● Settled</span><span>◯ Frontier</span><span>S Start / T Goal</span><span>━ Completed route</span></div>
-        <p class="br-small" data-br-algorithm-note>{ALGORITHMS.dijkstra.description}</p>
-        <p class="br-small">“Settled entries” may count a junction in both directions for bidirectional search. Playback speed is not algorithm compute speed.</p>
-      </aside>
-    </div>
-    <div class="br-playback">
-      <button type="button" data-br-play>Play</button><button type="button" data-br-step>Step</button><button type="button" data-br-reset>Reset trace</button><button type="button" data-br-fit>Fit graph</button>
-      <label>Playback<select data-br-speed><option value="6">6 events/s</option><option value="20" selected>20 events/s</option><option value="60">60 events/s</option><option value="150">150 events/s</option></select></label>
-      <button type="button" data-br-sound aria-pressed="false">Sound off</button>
-      <label class="br-scrubber">Trace position<input type="range" data-br-scrubber min="0" max="1" value="0" step="1" /><span data-br-step-count>0 / 0 events</span></label>
-    </div>
-    <p class="br-status" data-br-status role="status" aria-live="polite">Offline schematic ready.</p>
-    <div class="br-table-scroll">
-      <table class="br-table"><caption>Search comparison · arbitrary cost units in examples, modeled minutes in city graphs</caption><thead><tr><th scope="col">Algorithm</th><th scope="col">Route cost</th><th scope="col">Settled entries</th><th scope="col">Compute ms</th></tr></thead><tbody data-br-results></tbody></table>
-    </div>
-    <details class="br-details">
-      <summary>Local landmark search & optional basemaps</summary>
-      <p>Landmark lookup uses the bundled local list only. Supported road regions: the San Francisco Bay Area, New York, Tokyo, London and Taipei. Endpoints snap at most two miles to represented junctions; unsupported or cross-region requests are rejected. No extra roads are created.</p>
-      <div class="br-search">
-        <label>Start landmark<input type="text" data-br-start-input list="br-landmarks" maxlength="120" placeholder="Choose a known landmark" /></label>
-        <label>Goal landmark<input type="text" data-br-goal-input list="br-landmarks" maxlength="120" placeholder="Choose a known landmark" /></label>
-        <datalist id="br-landmarks" data-br-landmarks></datalist>
-        <button type="button" data-br-search>Find represented route</button>
+      <div class="br-field">
+        <div class="br-ask">
+          <h2 data-br-title>{PUZZLES[0].title}</h2>
+          <p data-br-ask>{PUZZLES[0].ask}</p>
+        </div>
+        <div class="game-stage br-map" data-br-map data-game-board>
+          <svg class="br-things" viewBox="0 0 1 1" aria-hidden="true">
+            <symbol id="br-tree" overflow="visible"><path class="br-trunk" d="M0 4V14" /><circle class="br-crown" cy="-4" r="11" /></symbol>
+            <symbol id="br-wave" overflow="visible"><path class="br-ripple" d="M-16 0q8 -7 16 0t16 0" /></symbol>
+            <symbol id="br-house" overflow="visible"><path class="br-walls" d="M-10 -3H10V11H-10Z" /><path class="br-top" d="M-13 -3L0 -14 13 -3Z" /></symbol>
+          </svg>
+          <svg data-br-art viewBox="0 0 720 600" aria-hidden="true"></svg>
+          <div class="br-marks" data-br-marks aria-hidden="true"></div>
+          <div class="br-places" data-br-places role="group" aria-label="Map. The arrow keys move between junctions, and Enter chooses one."></div>
+        </div>
+        <div class="br-side">
+          <p class="br-said" data-br-said></p>
+          <p class="br-why" data-br-why hidden></p>
+          <div class="br-go">
+            <button type="button" class="game-btn game-btn--primary" data-br-go disabled>Watch the search</button>
+            <button type="button" class="game-btn" data-br-help hidden>Show me the next one</button>
+            <button type="button" class="game-btn" data-br-other hidden>Next map</button>
+          </div>
+          <ul class="br-legend" aria-label="Colors on the map">
+            <li data-br-key="yours"><i class="br-key br-key--yours"></i><span>Your route</span></li>
+            <li data-br-key="best"><i class="br-key br-key--best"></i>Quickest</li>
+            <li data-br-key="checked"><i class="br-key br-key--checked"></i>Checked</li>
+            <li data-br-key="back" hidden><i class="br-key br-key--back"></i>Checked from the goal</li>
+            <li data-br-key="seen"><i class="br-key br-key--seen"></i>In sight, not checked</li>
+          </ul>
+        </div>
+        <div class="br-more" data-br-more hidden>
+          <div>
+            <p>Try another search on this map</p>
+            <div class="br-hows">{searches.map(([how, name]) => <button type="button" class="game-btn" data-br-how={how}>{name}</button>)}</div>
+          </div>
+          <table>
+            <thead><tr><th scope="col">Search</th><th scope="col">Minutes</th><th scope="col">Checked</th></tr></thead>
+            <tbody data-br-rows></tbody>
+          </table>
+        </div>
       </div>
-      <div class="br-search">
-        <label>Visual context<select data-br-provider><option value="local">Offline schematic</option><option value="leaflet">OpenStreetMap via Leaflet</option><option value="google">Google Maps · optional key</option></select></label>
-        <label>Google browser-restricted key<input type="password" data-br-api-key autocomplete="off" spellcheck="false" placeholder="Optional; never needed for the lab" /></label>
-        <button type="button" data-br-apply-map>Apply basemap</button>
+    </div>
+    <p class="visually-hidden" data-br-live role="status" aria-live="polite"></p>
+
+    <div class="game-actions">
+      <select data-br-pick aria-label="Map">
+        {PUZZLES.map(({ id, title }, i) => <option value={id}>{`${i + 1}. ${title}`}</option>)}
+      </select>
+      <GameTools />
+    </div>
+
+    <details class="game-help game-below">
+      <summary>How to play</summary>
+      <div class="help-grid muted">
+        <p><strong>Draw a route:</strong> tap one junction after another, or drag along the roads. Tap a junction on your route to go back to it. When you arrive, watch the search and compare.</p>
+        <p><strong>Be the search:</strong> tap the junctions in the order the search would check them. The number in a blue junction is its distance from the start. Add the road to it.</p>
+        <p><strong>Close a road:</strong> tap a road to see what the trip costs without it.</p>
+        <p><strong>Keys:</strong> <code>Tab</code> to the map, arrow keys to move between junctions, <code>Enter</code> or <code>Space</code> to choose, <code>U</code> or <code>Backspace</code> to undo.</p>
+        <p><strong>Dijkstra</strong> checks the junction with the fewest minutes from the start. <strong>A*</strong> adds a guess of what is left. <strong>Greedy</strong> looks only at that guess. <strong>Fewest roads</strong> ignores minutes. <strong>Both ends</strong> runs two searches that meet.</p>
+        <p><strong>The guess:</strong> ≈ is the straight line to the goal at the speed of the fastest road, rounded down. It is never too high, which is why A* can trust it.</p>
       </div>
-      <p>External basemaps load only when selected and need network access. Google uses an existing configured or locally stored key if available; this page does not enable services or change billing. Basemap roads are not imported into the search graph, and no live Directions request is made.</p>
     </details>
-    <details class="br-details">
-      <summary>Understand the algorithms, step by step</summary>
-      <div class="br-theory">{Object.values(ALGORITHMS).map((algorithm) => <article><h3>{algorithm.name}</h3><p>{algorithm.description}</p><p><strong>{algorithm.isOptimal ? 'Minimum weighted cost' : algorithm.id === 'bfs' ? 'Minimum hop count, not weighted cost' : 'No minimum weighted-cost guarantee'}</strong></p><p class="br-small">{algorithm.timeComplexity} time · {algorithm.spaceComplexity} space</p></article>)}</div>
-      <p>A* uses <code>f(v)=g(v)+h(v)</code>. The geometric lower bound is scaled by the smallest edge-cost/geodesic-distance ratio in the graph, making it consistent with every represented directed edge; zero is the safe fallback. Edge weights remain full precision. “Minimum modeled travel time” is not shortest distance or traffic-aware travel time.</p>
-      <p>Balanced bidirectional A* uses <code>p(v)=(h(v,t)−h(s,v))/2</code> and reduced edge costs <code>w(u,v)+p(v)−p(u) ≥ 0</code>. The backward search uses reversed adjacency and potential <code>−p</code>. Stop only when the sum of reduced frontier lower bounds reaches the incumbent's reduced route cost. The first common node is not enough.</p>
-      <p>BFS's <code>g</code> counts hops. Dijkstra/A*'s <code>g</code> counts weighted cost. Non-negative finite weights are required. The race compares recorded work; it is not a benchmark of route planning services.</p>
+
+    <details class="game-help game-below br-cities" data-br-cities data-gmap-token={import.meta.env.PUBLIC_GOOGLE_MAPS_API_KEY || ''}>
+      <summary>Explore real cities</summary>
+      <p class="br-cities-lead">The same searches on real junctions in five regions. The roads are a selection that ships with this page, with minutes at the speed limit and no traffic. These are not directions to drive by.</p>
+      <div class="br-form">
+        <label class="br-trip">Trip
+          <select data-brc-trip>
+            {BAYROUTE_TRIPS.map((trip) => <option value={trip.id}>{trip.title}</option>)}
+            <option value="custom" disabled hidden>Your own trip</option>
+          </select>
+        </label>
+        <label>Search
+          <select data-brc-how>
+            <option value="all">Compare five</option>
+            {Object.values(ALGORITHMS).map((algorithm) => <option value={algorithm.id}>{algorithm.name}</option>)}
+          </select>
+        </label>
+        <div class="br-form-buttons">
+          <button type="button" class="game-btn game-btn--primary" data-brc-play>Play</button>
+          <button type="button" class="game-btn" data-brc-step>Step</button>
+        </div>
+      </div>
+      <div class="br-city">
+        <div class="br-basemap" data-brc-basemap hidden></div>
+        <canvas data-brc-canvas role="img" aria-label="City roads. The two ends are named, checked junctions are filled in blue, and junctions in sight have an amber edge. The From and To menus below choose the ends."></canvas>
+      </div>
+      <label class="br-position">Position in the search<input type="range" data-brc-position min="0" max="1" value="0" step="1" /></label>
+      <p class="br-step" data-brc-step-note></p>
+      <ul class="br-legend" aria-label="Colors on the city map">
+        <li><i class="br-key br-key--best"></i>Quickest route</li>
+        <li><i class="br-key br-key--checked"></i>Checked</li>
+        <li><i class="br-key br-key--seen"></i>In sight, not checked</li>
+      </ul>
+      <p class="br-note" data-brc-note></p>
+      <table>
+        <thead><tr><th scope="col">Search</th><th scope="col">Minutes</th><th scope="col">Extra</th><th scope="col">Checked</th></tr></thead>
+        <tbody data-brc-results></tbody>
+      </table>
+      <p class="br-status" data-brc-status role="status" aria-live="polite"></p>
+      <details class="br-options">
+        <summary>Choose your own places or a street map</summary>
+        <div class="br-form">
+          <label>From<select data-brc-start></select></label>
+          <label>To<select data-brc-goal></select></label>
+          <label>A tap on the map sets<select data-brc-sets><option value="start">From</option><option value="goal">To</option></select></label>
+        </div>
+        <div class="br-form">
+          <label>From a landmark<input type="text" data-brc-from list="brc-landmarks" maxlength="120" placeholder="For example Coit Tower" /></label>
+          <label>To a landmark<input type="text" data-brc-to list="brc-landmarks" maxlength="120" placeholder="For example Oakland Airport" /></label>
+          <datalist id="brc-landmarks" data-brc-landmarks></datalist>
+          <div class="br-form-buttons"><button type="button" class="game-btn" data-brc-find>Find</button></div>
+        </div>
+        <div class="br-form">
+          <label>Background<select data-brc-background><option value="plain">Plain, works offline</option><option value="osm">OpenStreetMap, needs a connection</option><option value="google">Google Maps, needs your own key</option></select></label>
+          <label>Google Maps browser key<input type="password" data-brc-key autocomplete="off" spellcheck="false" placeholder="Optional" /></label>
+        </div>
+        <p class="br-note">Landmarks come from a list in this page: the San Francisco Bay Area, New York, Tokyo, London and Taipei. A place moves to the nearest junction within two miles. A street map is only a background, and nothing is requested until you choose one.</p>
+      </details>
     </details>
   </section>
-  <script>
-    import { initBayRoute } from '../../scripts/bayRoute';
-    let controller: ReturnType<typeof initBayRoute> = null;
-    function mount() { if (controller) return; const root = document.querySelector<HTMLElement>('[data-br-root]'); if (root) controller = initBayRoute(root); }
-    function unmount() { controller?.destroy(); controller = null; }
-    document.addEventListener('astro:page-load', mount);
-    document.addEventListener('astro:before-swap', unmount);
-    mount();
-  </script>
-</PageLayout>
-<style>
-  .br { display: flex; flex-direction: column; gap: 1rem; }
-  .br-intro { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid var(--color-rule); padding-bottom: 1rem; }
-  .br-intro h2 { margin: 0 0 .35rem; font-size: 1.15rem; }
-  .br-intro p { margin: 0; font-size: .85rem; color: var(--color-muted); }
-  .br-controls, .br-endpoints, .br-playback, .br-search { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
-  .br label { display: flex; flex: 1 1 180px; flex-direction: column; gap: .4rem; font-size: .78rem; color: var(--color-muted); min-width: 0; }
-  .br-controls .br-check { flex-direction: row; align-items: center; min-height: 44px; }
-  .br input, .br select, .br button { box-sizing: border-box; min-height: 44px; max-width: 100%; border: 1px solid var(--color-rule); border-radius: .6rem; padding: .55rem .7rem; background: var(--color-surface); color: var(--color-ink); font: inherit; }
-  .br button { font-size: .82rem; font-weight: 600; cursor: pointer; }
-  .br input[type='checkbox'] { min-height: 24px; width: 24px; }
-  .br select, .br input { width: 100%; }
-  .br .br-primary { background: var(--color-accent); color: var(--color-on-accent, white); }
-  .br-explanation { margin: 0; padding: 1rem; border-left: 3px solid var(--color-accent); background: var(--color-surface); font-size: .9rem; }
-  .br-stage { display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(230px, 1fr); gap: 1rem; }
-  .br-map { position: relative; height: 480px; border: 1px solid var(--color-rule); border-radius: .9rem; overflow: hidden; }
-  .br-map canvas, .br-basemap { width: 100%; height: 100%; position: absolute; inset: 0; }
-  .br-map canvas { z-index: 500; touch-action: pan-y; }
-  .br-inspector { border: 1px solid var(--color-rule); border-radius: .9rem; padding: 1rem; background: var(--color-surface); overflow-wrap: anywhere; }
-  .br-inspector h3 { margin: 0; font-size: .9rem; }
-  .br-inspector p { font-size: .85rem; line-height: 1.65; }
-  .br-legend { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; font-size: .76rem; padding: .8rem 0; border-block: 1px solid var(--color-rule); }
-  .br-small { font-size: .76rem !important; color: var(--color-muted); }
-  .br-playback label { flex: 0 1 150px; }
-  .br-playback .br-scrubber { flex: 1 1 100%; }
-  .br-scrubber input { padding: 0; }
-  .br-status { margin: 0; color: var(--color-accent); font-size: .84rem; overflow-wrap: anywhere; }
-  .br-table-scroll { max-width: 100%; overflow-x: auto; }
-  .br-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
-  .br-table caption { text-align: left; color: var(--color-muted); padding: .7rem 0; }
-  .br-table :global(th), .br-table :global(td) { text-align: left; padding: .75rem; border-bottom: 1px solid var(--color-rule); }
-  .br-details { border: 1px solid var(--color-rule); border-radius: .75rem; padding: 1rem; }
-  .br-details summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
-  .br-details p { font-size: .86rem; line-height: 1.7; }
-  .br-theory { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-block: 1rem; }
-  .br-theory article { padding: 1rem; border: 1px solid var(--color-rule); border-radius: .7rem; }
-  .br-theory h3 { font-size: 1rem; margin: 0; }
-  .br.game-focus-view .br-intro, .br.game-focus-view .br-explanation, .br.game-focus-view .br-inspector, .br.game-focus-view .br-details { display: none; }
-  .br.game-focus-view .br-stage { grid-template-columns: 1fr; }
-  .br.game-focus-view .br-map { height: min(480px, 45dvh); }
-  @media (max-width: 700px) { .br-stage { grid-template-columns: 1fr; } .br-map { height: 350px; } .br-controls label, .br-endpoints label { flex-basis: 130px; } .br-table { font-size: .7rem; } }
-</style>
+</GameLayout>
+
+<script>
+  import { initBayRoute, type BayRouteController } from '../../scripts/bayRoute';
+
+  let controller: BayRouteController | null = null;
+
+  function mount() {
+    if (controller) return;
+    controller = initBayRoute(document);
+  }
+
+  function unmount() {
+    controller?.destroy();
+    controller = null;
+  }
+
+  document.addEventListener('astro:page-load', mount);
+  document.addEventListener('astro:before-swap', unmount);
+  mount();
+</script>

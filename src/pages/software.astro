@@ -176,7 +176,7 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
       {
         sideProjects.map((p) => {
           const Logo = gameLogos[p.name];
-          const action = p.name === 'BayRoute' ? 'Explore' : p.name === 'Little Light Below' ? 'View app' : 'Play';
+          const action = p.name === 'Little Light Below' ? 'View app' : 'Play';
           return (
             <li class="tool">
               <div class="tool-main">
@@ -199,7 +199,7 @@ const toolBlog = await Promise.all(tools.map((t) => resolveRelatedPosts(t.posts 
                     rel={isExternalUrl(p.url) ? 'noopener noreferrer' : undefined}
                     aria-label={`${action} ${p.name}`}
                   >
-                    <Icon name={p.name === 'BayRoute' ? 'book' : 'play'} size={15} />
+                    <Icon name="play" size={15} />
                     {action}
                   </a>
                 </p>

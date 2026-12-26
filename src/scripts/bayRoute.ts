@@ -1,297 +1,548 @@
-import type { BayGraph, BayNode, LatLngPoint } from '../lib/bayGraph';
-import { haversineDistanceMiles } from '../lib/bayGraph';
-import { buildFullCityGraphWithEndpoints } from '../lib/cityRoadGraph';
-import { BAYROUTE_EXAMPLES, BAYROUTE_TRIPS } from '../lib/bayRouteTeaching';
-import { GLOBAL_GAZETTEER, LOCAL_BAY_GAZETTEER } from '../lib/geocoding';
-import { ALGORITHMS, runPathfinding, type AlgorithmId, type PathfindingResult, type SearchStep } from '../lib/pathfinding';
-import { getSecureStoredApiKey, loadGoogleMapsSDK, onGoogleMapsAuthFailure, GOOGLE_MAPS_DARK_STYLE } from '../lib/googleMaps';
+/**
+ * BayRoute controller: draws a map, takes taps, drags and keys, and plays the search back.
+ * The maps, the searches and what a tap means live in `src/lib/bayRoute.ts`.
+ *
+ * The map is SVG with real buttons on top, so the page's own colours, zoom, keyboard and screen readers
+ * all work on it. The real-city explorer below it is a separate file, fetched when it is opened.
+ */
+import {
+  MAP, PUZZLES, alongRoute, bridgesOf, closeRoad, createPlay, decodeSolved, encodeSolved, fromRoad, linksFrom, middleOf, nameOf, nextChoices, placeOf, reasonFor, record, replay, routeCost,
+  sceneryOf, search, tapPlace, undo, type How, type Place, type Puzzle, type Search, type Solved,
+} from '../lib/bayRoute';
 import { audioEngine } from '../lib/audioFeedback';
-import { isDarkTheme } from '../lib/theme';
+import { setButtonLabel, setLabel } from '../lib/domLabel';
 
-interface MapAdapter {
-  project(point: LatLngPoint): { x: number; y: number };
-  unproject(point: { x: number; y: number }): LatLngPoint;
-  fit(nodes: BayNode[]): void;
-  resize(): void;
-  destroy(): void;
+type Phase = 'play' | 'watch' | 'done';
+interface BayRouteTestApi {
+  state: () => { map: string; phase: Phase; route: string[]; arrived: boolean; done: boolean; misses: number; closed: number | null; step: number; search: Search | null; solved: Solved };
+  load: (id: string) => void;
+  tap: (id: string) => void;
+  close: (road: number) => void;
+  watch: () => void;
+  skip: () => void;
+  destroy: () => void;
+}
+declare global {
+  interface Window {
+    __bayRoute?: BayRouteTestApi;
+    __bayRouteInstances?: number;
+  }
+}
+export interface BayRouteController { destroy: () => void }
+
+const SAVE_KEY = 'khc-bay-route-v1';
+const STEP_MS = 420;
+/** A long search is played faster, so that no map takes more than this. */
+const LONGEST_MS = 5000;
+const RACE_MS = 1700;
+/** How close to a junction or a road a finger has to land, in CSS pixels. */
+const REACH = 30;
+const NAMES: Record<How, string> = { dijkstra: 'Dijkstra', astar: 'A*', greedy: 'Greedy', bfs: 'Fewest roads', both: 'Both ends' };
+
+const read = (): string | null => { try { return localStorage.getItem(SAVE_KEY); } catch { return null; } };
+const write = (value: string) => { try { localStorage.setItem(SAVE_KEY, value); } catch { /* Nothing is remembered without storage. */ } };
+const minutes = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
+
+const svg = (tag: string, attributes: Record<string, string | number>, ...children: Element[]): SVGElement => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  node.append(...children);
+  return node;
+};
+const html = (tag: string, className: string, text = ''): HTMLElement => {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+};
+/** A smooth closed outline through the points. */
+function outline(points: readonly (readonly [number, number])[]): string {
+  const at = (i: number) => points[(i + points.length) % points.length];
+  return points.map((_, i) => {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const curve = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]].map((n) => n.toFixed(1));
+    return `${i ? '' : `M${p1[0]} ${p1[1]}`}C${curve.join(' ')}`;
+  }).join('') + 'Z';
 }
 
-export function initBayRoute(root: HTMLElement) {
-  const canvasEl = root.querySelector<HTMLCanvasElement>('[data-br-canvas]');
-  if (!canvasEl || root.dataset.brReady) return null;
-  const context = canvasEl.getContext('2d');
-  if (!context) return null;
-  const canvas = canvasEl; const ctx = context;
-  root.dataset.brReady = 'true';
-  const abort = new AbortController(); const { signal } = abort;
-  const get = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-br-${name}]`)!;
-  const algorithmSelect = get<HTMLSelectElement>('algo');
-  const sceneSelect = get<HTMLSelectElement>('scene');
-  const startSelect = get<HTMLSelectElement>('start-node');
-  const goalSelect = get<HTMLSelectElement>('goal-node');
-  const providerSelect = get<HTMLSelectElement>('provider');
-  const providerLayer = get<HTMLElement>('basemap');
-  const status = get<HTMLElement>('status');
-  const explanation = get<HTMLElement>('explanation');
-  const inspector = get<HTMLElement>('inspector');
-  const progress = get<HTMLInputElement>('scrubber');
-  const race = get<HTMLInputElement>('race');
-  const table = get<HTMLElement>('results');
-  let graph: BayGraph = BAYROUTE_EXAMPLES[0].graph();
-  let startId = 'S'; let goalId = 'T';
-  let results: PathfindingResult[] = [];
-  let indices: number[] = [];
-  let playing = false;
-  let frame = 0; let last = 0; let remainder = 0;
-  let width = 800; let height = 500;
-  let providerRevision = 0;
-  let disposed = false;
+export function initBayRoute(root: ParentNode = document): BayRouteController | null {
+  const host = root.querySelector<HTMLElement>('[data-br-root]');
+  if (!host || host.dataset.brReady) return null;
+  host.dataset.brReady = 'true';
+  const abort = new AbortController();
+  const { signal } = abort;
+  const get = <T extends HTMLElement>(name: string) => host.querySelector<T>(`[data-br-${name}]`)!;
+  const [board, art, marks, spots] = [get('map'), host.querySelector<SVGSVGElement>('[data-br-art]')!, get('marks'), get('places')];
+  const [title, ask, said, why, live] = [get('title'), get('ask'), get('said'), get('why'), get('live')];
+  const [go, other, help, undoButton, sound] = [get<HTMLButtonElement>('go'), get<HTMLButtonElement>('other'), get<HTMLButtonElement>('help'), get<HTMLButtonElement>('undo'), get<HTMLButtonElement>('sound')];
+  const [more, rows, pick] = [get('more'), get('rows'), get<HTMLSelectElement>('pick')];
+  const stats = [...host.querySelectorAll<HTMLElement>('[data-br-stat]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let dark = isDarkTheme();
-  let localBounds = { minLng: 0, maxLng: 3, minLat: 0, maxLat: 1, scale: 1, ox: 0, oy: 0 };
-  const local: MapAdapter = {
-    project: (point) => ({ x: localBounds.ox + (point.lng - localBounds.minLng) * localBounds.scale, y: localBounds.oy + (localBounds.maxLat - point.lat) * localBounds.scale }),
-    unproject: (point) => ({ lng: localBounds.minLng + (point.x - localBounds.ox) / localBounds.scale, lat: localBounds.maxLat - (point.y - localBounds.oy) / localBounds.scale }),
-    fit: (nodes) => {
-      const lngs = nodes.map((node) => node.lng); const lats = nodes.map((node) => node.lat);
-      const minLng = Math.min(...lngs); const maxLng = Math.max(...lngs); const minLat = Math.min(...lats); const maxLat = Math.max(...lats);
-      const dx = Math.max(.001, maxLng - minLng); const dy = Math.max(.001, maxLat - minLat);
-      const scale = Math.min((width - 100) / dx, (height - 100) / dy);
-      localBounds = { minLng, maxLng, minLat, maxLat, scale, ox: (width - dx * scale) / 2, oy: (height - dy * scale) / 2 };
-    },
-    resize: () => local.fit([...graph.nodes.values()]),
-    destroy: () => {},
-  };
-  let adapter: MapAdapter = local;
-  const isExample = () => BAYROUTE_EXAMPLES.some((example) => example.id === sceneSelect.value);
-  const announce = (message: string) => { if (status.textContent !== message) status.textContent = message; };
-  function pause() {
-    playing = false; cancelAnimationFrame(frame); frame = 0; last = 0; remainder = 0;
-    get<HTMLButtonElement>('play').textContent = 'Play';
-  }
-  function resetTrace() { pause(); indices = results.map(() => 0); progress.value = '0'; render(); updateInspector(); }
-  function fillEndpoints() {
-    const nodes = [...graph.nodes.values()];
-    startSelect.replaceChildren(...nodes.map((node) => new Option(node.name, node.id)));
-    goalSelect.replaceChildren(...nodes.map((node) => new Option(node.name, node.id)));
-    startSelect.value = startId; goalSelect.value = goalId;
-  }
-  function loadScene() {
-    providerRevision++;
-    pause(); results = []; indices = []; table.replaceChildren(); progress.value = '0';
-    const example = BAYROUTE_EXAMPLES.find((item) => item.id === sceneSelect.value);
-    if (example) { graph = example.graph(); startId = example.startId; goalId = example.goalId; explanation.textContent = example.explanation; }
-    else {
-      const trip = BAYROUTE_TRIPS.find((item) => item.id === sceneSelect.value)!;
-      const model = buildFullCityGraphWithEndpoints(trip.start, trip.goal);
-      graph = model.graph; startId = model.startId; goalId = model.goalId;
-      const s = graph.nodes.get(startId)!; const g = graph.nodes.get(goalId)!;
-      const snapS = haversineDistanceMiles(trip.start.lat, trip.start.lng, s.lat, s.lng);
-      const snapG = haversineDistanceMiles(trip.goal.lat, trip.goal.lng, g.lat, g.lng);
-      explanation.textContent = `Curated, incomplete road graph. Start snaps ${snapS.toFixed(2)} mi to ${s.name}; goal snaps ${snapG.toFixed(2)} mi to ${g.name}. Costs are distance / modeled speed, not traffic-aware directions. A basemap supplies context only, never the graph.`;
-    }
-    fillEndpoints(); adapter.fit([...graph.nodes.values()]); render(); updateInspector();
-    announce(`${graph.nodes.size} represented junctions · ${graph.edges.length} stored edges. Choose an algorithm and Run.`);
-    if (isExample() && providerSelect.value !== 'local') { providerSelect.value = 'local'; void chooseProvider(); }
-    else if (!isExample() && providerSelect.value !== 'local' && adapter === local) void chooseProvider();
-  }
-  function compute() {
-    pause();
-    if (audioEngine.isSoundEnabled()) audioEngine.setSoundEnabled(true);
-    const selected = algorithmSelect.value as AlgorithmId;
-    const algorithms: AlgorithmId[] = race.checked ? ['dijkstra', 'a_star', 'bidirectional_a_star', 'greedy', 'bfs'] : [selected];
-    results = algorithms.map((id) => runPathfinding(id, graph, startId, goalId));
-    indices = results.map(() => 0);
-    renderResults(); render(); updateInspector();
-    announce(results[0].found ? 'Search computed. Playback shows its recorded expansion trace; compute time and playback time are different.' : 'No route on the represented directed graph. No connector or fallback route is invented.');
-  }
-  function renderResults() {
-    table.replaceChildren();
-    for (const result of results) {
-      const row = document.createElement('tr'); row.dataset.algorithm = result.algorithm;
-      for (const value of [ALGORITHMS[result.algorithm].name, result.found ? result.totalTimeMinutes.toFixed(3) : 'No route', String(result.exploredCount), result.executionTimeMs.toFixed(2)]) {
-        const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+
+  let solved = decodeSolved(read());
+  let play = createPlay(PUZZLES.find(({ id }) => !solved[id]) ?? PUZZLES[0]);
+  let phase: Phase = 'play';
+  let shown: Search | null = null;
+  let step = 0;
+  /** True until this map has been watched, solved or missed once: only then is it "first go". */
+  let first = true;
+  let timer = 0;
+  let frame = 0;
+  let lines: Record<'tree' | 'best' | 'yours', SVGElement>;
+  let cars: SVGElement[] = [];
+  let buttons = new Map<string, HTMLButtonElement>();
+  let chips: HTMLElement[] = [];
+  let roads: SVGElement[] = [];
+
+  const puzzle = () => play.puzzle;
+  const percent = (x: number, y: number) => ({ left: `${(x / MAP.w) * 100}%`, top: `${(y / MAP.h) * 100}%` });
+  const pathOf = (route: readonly string[]) => route.map((id, i) => { const { x, y } = placeOf(puzzle(), id); return `${i ? 'L' : 'M'}${x} ${y}`; }).join('');
+  const stop = () => { clearTimeout(timer); cancelAnimationFrame(frame); cars.forEach((car) => car.setAttribute('visibility', 'hidden')); };
+
+  // ---------------------------------------------------------------- the map
+
+  function build() {
+    const map = puzzle();
+    const draw = (kind: string, d: string) => svg('path', { class: `br-${kind}`, d });
+    const wide = map.roads.map((road) => pathOf([road.a, road.b]));
+    lines = { tree: svg('path', { class: 'br-web' }), best: svg('path', { class: 'br-best' }), yours: svg('path', { class: 'br-yours' }) };
+    cars = ['br-car br-car--best', 'br-car'].map((name) => svg('circle', { class: name, r: 13, visibility: 'hidden' }));
+    roads = wide.map((d) => draw('road', d));
+    art.replaceChildren(
+      ...map.green.map((shape) => draw('green', outline(shape))),
+      ...map.water.map((shape) => draw('water', outline(shape))),
+      ...sceneryOf(map).map(({ kind, x, y, size }) => svg('use', { href: `#br-${kind}`, transform: `translate(${x} ${y}) scale(${size})` })),
+      ...bridgesOf(map).map(({ road, from, to }) => {
+        const [a, b] = [placeOf(map, map.roads[road].a), placeOf(map, map.roads[road].b)];
+        const at = (t: number) => `${a.x + (b.x - a.x) * t} ${a.y + (b.y - a.y) * t}`;
+        return draw('bridge', `M${at(Math.max(0, from - 0.03))}L${at(Math.min(1, to + 0.03))}`);
+      }),
+      ...wide.map((d) => draw('edge', d)),
+      ...roads,
+      ...Object.values(lines),
+      ...cars,
+    );
+    const place = (node: HTMLElement, x: number, y: number) => { Object.assign(node.style, percent(x, y)); return node; };
+    chips = map.roads.map((road, i) => {
+      const [x, y] = middleOf(map, road);
+      const chip = place(html(map.kind === 'close' ? 'button' : 'span', 'br-chip'), x, y);
+      chip.append(html('span', '', String(road.cost)));
+      if (chip instanceof HTMLButtonElement) {
+        chip.type = 'button';
+        chip.dataset.brRoad = String(i);
+        chip.setAttribute('aria-label', `Close the road from ${placeOf(map, road.a).name} to ${placeOf(map, road.b).name}, ${minutes(road.cost)}`);
       }
-      table.append(row);
-    }
-  }
-  function advance(count = 1) {
-    indices = results.map((result, i) => Math.min(result.steps.length, (indices[i] ?? 0) + count));
-    render(); updateInspector();
-    if (results.length && results.every((result, i) => indices[i] >= result.steps.length)) {
-      pause(); if (results.some((result) => result.found)) audioEngine.playArrivalFanfare(); announce('Trace complete. Compare weighted cost, settled entries and compute milliseconds in the table.');
-    }
-  }
-  function playback(timestamp: number) {
-    if (!playing || disposed) return;
-    if (!last) last = timestamp;
-    remainder += Math.min(.1, (timestamp - last) / 1000) * Number(get<HTMLSelectElement>('speed').value);
-    last = timestamp;
-    const count = Math.floor(remainder); remainder -= count;
-    if (count) { advance(count); audioEngine.playStepSound(indices[0] / Math.max(1, results[0]?.steps.length ?? 1)); }
-    if (playing) frame = requestAnimationFrame(playback);
-  }
-  function play() {
-    if (playing) { pause(); return; }
-    if (!results.length) compute();
-    if (results.every((result, i) => indices[i] >= result.steps.length)) resetTrace();
-    playing = true; last = 0; get<HTMLButtonElement>('play').textContent = 'Pause'; frame = requestAnimationFrame(playback);
-  }
-  function updateInspector() {
-    const result = results.find((item) => item.algorithm === algorithmSelect.value) ?? results[0];
-    const index = result ? results.indexOf(result) : 0;
-    const step = result?.steps[Math.max(0, (indices[index] ?? 0) - 1)];
-    progress.max = String(Math.max(1, result?.steps.length ?? 1)); progress.value = String(indices[index] ?? 0);
-    get<HTMLElement>('step-count').textContent = `${indices[index] ?? 0} / ${result?.steps.length ?? 0} events`;
-    if (!step) { inspector.textContent = 'Step through an algorithm to inspect the current junction, g/h/f and queue sizes.'; return; }
-    inspector.textContent = `${step.direction ? step.direction + ' · ' : ''}${step.type}: ${graph.nodes.get(step.nodeId)?.name ?? step.nodeId} · g=${step.g.toFixed(3)} · h=${step.h.toFixed(3)} · g+h=${step.f.toFixed(3)} · queue entries=${step.openSetCount} · settled entries=${step.closedSetCount}. ${step.queueKey !== undefined ? `Reduced queue key=${step.queueKey.toFixed(3)}. ` : ''}${step.lowerBound !== undefined ? `Combined reduced lower bound=${step.lowerBound.toFixed(3)}. ` : ''}${step.incumbent !== undefined ? `Incumbent original cost=${step.incumbent.toFixed(3)}. ` : ''}${result?.algorithm === 'bfs' ? 'BFS g is hop count, not weighted travel cost.' : ''}`;
-  }
-  function drawEdge(u: string, v: string, color: string, lineWidth: number) {
-    const edge = graph.adjacency.get(u)?.find((link) => link.target === v)?.edge;
-    const from = graph.nodes.get(u); const to = graph.nodes.get(v);
-    if (!from || !to) return;
-    const points = edge?.path?.length ? edge.path : [from, to];
-    ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
-    points.forEach((point, i) => { const p = adapter.project(point); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); ctx.stroke();
-  }
-  function render() {
-    ctx.clearRect(0, 0, width, height);
-    if (adapter === local) {
-      ctx.fillStyle = dark ? '#0c1920' : '#f2f5ef'; ctx.fillRect(0, 0, width, height);
-      ctx.strokeStyle = dark ? '#183039' : '#dde6db'; ctx.lineWidth = 1;
-      for (let x = 0; x < width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
-      for (let y = 0; y < height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
-      ctx.fillStyle = dark ? '#849f9e' : '#607772'; ctx.font = '11px monospace'; ctx.textAlign = 'left';
-      ctx.fillText(isExample() ? 'SCHEMATIC · arbitrary cost units' : 'CURATED ROADS · approximate geographic layout', 14, 24);
-      ctx.fillText('N ↑', width - 46, 24);
-    }
-    const drawn = new Set<string>();
-    for (const edge of graph.edges) {
-      const key = [edge.u, edge.v].sort().join('|'); if (drawn.has(key)) continue; drawn.add(key);
-      drawEdge(edge.u, edge.v, dark ? '#3e5a62' : '#a8b9af', isExample() ? 3 : 1.5);
-      if (isExample()) {
-        const a = adapter.project(graph.nodes.get(edge.u)!); const b = adapter.project(graph.nodes.get(edge.v)!);
-        const weight = graph.adjacency.get(edge.u)?.find((link) => link.target === edge.v)?.weight ?? 0;
-        ctx.fillStyle = dark ? '#cfdfde' : '#3b514b'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.fillText(String(weight), (a.x + b.x) / 2, (a.y + b.y) / 2 - 10);
-      }
-    }
-    const settled = new Set<string>(); const frontier = new Set<string>();
-    results.forEach((result, i) => {
-      const trace = result.steps.slice(0, indices[i]); const color = ALGORITHMS[result.algorithm].color;
-      for (const step of trace) {
-        if (step.type === 'settle') { settled.add(step.nodeId); frontier.delete(step.nodeId); }
-        else if (step.type === 'frontier' && !settled.has(step.nodeId)) frontier.add(step.nodeId);
-      }
-      const latest = trace[trace.length - 1];
-      if (latest?.parentId) drawEdge(latest.direction === 'backward' ? latest.nodeId : latest.parentId, latest.direction === 'backward' ? latest.parentId : latest.nodeId, color, 3);
-      if (indices[i] >= result.steps.length) for (let j = 1; j < result.path.length; j++) drawEdge(result.path[j - 1], result.path[j], color, race.checked ? 3 : 5);
+      return chip;
     });
-    for (const node of graph.nodes.values()) {
-      const point = adapter.project(node); const endpoint = node.id === startId || node.id === goalId;
-      const r = endpoint ? 10 : isExample() ? 8 : settled.has(node.id) ? 4 : 2.5;
-      ctx.fillStyle = node.id === startId ? '#059669' : node.id === goalId ? '#dc5d36' : settled.has(node.id) ? '#0284c7' : dark ? '#203b44' : '#fbfdf8';
-      ctx.strokeStyle = frontier.has(node.id) ? '#d97706' : dark ? '#90b1b5' : '#587872'; ctx.lineWidth = frontier.has(node.id) ? 3 : 1.4;
-      ctx.beginPath(); ctx.arc(point.x, point.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (endpoint || isExample()) {
-        ctx.fillStyle = dark ? '#e6f2ed' : '#243d35'; ctx.font = `${endpoint ? 'bold ' : ''}12px sans-serif`; ctx.textAlign = 'center';
-        ctx.fillText(`${node.id === startId ? 'S · ' : node.id === goalId ? 'T · ' : ''}${node.name.slice(0, 38)}`, Math.max(60, Math.min(width - 60, point.x)), point.y + r + 20);
+    const arrows = map.roads.filter((road) => road.oneWay).flatMap((road) => {
+      const [a, b, at] = [placeOf(map, road.a), placeOf(map, road.b), road.at ?? 0.5];
+      return [at - 0.2, at + 0.2].map((t) => {
+        const arrow = place(html('span', 'br-arrow'), a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        arrow.style.rotate = `${Math.atan2(b.y - a.y, b.x - a.x)}rad`;
+        return arrow;
+      });
+    });
+    const numbers = map.how === 'bfs' ? [] : chips;
+    marks.replaceChildren(...arrows, ...(map.kind === 'close' ? [] : numbers), ...map.places.map((one) => {
+      const name = place(html('span', 'br-name', nameOf(map, one)), one.x, one.y);
+      name.dataset.side = one.side;
+      if (one.id === map.start || one.id === map.goal) name.classList.add('br-name--end');
+      return name;
+    }));
+    buttons = new Map(map.places.map((one) => {
+      const button = place(html('button', 'br-place'), one.x, one.y) as HTMLButtonElement;
+      button.type = 'button';
+      button.dataset.brPlace = one.id;
+      button.append(html('span', 'br-disc'));
+      if (one.id === map.start) button.dataset.end = 'start';
+      if (one.id === map.goal) button.dataset.end = 'goal';
+      button.tabIndex = one.id === map.start ? 0 : -1;
+      return [one.id, button];
+    }));
+    spots.replaceChildren(...buttons.values(), ...(map.kind === 'close' ? chips : []));
+    board.dataset.kind = map.kind;
+    board.dataset.map = map.id;
+  }
+
+  /** What the map shows now: how far each checked junction is, and what else is in sight. */
+  function marksNow() {
+    const map = puzzle();
+    const checked = new Map<string, { cost: number; from: string | null; side: string }>();
+    const seen = new Set<string>();
+    if (shown) {
+      const so = shown.checks.slice(0, step);
+      for (const check of so) if (!checked.has(check.id)) checked.set(check.id, check);
+      for (const side of ['start', 'goal']) {
+        const last = [...so].reverse().find((check) => check.side === side);
+        for (const id of Object.keys(last?.seen ?? {})) if (!checked.has(id)) seen.add(id);
       }
+    } else if (map.kind === 'order') {
+      const at = replay(map, play.route);
+      for (const [id, one] of at.done) checked.set(id, { cost: map.how === 'bfs' ? one.roads : one.cost, from: one.from, side: 'start' });
+      for (const id of at.seen.keys()) seen.add(id);
     }
+    return { checked, seen };
   }
-  function resize() {
-    const rect = canvas.getBoundingClientRect(); width = Math.max(200, rect.width); height = Math.max(200, rect.height);
-    const dpr = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    adapter.resize(); render();
-  }
-  function selectMapPoint(point: LatLngPoint) {
-    let best: BayNode | null = null; let distance = Infinity;
-    for (const node of graph.nodes.values()) { const d = haversineDistanceMiles(point.lat, point.lng, node.lat, node.lng); if (d < distance) { best = node; distance = d; } }
-    if (!best || (!isExample() && distance > 2)) { announce('No represented junction within two miles. Choose a supported landmark or junction.'); return; }
-    const target = get<HTMLSelectElement>('pick-target').value;
-    if (target === 'start') startId = best.id; else goalId = best.id;
-    startSelect.value = startId; goalSelect.value = goalId; results = []; indices = []; pause(); table.replaceChildren(); render(); updateInspector();
-    announce(`${target}: ${best.name} · snap ${isExample() ? 'to a schematic node' : distance.toFixed(2) + ' mi'}. No new edge was added.`);
-  }
-  async function chooseProvider() {
-    const version = ++providerRevision; const choice = providerSelect.value;
-    adapter.destroy(); adapter = local; providerLayer.replaceChildren(); providerLayer.hidden = true; canvas.style.pointerEvents = 'auto'; local.resize(); render();
-    if (choice === 'local') { announce('Offline schematic · no basemap requests or credentials required.'); return; }
-    if (isExample()) { providerSelect.value = 'local'; announce('Teaching examples use an offline schematic. Choose a city trip to enable a basemap.'); return; }
-    try {
-      if (choice === 'leaflet') {
-        const L = await import('leaflet');
-        if (disposed || version !== providerRevision) return;
-        providerLayer.hidden = false;
-        const map = L.map(providerLayer, { scrollWheelZoom: false });
-        const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
-        map.on('move zoom resize', render);
-        map.on('click', (event) => selectMapPoint(event.latlng));
-        tiles.on('tileerror', () => announce('Some basemap tiles could not load. The offline schematic remains available; the curated graph is unchanged.'));
-        adapter = { project: (point) => map.latLngToContainerPoint(point), unproject: (point) => map.containerPointToLatLng([point.x, point.y]), fit: (nodes) => { map.fitBounds(L.latLngBounds(nodes.map((node) => [node.lat, node.lng] as [number, number])), { padding: [35, 35], animate: false }); }, resize: () => map.invalidateSize({ animate: false }), destroy: () => { map.off(); tiles.off(); map.remove(); } };
-      } else {
-        const key = get<HTMLInputElement>('api-key').value.trim() || root.dataset.gmapToken || await getSecureStoredApiKey();
-        if (!key) throw new Error('Google basemaps need your existing browser-restricted key. Offline and OpenStreetMap views do not.');
-        await loadGoogleMapsSDK(key);
-        if (disposed || version !== providerRevision) return;
-        providerLayer.hidden = false;
-        const map = new google.maps.Map(providerLayer, { center: [...graph.nodes.values()][0], zoom: 11, styles: dark ? GOOGLE_MAPS_DARK_STYLE : [], gestureHandling: 'cooperative', streetViewControl: false, fullscreenControl: false });
-        const overlay = new google.maps.OverlayView();
-        overlay.onAdd = () => {}; overlay.draw = () => { if (!disposed) render(); }; overlay.onRemove = () => {}; overlay.setMap(map);
-        const listener = map.addListener('click', (event: google.maps.MapMouseEvent) => { if (event.latLng) selectMapPoint(event.latLng.toJSON()); });
-        adapter = { project: (point) => overlay.getProjection()?.fromLatLngToContainerPixel(point) ?? local.project(point), unproject: (point) => overlay.getProjection()?.fromContainerPixelToLatLng(new google.maps.Point(point.x, point.y))?.toJSON() ?? local.unproject(point), fit: (nodes) => { const bounds = new google.maps.LatLngBounds(); nodes.forEach((node) => bounds.extend(node)); map.fitBounds(bounds, 40); }, resize: () => google.maps.event.trigger(map, 'resize'), destroy: () => { listener.remove(); overlay.setMap(null); google.maps.event.clearInstanceListeners(map); } };
-      }
-      canvas.style.pointerEvents = 'none'; adapter.fit([...graph.nodes.values()]); render();
-      announce('Optional basemap loaded. It supplies visual context only; routes still use the curated graph.');
-    } catch (error) {
-      if (disposed || version !== providerRevision) return;
-      adapter.destroy(); adapter = local; providerLayer.replaceChildren(); providerLayer.hidden = true;
-      canvas.style.pointerEvents = 'auto'; providerSelect.value = 'local'; local.resize(); render();
-      announce(error instanceof Error && error.message.startsWith('Google basemaps need') ? error.message : 'Basemap unavailable. Returned to the offline schematic; the graph remains usable.');
+
+  function paint() {
+    const map = puzzle();
+    const { checked, seen } = marksNow();
+    const drawing = map.kind === 'draw' && phase === 'play';
+    const end = play.route[play.route.length - 1];
+    const next = drawing && !play.arrived ? new Set(linksFrom(map, end).map(({ to }) => to)) : new Set<string>();
+    for (const [id, button] of buttons) {
+      const at = checked.get(id);
+      const state = at ? (at.side === 'goal' ? 'checked-back' : 'checked') : seen.has(id) ? 'seen' : '';
+      button.dataset.state = state;
+      button.toggleAttribute('data-next', next.has(id) && !play.route.includes(id));
+      button.toggleAttribute('data-here', drawing && id === end);
+      setLabel(button.firstElementChild, at ? String(at.cost) : '');
+      const links = linksFrom(map, id).map(({ to, cost }) => (map.how === 'bfs' ? placeOf(map, to).name : `${placeOf(map, to).name} ${cost}`)).join(', ');
+      const facts = [id === map.start && 'start', id === map.goal && 'goal', at && `checked, ${map.how === 'bfs' ? 'ring' : 'minutes'} ${at.cost}`, seen.has(id) && 'in sight', drawing && play.route.includes(id) && 'on your route'];
+      button.setAttribute('aria-label', `${[nameOf(map, placeOf(map, id)).replace('≈', 'guess '), ...facts.filter(Boolean)].join(', ')}. Roads to ${links}.`);
     }
+    const tree = [...checked].filter(([, one]) => one.from !== null).map(([id, one]) => pathOf([one.from!, id])).join('');
+    const best = bestNow();
+    lines.tree.setAttribute('d', tree);
+    lines.best.setAttribute('d', best.length ? pathOf(best) : '');
+    lines.yours.setAttribute('d', yoursNow().length > 1 ? pathOf(yoursNow()) : '');
+    for (const drawn of [chips, roads]) drawn.forEach((road, i) => road.toggleAttribute('data-closed', play.closed === i));
+    host!.dataset.phase = phase;
+    paintText();
   }
-  const removeAuth = onGoogleMapsAuthFailure(() => { if (!disposed && providerSelect.value === 'google') { providerSelect.value = 'local'; void chooseProvider(); } });
-  const places = [...LOCAL_BAY_GAZETTEER, ...GLOBAL_GAZETTEER];
-  get<HTMLDataListElement>('landmarks').replaceChildren(...places.map((place) => new Option(place.name, place.name)));
-  function searchAddresses() {
-    const find = (query: string) => places.find((place) => place.name.toLowerCase() === query.toLowerCase().trim()) ?? places.find((place) => query.trim().length > 2 && `${place.name} ${place.address}`.toLowerCase().includes(query.toLowerCase().trim()));
-    const from = find(get<HTMLInputElement>('start-input').value); const to = find(get<HTMLInputElement>('goal-input').value);
-    if (!from || !to) { announce('Use a landmark from the local list. Unsupported places are rejected; no external autocomplete request is made.'); return; }
-    try {
-      const model = buildFullCityGraphWithEndpoints(from, to);
-      providerRevision++;
-      pause(); graph = model.graph; startId = model.startId; goalId = model.goalId;
-      sceneSelect.value = 'custom'; results = []; indices = []; table.replaceChildren(); fillEndpoints(); adapter.fit([...graph.nodes.values()]); render(); updateInspector();
-      explanation.textContent = `Local landmark search: ${from.name} → ${to.name}. Endpoints snap to represented junctions; this is an incomplete curated graph, not live directions.`;
-      announce(`Start snap ${haversineDistanceMiles(from.lat, from.lng, graph.nodes.get(startId)!.lat, graph.nodes.get(startId)!.lng).toFixed(2)} mi; goal snap ${haversineDistanceMiles(to.lat, to.lng, graph.nodes.get(goalId)!.lat, graph.nodes.get(goalId)!.lng).toFixed(2)} mi.`);
-    } catch (error) { announce(error instanceof Error ? error.message : 'Unsupported route.'); }
+
+  /** The green line: the quickest way, once it is no secret. */
+  function bestNow(): string[] {
+    const map = puzzle();
+    if (map.kind === 'close') return search(map, 'dijkstra', play.closed ?? -1).route;
+    return phase === 'done' ? search(map, map.how === 'bfs' ? 'bfs' : 'dijkstra').route : [];
   }
-  sceneSelect.addEventListener('change', loadScene, { signal });
-  algorithmSelect.addEventListener('change', () => { pause(); results = []; indices = []; table.replaceChildren(); updateInspector(); render(); get<HTMLElement>('algorithm-note').textContent = ALGORITHMS[algorithmSelect.value as AlgorithmId].description; }, { signal });
-  get<HTMLButtonElement>('run').addEventListener('click', () => { compute(); if (reduced.matches) advance(Math.max(...results.map((result) => result.steps.length))); else play(); }, { signal });
-  get<HTMLButtonElement>('play').addEventListener('click', play, { signal });
-  get<HTMLButtonElement>('step').addEventListener('click', () => { pause(); if (!results.length) compute(); advance(); }, { signal });
-  get<HTMLButtonElement>('reset').addEventListener('click', resetTrace, { signal });
-  get<HTMLButtonElement>('fit').addEventListener('click', () => { adapter.fit([...graph.nodes.values()]); render(); }, { signal });
-  get<HTMLButtonElement>('search').addEventListener('click', searchAddresses, { signal });
-  providerSelect.addEventListener('change', () => void chooseProvider(), { signal });
-  race.addEventListener('change', () => { pause(); results = []; indices = []; table.replaceChildren(); updateInspector(); render(); }, { signal });
-  get<HTMLButtonElement>('apply-map').addEventListener('click', () => void chooseProvider(), { signal });
-  progress.addEventListener('input', () => { pause(); indices = results.map((result) => Math.min(result.steps.length, Number(progress.value))); updateInspector(); render(); }, { signal });
-  for (const select of [startSelect, goalSelect]) select.addEventListener('change', () => { pause(); startId = startSelect.value; goalId = goalSelect.value; results = []; indices = []; table.replaceChildren(); updateInspector(); render(); }, { signal });
-  canvas.addEventListener('click', (event) => { const rect = canvas.getBoundingClientRect(); selectMapPoint(adapter.unproject({ x: event.clientX - rect.left, y: event.clientY - rect.top })); }, { signal });
-  get<HTMLButtonElement>('sound').addEventListener('click', () => { const enabled = audioEngine.toggleSound(); get<HTMLButtonElement>('sound').textContent = enabled ? 'Sound on' : 'Sound off'; get<HTMLButtonElement>('sound').setAttribute('aria-pressed', String(enabled)); }, { signal });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal });
-  window.addEventListener('blur', pause, { signal });
-  document.addEventListener('khc:theme-change', () => { dark = isDarkTheme(); render(); }, { signal });
-  const observer = new ResizeObserver(resize); observer.observe(canvas);
-  const win = window as unknown as { __bayRoute?: { state: () => unknown; destroy: () => void }; __bayRouteInstances?: number };
-  win.__bayRouteInstances = (win.__bayRouteInstances ?? 0) + 1;
-  const controller = { state: () => ({ startId, goalId, scene: sceneSelect.value, algorithm: algorithmSelect.value, results, indices, playing, provider: providerSelect.value }), destroy: () => {
-    if (disposed) return; disposed = true; providerRevision++; pause(); abort.abort(); observer.disconnect(); adapter.destroy(); removeAuth(); audioEngine.destroy();
-    delete root.dataset.brReady; win.__bayRouteInstances = Math.max(0, (win.__bayRouteInstances ?? 1) - 1); if (win.__bayRoute === controller) delete win.__bayRoute;
-  } };
-  win.__bayRoute = controller;
-  get<HTMLButtonElement>('sound').textContent = audioEngine.isSoundEnabled() ? 'Sound on' : 'Sound off';
-  resize(); loadScene();
-  return controller;
+  /** The orange line: your route, or the way a search found when it is not the quickest. */
+  function yoursNow(): string[] {
+    const map = puzzle();
+    if (map.kind === 'draw') return play.route;
+    if (map.kind === 'order' && phase === 'done') { const found = search(map, map.how); return map.how !== 'bfs' && found.cost > search(map, 'dijkstra').cost ? found.route : []; }
+    return [];
+  }
+
+  function paintText() {
+    const map = puzzle();
+    const index = PUZZLES.indexOf(map);
+    const mine = routeCost(map, play.route);
+    const trip = map.kind === 'close' ? search(map, 'dijkstra', play.closed ?? -1).cost : 0;
+    const now: [string, string][] = map.kind === 'draw' ? [['Your route', play.route.length > 1 ? `${mine} min` : '–'], ['Best', phase === 'done' ? `${search(map, 'dijkstra').cost} min` : '–']]
+      : map.kind === 'order' ? [['Checked', String(play.route.length)], ['Misses', String(play.misses)]]
+        : [['Trip', Number.isFinite(trip) ? `${trip} min` : 'no way'], ['Misses', String(play.misses)]];
+    [['Map', `${index + 1}/${PUZZLES.length}`], ...now, ['Solved', `${Object.keys(solved).length}/${PUZZLES.length}`]].forEach(([label, value], i) => {
+      setLabel(stats[i].firstElementChild, label);
+      setLabel(stats[i].lastElementChild, value);
+    });
+    const won = phase === 'done' && Boolean(solved[map.id]) && isBest();
+    setLabel(go, phase === 'watch' ? 'Skip' : phase === 'done' ? (won ? nextName() : 'Try again') : 'Watch the search');
+    go.hidden = phase === 'play' && map.kind !== 'draw';
+    go.disabled = phase === 'play' && !play.arrived;
+    setLabel(other, won ? 'Play again' : 'Next map');
+    other.hidden = phase !== 'done';
+    help.hidden = !(phase === 'play' && map.kind === 'order');
+    undoButton.disabled = !(phase === 'play' && map.kind === 'draw' && play.route.length > 1);
+    // Once a result is in, it stays while another search plays, so nothing jumps under the pointer.
+    more.hidden = why.hidden = phase !== 'done' && !rows.childElementCount;
+    paintLegend();
+  }
+  /** The legend names what this map can show, and nothing else. */
+  function paintLegend() {
+    const { kind } = puzzle();
+    const searching = kind !== 'close' || phase !== 'play';
+    const show: Record<string, boolean> = { yours: kind === 'draw' || (kind === 'order' && yoursNow().length > 0), best: kind !== 'order' || phase === 'done', checked: searching, back: shown?.how === 'both', seen: searching };
+    for (const item of host!.querySelectorAll<HTMLElement>('[data-br-key]')) item.hidden = !show[item.dataset.brKey!];
+    setLabel(host!.querySelector('[data-br-key="yours"] span'), kind === 'order' ? 'The way it found' : 'Your route');
+  }
+  const isBest = () => puzzle().kind !== 'draw' || routeCost(puzzle(), play.route) === search(puzzle(), 'dijkstra').cost;
+  const nextMap = (): Puzzle => { const i = PUZZLES.indexOf(puzzle()); return [...PUZZLES.slice(i + 1), ...PUZZLES.slice(0, i)].find(({ id }) => !solved[id]) ?? PUZZLES[(i + 1) % PUZZLES.length]; };
+  const nextName = () => (Object.keys(solved).length === PUZZLES.length ? 'Another map' : 'Next map');
+  /** One line under the map, and the same words for a screen reader. */
+  const say = (text: string, tone = '') => { setLabel(said, text); said.dataset.tone = tone; setLabel(live, text); };
+
+  function paintPicker() {
+    PUZZLES.forEach(({ id, title: name }, i) => setLabel(pick.options[i], `${i + 1}. ${name}${solved[id] === 2 ? ' ✓ first go' : solved[id] ? ' ✓' : ''}`));
+    pick.value = puzzle().id;
+  }
+
+  // ---------------------------------------------------------------- playing
+
+  function load(map: Puzzle, focus = false) {
+    stop();
+    play = createPlay(map);
+    [phase, shown, step, first] = ['play', null, 0, true];
+    setLabel(title, map.title);
+    setLabel(ask, map.ask);
+    setLabel(why, map.why);
+    rows.replaceChildren();
+    build();
+    paintPicker();
+    paint();
+    const starts = { draw: 'Tap from junction to junction, or drag along the roads.', order: `Start from ${placeOf(map, map.start).name}. What does the search check next?`, close: 'Tap a road to close it.' };
+    say(starts[map.kind]);
+    if (focus) buttons.get(map.start)?.focus({ preventScroll: true });
+  }
+
+  function finish(won: boolean, text: string) {
+    phase = 'done';
+    if (won) {
+      solved = record(solved, puzzle().id, first && play.misses === 0);
+      write(encodeSolved(solved));
+      paintPicker();
+      audioEngine.playArrivalFanfare();
+    }
+    first = false;
+    paint();
+    const all = won && Object.keys(solved).length === PUZZLES.length;
+    say(all ? `${text} That was the last one: all twelve are solved.` : text, won ? 'good' : 'warn');
+  }
+
+  function tap(id: string) {
+    if (phase !== 'play' || puzzle().kind === 'close') return;
+    const map = puzzle();
+    const before = play;
+    const { play: after, said: what } = tapPlace(play, id);
+    play = after;
+    const place = placeOf(map, id).name;
+    if (what === 'right' || what === 'solved') audioEngine.playStepSound(play.route.length / map.places.length);
+    if (what === 'solved') { showOrder(); return; }
+    paint();
+    if (what === 'add') { audioEngine.playStepSound(play.route.length / map.places.length); say(`${minutes(routeCost(map, play.route))} so far.`); }
+    else if (what === 'arrive') { audioEngine.playStepSound(1); say(`Your route takes ${minutes(routeCost(map, play.route))}. Is there a quicker one?`); }
+    else if (what === 'back') say(play.route.length > 1 ? `Back to ${place}. ${minutes(routeCost(map, play.route))} so far.` : `Back at ${place}.`);
+    else if (what === 'there') say('You are there already. Tap a junction on your route to change it.');
+    else if (what === 'right') { const at = replay(map, play.route).done.get(id)!; say(map.how === 'bfs' ? `Right. ${place} is ${at.roads === 1 ? 'one road' : `${at.roads} roads`} away.` : `Right. ${place} is ${minutes(at.cost)} from ${placeOf(map, map.start).name}.`, 'good'); }
+    else if (what !== 'same') { say(reasonFor(before, id, what), 'warn'); shake(id); }
+  }
+  function shake(id: string) {
+    const disc = buttons.get(id)?.firstElementChild as HTMLElement | undefined;
+    if (!reduced.matches) disc?.animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], 220);
+  }
+  function showOrder() {
+    const map = puzzle();
+    const found = search(map, map.how);
+    const misses = play.misses ? `, with ${play.misses} ${play.misses === 1 ? 'miss' : 'misses'}` : ' without a miss';
+    finish(true, `Solved${misses}. ${play.route.length} junctions checked${map.how === 'bfs' ? '' : `, ${minutes(found.cost)}`}.`);
+    addRow(NAMES[map.how], found.cost, play.route.length);
+  }
+  function close(road: number) {
+    if (phase !== 'play' || puzzle().kind !== 'close') return;
+    const map = puzzle();
+    const usual = search(map, 'dijkstra').cost;
+    const { play: after, said: what } = closeRoad(play, road);
+    play = after;
+    const { a, b } = map.roads[road];
+    const trip = search(map, 'dijkstra', road).cost;
+    const text = `Without ${placeOf(map, a).name}–${placeOf(map, b).name} the trip takes ${minutes(trip)}${trip > usual ? `, ${trip - usual} more` : ', the same as before'}.`;
+    if (what === 'solved') finish(true, text);
+    else { paint(); audioEngine.playStepSound(0.2); say(`${text} Another road matters more.`, 'warn'); }
+  }
+
+  // ---------------------------------------------------------------- watching a search
+
+  function watch(how: How = puzzle().how) {
+    if (puzzle().kind === 'draw' && !play.arrived) return;
+    stop();
+    const again = watchedBefore();
+    shown = search(puzzle(), how);
+    [phase, step] = ['watch', 0];
+    const last = shown.checks.length;
+    const pace = Math.min(STEP_MS, LONGEST_MS / last);
+    const advance = () => {
+      step++;
+      if (step >= last) { ended(how, again); return; }
+      paint();
+      const { id, cost } = shown!.checks[step - 1];
+      setLabel(said, `${NAMES[how]} checks ${placeOf(puzzle(), id).name}: ${how === 'greedy' ? 'it looks nearest' : minutes(cost)}.`);
+      said.dataset.tone = '';
+      audioEngine.playStepSound(step / last);
+      timer = window.setTimeout(advance, pace);
+    };
+    if (reduced.matches) { step = last; ended(how, again); } else { paint(); timer = window.setTimeout(advance, 160); }
+  }
+  function skip() {
+    if (phase !== 'watch' || !shown) return;
+    stop();
+    step = shown.checks.length;
+    ended(shown.how, watchedBefore());
+  }
+  const watchedBefore = () => rows.childElementCount > 0;
+  function ended(how: How, again: boolean) {
+    const map = puzzle();
+    step = shown!.checks.length;
+    addRow(NAMES[how], shown!.cost, shown!.checks.length);
+    const best = search(map, 'dijkstra').cost;
+    if (again) {
+      phase = 'done';
+      paint();
+      say(`${NAMES[how]}: ${minutes(shown!.cost)}${shown!.cost > best ? `, ${shown!.cost - best} more than the best` : ', the quickest way'}. ${shown!.checks.length} junctions checked.`);
+      return;
+    }
+    const mine = routeCost(map, play.route);
+    finish(mine === best, mine === best ? `You found it: ${minutes(best)}. Nothing is quicker.` : `Your route takes ${minutes(mine)}. The quickest takes ${best}.`);
+    race();
+  }
+  /** Two cars leave together, one on your route and one on the best, and drive at the minutes on the map. */
+  function race() {
+    if (reduced.matches || isBest()) return;
+    const map = puzzle();
+    const best = search(map, 'dijkstra').route;
+    const longest = routeCost(map, play.route);
+    const from = performance.now();
+    const drive = (now: number) => {
+      const gone = Math.max(0, (now - from) / RACE_MS) * longest;
+      [best, play.route].forEach((route, i) => {
+        const [x, y] = alongRoute(map, route, gone);
+        cars[i].setAttribute('cx', x.toFixed(1));
+        cars[i].setAttribute('cy', y.toFixed(1));
+        cars[i].setAttribute('visibility', gone < longest ? 'visible' : 'hidden');
+      });
+      if (gone < longest) frame = requestAnimationFrame(drive);
+    };
+    frame = requestAnimationFrame(drive);
+  }
+  function addRow(name: string, cost: number, checked: number) {
+    [...rows.children].find((row) => row.firstElementChild?.textContent === name)?.remove();
+    const row = document.createElement('tr');
+    const head = html('th', '', name);
+    head.setAttribute('scope', 'row');
+    row.append(head, html('td', '', `${cost}`), html('td', '', String(checked)));
+    rows.append(row);
+  }
+
+  // ---------------------------------------------------------------- input
+
+  const localPoint = (event: { clientX: number; clientY: number }) => { const box = board.getBoundingClientRect(); return { x: event.clientX - box.left, y: event.clientY - box.top, k: box.width / MAP.w }; };
+  const nearestPlace = (event: PointerEvent | MouseEvent, reach: number): Place | null => {
+    const { x, y, k } = localPoint(event);
+    const [near] = puzzle().places.map((place) => ({ place, d: Math.hypot(place.x * k - x, place.y * k - y) })).sort((a, b) => a.d - b.d);
+    return near.d <= reach ? near.place : null;
+  };
+  let drag: { from: string; at: string; moved: boolean } | null = null;
+  board.addEventListener('pointerdown', (event) => {
+    if (phase !== 'play' || puzzle().kind !== 'draw' || event.button !== 0) return;
+    const place = nearestPlace(event, REACH);
+    drag = place ? { from: place.id, at: place.id, moved: false } : null;
+  }, { signal });
+  window.addEventListener('pointermove', (event) => {
+    if (!drag || phase !== 'play') return;
+    const place = nearestPlace(event, REACH * 0.8);
+    if (!place || place.id === drag.at) return;
+    // A drag that starts from a junction you have passed takes the route back to it first.
+    if (!drag.moved && play.route.includes(drag.from) && play.route[play.route.length - 1] !== drag.from) tap(drag.from);
+    drag.moved = true;
+    drag.at = place.id;
+    if (play.route[play.route.length - 2] === place.id || linksFrom(puzzle(), play.route[play.route.length - 1]).some(({ to }) => to === place.id)) tap(place.id);
+  }, { signal });
+  const drop = () => { const ended = drag; drag = null; if (ended?.moved) { board.dataset.dragged = 'true'; setTimeout(() => delete board.dataset.dragged, 0); } };
+  window.addEventListener('pointerup', drop, { signal });
+  window.addEventListener('pointercancel', () => { drag = null; }, { signal });
+  board.addEventListener('click', (event) => {
+    if (board.dataset.dragged) return;
+    const target = event.target as HTMLElement;
+    // A key press on a button has no position; a tap goes to whatever is nearest, not to what is on top.
+    const byKey = event.detail === 0;
+    if (puzzle().kind === 'close') {
+      const chip = target.closest<HTMLElement>('[data-br-road]');
+      if (byKey) { if (chip) close(Number(chip.dataset.brRoad)); return; }
+      const { x, y, k } = localPoint(event);
+      const [near] = puzzle().roads.map((road, i) => ({ i, d: fromRoad(puzzle(), road, x / k, y / k) * k })).sort((a, b) => a.d - b.d);
+      if (near.d <= REACH) close(near.i);
+      return;
+    }
+    const id = byKey ? target.closest<HTMLElement>('[data-br-place]')?.dataset.brPlace : nearestPlace(event, REACH)?.id;
+    if (!id) return;
+    roam(id);
+    tap(id);
+  }, { signal });
+
+  /** Tab reaches the map once; the arrows move between its junctions. */
+  function roam(id: string, focus = false) {
+    for (const [one, button] of buttons) button.tabIndex = one === id ? 0 : -1;
+    if (focus) buttons.get(id)?.focus();
+  }
+  const WAYS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  spots.addEventListener('keydown', (event) => {
+    const id = (event.target as HTMLElement).dataset.brPlace;
+    if (!id || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Backspace' || event.key.toLowerCase() === 'u') { event.preventDefault(); back(); return; }
+    const way = WAYS[event.key];
+    if (!way) return;
+    event.preventDefault();
+    const here = placeOf(puzzle(), id);
+    const [to] = puzzle().places.filter((place) => place.id !== id).map((place) => {
+      const [dx, dy] = [place.x - here.x, place.y - here.y];
+      const [ahead, aside] = [dx * way[0] + dy * way[1], Math.abs(dx * way[1] - dy * way[0])];
+      return { id: place.id, ahead, aside, cost: ahead + 2 * aside };
+    }).filter(({ ahead, aside }) => ahead > 0 && aside < ahead * 1.8).sort((a, b) => a.cost - b.cost);
+    if (to) roam(to.id, true);
+  }, { signal });
+
+  function back() {
+    if (phase !== 'play' || play.route.length < 2 || puzzle().kind !== 'draw') return;
+    play = undo(play);
+    paint();
+    say(play.route.length > 1 ? `${minutes(routeCost(puzzle(), play.route))} so far.` : 'Back at the start.');
+  }
+  go.addEventListener('click', () => {
+    if (phase === 'watch') skip();
+    else if (phase === 'play') watch();
+    else if (isBest()) load(nextMap(), true);
+    else again();
+  }, { signal });
+  /** The same map from the start. It no longer counts as the first go. */
+  function again() { load(puzzle(), true); first = false; }
+  other.addEventListener('click', () => (isBest() ? again() : load(nextMap(), true)), { signal });
+  help.addEventListener('click', () => {
+    if (phase !== 'play' || puzzle().kind !== 'order') return;
+    const [id] = nextChoices(play);
+    play = { ...play, misses: play.misses + 1 };
+    tap(id);
+  }, { signal });
+  undoButton.addEventListener('click', back, { signal });
+  get('restart').addEventListener('click', () => { const fresh = first && phase === 'play' && play.misses === 0; again(); first = fresh; }, { signal });
+  pick.addEventListener('change', () => load(PUZZLES.find(({ id }) => id === pick.value) ?? PUZZLES[0]), { signal });
+  for (const button of host.querySelectorAll<HTMLButtonElement>('[data-br-how]')) button.addEventListener('click', () => { if (phase === 'done') watch(button.dataset.brHow as How); }, { signal });
+  const paintSound = () => { const on = audioEngine.isSoundEnabled(); setButtonLabel(sound, on ? 'Sound on' : 'Sound off'); sound.setAttribute('aria-pressed', String(on)); };
+  sound.addEventListener('click', () => { audioEngine.toggleSound(); paintSound(); }, { signal });
+
+  // ---------------------------------------------------------------- the city explorer
+
+  const cities = get<HTMLDetailsElement>('cities');
+  let explorer: { destroy: () => void } | null = null;
+  let gone = false;
+  const openCities = async () => {
+    if (!cities.open || explorer || gone) return;
+    const { initExplorer } = await import('./bayRouteExplorer');
+    if (!gone && !explorer) explorer = initExplorer(cities);
+  };
+  cities.addEventListener('toggle', () => void openCities(), { signal });
+
+  const query = new URLSearchParams(location.search);
+  const asked = query.get('map');
+  load(PUZZLES.find(({ id }) => id === asked) ?? puzzle());
+  paintSound();
+  void openCities();
+
+  window.__bayRouteInstances = (window.__bayRouteInstances ?? 0) + 1;
+  const api: BayRouteTestApi = {
+    state: () => ({ map: puzzle().id, phase, route: play.route, arrived: play.arrived, done: play.done || phase === 'done', misses: play.misses, closed: play.closed, step, search: shown, solved }),
+    load: (id) => load(PUZZLES.find((one) => one.id === id)!), tap, close, watch: () => watch(), skip,
+    destroy: () => {
+      if (gone) return;
+      gone = true;
+      stop();
+      abort.abort();
+      explorer?.destroy();
+      audioEngine.destroy();
+      delete host.dataset.brReady;
+      window.__bayRouteInstances = Math.max(0, (window.__bayRouteInstances ?? 1) - 1);
+      if (window.__bayRoute === api) delete window.__bayRoute;
+    },
+  };
+  window.__bayRoute = api;
+  return api;
 }

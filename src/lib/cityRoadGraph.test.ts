@@ -6,7 +6,24 @@ import {
   buildFullCityGraphWithEndpoints,
 } from './cityRoadGraph';
 import { runPathfinding } from './pathfinding';
-import { BAYROUTE_TRIPS, BAYROUTE_EXAMPLES } from './bayRouteTeaching';
+import type { BayEdge, BayGraph } from './bayGraph';
+import { BAYROUTE_TRIPS, cityLabels, extraMinutes, tripView } from './bayRouteTrips';
+
+/** A small graph with two-way roads and no distances to guess from. */
+function exampleGraph(points: Array<[string, number, number]>, links: Array<[string, string, number]>): BayGraph {
+  const graph: BayGraph = { nodes: new Map(), adjacency: new Map(), edges: [], heuristicMode: 'zero' };
+  for (const [id, x, y] of points) {
+    graph.nodes.set(id, { id, name: id, city: 'Test', region: 'global', type: 'junction', x, y, lat: y, lng: x });
+    graph.adjacency.set(id, []);
+  }
+  for (const [u, v, weight] of links) {
+    const edge: BayEdge = { u, v, name: `${u}–${v}`, distance: weight, speedLimit: 60, roadType: 'arterial' };
+    graph.edges.push(edge);
+    graph.adjacency.get(u)!.push({ target: v, weight, edge });
+    graph.adjacency.get(v)!.push({ target: u, weight, edge });
+  }
+  return graph;
+}
 
 describe('CityRoadGraph Engine', () => {
   it('builds an interconnected curated road network', () => {
@@ -194,9 +211,11 @@ describe('curated road endpoints', () => {
       expect(result.totalDurationMinutes).toBeGreaterThan(0);
     }
   });
-  it('provides worked teaching examples with independently known optimal costs', () => {
-    const expected = [3, 5, 10];
-    BAYROUTE_EXAMPLES.forEach((example, i) => expect(runPathfinding('bidirectional_a_star', example.graph(), example.startId, example.goalId).totalTimeMinutes).toBe(expected[i]));
+  it('the two-sided search is right about a slow direct road, a dead end and an early meeting', () => {
+    const cost = (graph: BayGraph) => runPathfinding('bidirectional_a_star', graph, 'S', 'T').totalTimeMinutes;
+    expect(cost(exampleGraph([['S', 0, 0], ['A', 1, .7], ['B', 2, .7], ['T', 3, 0]], [['S', 'T', 9], ['S', 'A', 1], ['A', 'B', 1], ['B', 'T', 1]]))).toBe(3);
+    expect(cost({ ...exampleGraph([['S', 0, 0], ['A', 0, 1], ['B', 2, 1], ['T', 2, 0], ['C', .7, .1], ['D', .75, .3]], [['S', 'A', 1], ['A', 'B', 3], ['B', 'T', 1], ['S', 'C', .2], ['C', 'D', .2]]), heuristicMode: 'geodesic' })).toBe(5);
+    expect(cost(exampleGraph([['S', 0, 0], ['A', 1, .8], ['B', .6, -.7], ['C', 1.5, -.7], ['T', 2.5, 0]], [['S', 'A', 5], ['A', 'T', 5], ['S', 'B', 1], ['B', 'C', 1], ['C', 'T', 9]]))).toBe(10);
   });
   it('snaps to a represented junction without adding roads or nodes', () => {
     const graph = buildFullCityRoadGraph();
@@ -208,5 +227,51 @@ describe('curated road endpoints', () => {
   });
   it('rejects cross-region routes instead of inventing transcontinental connectors', () => {
     expect(() => buildFullCityGraphWithEndpoints({ name: 'SF', lat: 37.79, lng: -122.4 }, { name: 'NYC', lat: 40.75, lng: -73.98 })).toThrow(/region/i);
+  });
+});
+
+describe('the city explorer', () => {
+  it('frames the trip, not the whole region, and keeps north up and distances even', () => {
+    for (const trip of BAYROUTE_TRIPS) for (const [width, height] of [[284, 300], [720, 420]]) {
+      const { graph, startId, goalId } = buildFullCityGraphWithEndpoints(trip.start, trip.goal);
+      const route = runPathfinding('dijkstra', graph, startId, goalId).path.map((id) => graph.nodes.get(id)!);
+      const view = tripView(route, width, height);
+      const at = route.map(({ lat, lng }) => ({ x: width / 2 + (lng - view.lng) * view.x, y: height / 2 - (lat - view.lat) * view.y }));
+      for (const { x, y } of at) { expect(x).toBeGreaterThanOrEqual(39); expect(x).toBeLessThanOrEqual(width - 39); expect(y).toBeGreaterThanOrEqual(39); expect(y).toBeLessThanOrEqual(height - 39); }
+      const spread = Math.max(Math.max(...at.map(({ x }) => x)) - Math.min(...at.map(({ x }) => x)) - (width - 80), Math.max(...at.map(({ y }) => y)) - Math.min(...at.map(({ y }) => y)) - (height - 80));
+      expect(Math.abs(spread), trip.id).toBeLessThan(1);
+      expect(view.x / view.y).toBeCloseTo(Math.cos((view.lat * Math.PI) / 180), 6);
+    }
+  });
+  it('writes both names in full, inside the picture and clear of each other', () => {
+    const measure = (text: string) => text.length * 7.4;
+    const ends = (ax: number, ay: number, bx: number, by: number) => [{ text: 'From: SF Ferry Building / Embarcadero', x: ax, y: ay }, { text: 'To: Berkeley', x: bx, y: by }];
+    for (const [width, height] of [[284, 300], [720, 420]]) for (const points of [ends(40, 40, 60, 52), ends(width - 40, height - 40, width - 45, height - 44), ends(width / 2, height / 2, width / 2 + 5, height / 2), ends(40, 40, width - 40, height - 40)]) {
+      const plates = cityLabels(points, width, height, measure);
+      expect(plates).toHaveLength(2);
+      for (const { x, y, w, h } of plates) { expect(x).toBeGreaterThanOrEqual(0); expect(y).toBeGreaterThanOrEqual(0); expect(x + w).toBeLessThanOrEqual(width); expect(y + h).toBeLessThanOrEqual(height); }
+      const [a, b] = plates;
+      expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
+      for (const plate of plates) for (const point of points) expect(point.x > plate.x && point.x < plate.x + plate.w && point.y > plate.y && point.y < plate.y + plate.h).toBe(false);
+      if (width > 300) expect(a.text).toBe(points[0].text);
+      expect(measure(a.text)).toBeLessThanOrEqual(a.w - 16);
+    }
+  });
+  it('puts a name on the side away from the other end, where the route is not', () => {
+    const [low, high] = cityLabels([{ text: 'From: Westminster', x: 60, y: 200 }, { text: 'To: Tower Bridge', x: 230, y: 150 }], 324, 360, (text) => text.length * 7.4);
+    expect(low.y).toBeGreaterThan(200);
+    expect(high.y + high.h).toBeLessThan(150);
+  });
+  it('drops what is in brackets before it cuts a name short', () => {
+    const name = (text: string, width: number) => cityLabels([{ text, x: 100, y: 100 }], width, 300, (words) => words.length * 7.4)[0].text;
+    expect(name('To: University Ave & Oxford St (UC Berkeley Sather Tower / Campanile)', 700)).toBe('To: University Ave & Oxford St (UC Berkeley Sather Tower / Campanile)');
+    expect(name('To: University Ave & Oxford St (UC Berkeley Sather Tower / Campanile)', 324)).toBe('To: University Ave & Oxford St');
+    expect(name('From: A very long name with no brackets in it anywhere', 200)).toMatch(/^From: A very.*…$/);
+  });
+  it('compares exact minutes, and shows a difference that adds up', () => {
+    expect(extraMinutes(9.6, 9.6)).toBe('');
+    expect(extraMinutes(9.94, 9.56)).toBe('+0.3');
+    expect(extraMinutes(9.62, 9.6)).toBe('<0.1');
+    expect(extraMinutes(10.3, 8)).toBe('+2.3');
   });
 });

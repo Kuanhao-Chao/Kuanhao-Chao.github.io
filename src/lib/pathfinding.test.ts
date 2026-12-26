@@ -64,16 +64,15 @@ describe('weighted shortest-path regressions', () => {
 describe('pathfinding algorithm suite', () => {
   const graph = createBayGraph();
 
-  it('contains complete metadata for all 6 algorithms', () => {
-    const algKeys = ['dijkstra', 'a_star', 'bidirectional_a_star', 'greedy', 'bfs', 'dfs'] as const;
-    for (const key of algKeys) {
-      const meta = ALGORITHMS[key];
-      expect(meta).toBeDefined();
-      expect(meta.name.length).toBeGreaterThan(0);
-      expect(meta.timeComplexity.length).toBeGreaterThan(0);
-      expect(meta.spaceComplexity.length).toBeGreaterThan(0);
-      expect(meta.characteristics.length).toBeGreaterThanOrEqual(3);
+  it('names all six searches in short, plain words', () => {
+    expect(Object.keys(ALGORITHMS)).toHaveLength(6);
+    for (const [key, { id, name, description, color }] of Object.entries(ALGORITHMS)) {
+      expect(id).toBe(key);
+      expect(name.length).toBeLessThanOrEqual(14);
+      expect(description).toMatch(/^[A-Z].*\.$/);
+      expect(color).toMatch(/^#[0-9a-f]{6}$/);
     }
+    expect(new Set(Object.values(ALGORITHMS).map(({ color }) => color)).size).toBe(6);
   });
 
   it('verifies Dijkstra finds the optimal route on the Bay Bridge trip', () => {

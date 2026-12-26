@@ -3416,6 +3416,11 @@ use `PageLayout`.
 - **Snake forgives one blocked step** (`docs/snake.md`), so a run ends on the second in a row, and a check that
   steers into a wall has to step twice. Bases, gates and logs all keep clear of the snake by rule, not by luck:
   change a garden's map and the tests say whether it can still be won.
+- **BayRoute's map is SVG with real buttons on top, not a canvas** (`docs/bay-route.md`). `sizesAt` in
+  `src/lib/bayRoute.ts` holds the sizes of names, junctions and numbers, its test proves none of them touch at
+  any width, and `bayRoute.css` has to use the same sizes. The city explorer under it is a separate script,
+  fetched when it is opened. Astro puts a stylesheet that a script imports on the page for every visitor, so
+  Leaflet's is imported with `?url` and linked when a street map is chosen.
 - **A browser can die in the middle of an audit.** Software 3D took Chromium down on GitHub's runner, and a wait
   that swallowed every error read it as a game that did not start. Swallow only a `TimeoutError`.
 - **Proofreader (3D) mixes its colors with the same kit** and draws them flat. Its six buildings are data

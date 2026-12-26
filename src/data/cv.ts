@@ -429,7 +429,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'BayRoute',
     detail:
-      'Offline graph-search teaching lab for inspecting weighted and directed examples, comparing six search algorithms, and exploring curated city graphs with optional basemaps.',
+      'Twelve small road maps: draw the quickest route, watch a search algorithm look for it, then play the search yourself. A city explorer compares six searches on a selection of real roads.',
     url: '/games/bay-route/',
   },
 ];

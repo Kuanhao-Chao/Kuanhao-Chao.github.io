@@ -16,125 +16,35 @@ export type AlgorithmId =
 export interface AlgorithmMetadata {
   id: AlgorithmId;
   name: string;
-  tagline: string;
-  category: 'Optimal' | 'Heuristic' | 'Unweighted' | 'Bidirectional' | 'Exhaustive';
-  timeComplexity: string;
-  spaceComplexity: string;
-  isOptimal: boolean;
-  isComplete: boolean;
   color: string;
   description: string;
-  characteristics: string[];
 }
 
+/** The names are the ones BayRoute's maps use, so that a player meets one word for one idea. */
 export const ALGORITHMS: Record<AlgorithmId, AlgorithmMetadata> = {
   dijkstra: {
-    id: 'dijkstra',
-    name: "Dijkstra's Algorithm",
-    tagline: 'Settle the unsettled node with the lowest accumulated cost',
-    category: 'Optimal',
-    timeComplexity: 'O((V + E) log V)',
-    spaceComplexity: 'O(V)',
-    isOptimal: true,
-    isComplete: true,
-    color: '#0284c7', // Sky Blue
-    description:
-      'Finds a minimum-cost route for non-negative weights by settling the smallest accumulated cost g(n). Search order follows graph costs, not literal geographic circles.',
-    characteristics: [
-      'Optimal shortest travel time',
-      'Non-negative edge weights required',
-      'Min-Heap Priority Queue on cumulative g(n)',
-    ],
+    id: 'dijkstra', name: 'Dijkstra', color: '#0284c7',
+    description: 'Checks the junction with the fewest minutes from the start. Its route is always the quickest.',
   },
   a_star: {
-    id: 'a_star',
-    name: 'A* Search',
-    tagline: 'Goal-directed optimal search guided by admissible Haversine heuristic',
-    category: 'Heuristic',
-    timeComplexity: 'O((V + E) log V)',
-    spaceComplexity: 'O(V)',
-    isOptimal: true,
-    isComplete: true,
-    color: '#10b981', // Emerald
-    description:
-      'Orders the frontier by g(n) + h(n). This implementation scales geographic distance against every represented edge to obtain a consistent lower bound; without useful coordinates h is zero. A heuristic can reduce work, but does not guarantee fewer expansions on every query.',
-    characteristics: [
-      'Mathematically optimal path',
-      'Graph-derived consistent lower bound',
-      'f(n) = g(n) + h(n) evaluation',
-    ],
+    id: 'a_star', name: 'A*', color: '#10b981',
+    description: 'Adds a guess of the minutes left, from the straight-line distance. The guess is never too high, so its route is still the quickest.',
   },
   bidirectional_a_star: {
-    id: 'bidirectional_a_star',
-    name: 'Bidirectional A*',
-    tagline: 'Balanced potentials, reversed edges and a lower-bound stopping rule',
-    category: 'Bidirectional',
-    timeComplexity: 'O((V + E) log V)',
-    spaceComplexity: 'O(V + E)',
-    isOptimal: true,
-    isComplete: true,
-    color: '#8b5cf6', // Violet
-    description:
-      'Searches forward and backward on reversed edges using compatible reduced costs. A meeting supplies an upper bound; optimality requires the combined frontier lower bound to reach it. The first meeting alone is not a valid stopping rule.',
-    characteristics: [
-      'Forward search plus reversed-graph search',
-      'Graph-validated, consistent balanced potentials',
-      'Incumbent route plus lower-bound termination',
-    ],
+    id: 'bidirectional_a_star', name: 'A*, both ends', color: '#8b5cf6',
+    description: 'Runs A* from the start and from the goal. It stops only when no better meeting is possible, so its route is still the quickest.',
   },
   greedy: {
-    id: 'greedy',
-    name: 'Greedy Best-First',
-    tagline: 'Pure heuristic chase always choosing the geographically closest node',
-    category: 'Heuristic',
-    timeComplexity: 'O((V + E) log V)',
-    spaceComplexity: 'O(V)',
-    isOptimal: false,
-    isComplete: true,
-    color: '#f59e0b', // Amber
-    description:
-      'Orders the frontier using only h(n), ignoring the accumulated route cost. It can find a route quickly, but can choose a much more expensive path. With a zero heuristic, ties follow insertion order.',
-    characteristics: [
-      'Does not guarantee minimum cost',
-      'Order depends on the heuristic and ties',
-      'f(n) = h(n) heuristic only',
-    ],
+    id: 'greedy', name: 'Greedy', color: '#f59e0b',
+    description: 'Looks only at the guess of what is left. It often arrives early, but its route can be slower.',
   },
   bfs: {
-    id: 'bfs',
-    name: 'Breadth-First Search (BFS)',
-    tagline: 'Unweighted hop-by-hop exploration ring by ring',
-    category: 'Unweighted',
-    timeComplexity: 'O(V + E)',
-    spaceComplexity: 'O(V)',
-    isOptimal: false, // Not optimal for weighted road distances
-    isComplete: true,
-    color: '#ec4899', // Pink
-    description:
-      'Traverses the graph layer by layer using a FIFO queue. Minimizes the total number of road segment hops, but ignores speed limits and physical mileage, illustrating why weighted search is essential for navigation.',
-    characteristics: [
-      'Minimizes intersection hop count',
-      'Uniform topological rings',
-      'FIFO Queue (unweighted)',
-    ],
+    id: 'bfs', name: 'Fewest roads', color: '#ec4899',
+    description: 'Counts roads and ignores minutes. This is breadth-first search. A trip with few roads can still be slow.',
   },
   dfs: {
-    id: 'dfs',
-    name: 'Depth-First Search (DFS)',
-    tagline: 'Exhaustive branch plunging with backtracking',
-    category: 'Exhaustive',
-    timeComplexity: 'O(V + E)',
-    spaceComplexity: 'O(V)',
-    isOptimal: false,
-    isComplete: true,
-    color: '#ef4444', // Red
-    description:
-      'Follows a branch before backtracking, using a stack and a visited set. It finds a route in a finite reachable graph, but neither minimizes hops nor weighted cost; neighbor order can strongly affect the result.',
-    characteristics: [
-      'No shortest-path guarantee',
-      'LIFO Stack exploration',
-      'Demonstrates unguided tree traversal',
-    ],
+    id: 'dfs', name: 'Depth first', color: '#ef4444',
+    description: 'Follows one road as far as it goes before it tries another. It arrives, but its route can be very long.',
   },
 };
 

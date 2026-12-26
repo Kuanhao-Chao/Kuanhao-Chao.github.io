@@ -60,7 +60,7 @@ const headerSizes = {
   'Phage Defense': 42,
   Tetris: 42,
   'Chinese Chess': 62,
-  BayRoute: 54,
+  BayRoute: 42,
   '100-Floor Descent': 64,
 };
 const browserTypes = { chromium, webkit };
@@ -205,11 +205,7 @@ try {
           assert.equal(action.href, expectedURLs[index]);
           const external = expectedURLs[index].startsWith('https://');
           const expectedAction =
-            expectedNames[index] === 'BayRoute'
-              ? 'Explore'
-              : expectedNames[index] === 'Little Light Below'
-                ? 'View app'
-                : 'Play';
+            expectedNames[index] === 'Little Light Below' ? 'View app' : 'Play';
           assert.equal(action.label, expectedAction);
           assert.ok(action.height >= 44, `${scope}: Touch-friendly action`);
           assert.equal(action.target, external ? '_blank' : null);

@@ -8,6 +8,7 @@ import { newAuditContext } from './lib/builtSiteBrowser.mjs';
 import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
 import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
+import * as bayRoute from './lib/bayRoutePage.mjs';
 import { checkJetpack } from './lib/jetpackPage.mjs';
 import { checkSnake } from './lib/snakePage.mjs';
 import { checkTetris } from './lib/tetrisPage.mjs';
@@ -45,7 +46,7 @@ function selectedBrowsers() {
 const games = [
   { slug: '100-floor-descent', title: '100-Floor Descent', linkName: '100-Floor Descent', query: '?seed=42', global: '__floorDescent', instances: '__floorDescentInstances', canvas: '[data-descent-canvas]', controls: '[data-descent-primary], [data-descent-left], [data-descent-right], [data-descent-pause], [data-descent-retry], [data-descent-sound]', drive: driveFloorDescentUI },
   { slug: 'chinese-chess', title: 'Chinese Chess', linkName: 'Chinese Chess', query: '', global: '__chineseChess', instances: '__chineseChessInstances', canvas: '[data-cc-canvas]', controls: '[data-cc-undo], [data-cc-hint], [data-cc-flip], [data-cc-restart], [data-cc-sound]', drive: driveChineseChess },
-  { slug: 'bay-route', title: 'BayRoute', linkName: 'BayRoute', query: '', global: '__bayRoute', instances: '__bayRouteInstances', canvas: '[data-br-canvas]', controls: '[data-br-run], [data-br-play], [data-br-step], [data-br-reset], [data-br-fit], [data-br-sound]', drive: driveBayRoute },
+  { slug: 'bay-route', title: 'BayRoute', linkName: 'BayRoute', query: '', global: '__bayRoute', instances: '__bayRouteInstances', surface: '[data-br-map]', controls: '[data-br-undo], [data-br-sound], [data-br-restart], [data-br-go], [data-br-pick], [data-br-place]', drive: driveBayRoute },
   { slug: 'minesweeper', title: 'Minesweeper', linkName: 'Minesweeper', query: '', global: '__minesweeper', instances: '__minesweeperInstances', surface: '[data-mine-board]', controls: '[data-mine-face], [data-mine-pause], [data-mine-hint], [data-mine-flag-toggle], [data-mine-sound]', drive: driveMinesweeper },
   { slug: '2048', title: '2048', linkName: '2048', query: '?seed=42', global: '__game2048', instances: '__game2048Instances', surface: '[data-2048-grid]', controls: '[data-2048-undo], [data-2048-pause], [data-2048-restart], [data-2048-sound]', drive: drive2048 },
   {
@@ -669,18 +670,44 @@ async function driveChineseChess(page, scope) {
 }
 
 async function driveBayRoute(page, scope) {
-  await page.locator('[data-br-race]').check();
-  await page.locator('[data-br-run]').click();
-  await page.locator('[data-br-scrubber]').focus(); await page.keyboard.press('End');
-  await expect(scope, () => page.evaluate(() => {
-    const results = window.__bayRoute.state().results;
-    return results.find(result => result.algorithm === 'bfs').totalTimeMinutes === 9 && results.find(result => result.algorithm === 'bidirectional_a_star').totalTimeMinutes === 3;
-  }), 'weighted worked example has incorrect route costs');
-  await page.locator('[data-br-reset]').click(); await page.locator('[data-br-step]').click();
-  await expect(scope, () => page.locator('[data-br-step-count]').textContent().then(text => text.startsWith('1 /')), 'single-step trace control failed');
-  await page.getByText('Local landmark search & optional basemaps', { exact: true }).click();
-  await page.locator('[data-br-provider]').selectOption('local');
-  await page.locator('[data-br-apply-map]').click();
+  const outside = [];
+  const origin = new URL(page.url()).origin;
+  page.on('request', (request) => { if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin) outside.push(request.url()); });
+  await expect(scope, !(await page.evaluate(() => performance.getEntriesByType('resource').some(({ name }) => /bayRouteExplorer|leaflet/i.test(name)))), 'the city explorer was fetched before it was opened');
+  const touching = await bayRoute.crowded(page);
+  await expect(scope, touching.length === 0, `names, junctions or numbers touch: ${touching.slice(0, 4).join('; ')}`);
+
+  // A slow route first: the search has to win, and the map must not count as solved.
+  await bayRoute.open(page, 'direct');
+  await clickControl(page.locator(bayRoute.place('pier')));
+  await clickControl(page.locator('[data-br-go]'));
+  const slow = await bayRoute.skip(page);
+  await expect(scope, slow.phase === 'done' && !slow.solved.direct, 'a slow route counted as solved');
+  await expect(scope, () => page.locator('[data-br-said]').textContent().then((text) => text.includes('9 minutes') && text.includes('6')), 'the result does not compare the two routes');
+
+  // One map of each kind, the first by keyboard.
+  const press = (control) => clickControl(control);
+  const keys = async (control) => { await control.focus(); await page.keyboard.press('Enter'); };
+  for (const [id, by] of [['jam', keys], ['ripple', press], ['one-road', press]]) {
+    const wrong = await bayRoute.solve(page, id, by);
+    await expect(scope, !wrong, wrong);
+  }
+  await bayRoute.open(page, 'a-star');
+  await clickControl(page.locator(bayRoute.place(bayRoute.wrongStep('a-star'))));
+  const missed = await bayRoute.state(page);
+  await expect(scope, missed.misses === 1 && missed.route.length === 1, 'a wrong step was accepted');
+  await clickControl(page.locator('[data-br-help]'));
+  await expect(scope, () => bayRoute.state(page).then(({ route }) => route.length === 2), 'the hint did not check a junction');
+
+  await clickControl(page.locator('[data-br-cities] > summary'));
+  await page.waitForFunction(() => Boolean(window.__bayRouteCities));
+  await clickControl(page.locator('[data-brc-step]'));
+  await expect(scope, () => page.evaluate(() => { const { step, results } = window.__bayRouteCities.state(); return step === 1 && results.length === 5 && results.every(({ found }) => found); }), 'the city explorer did not compare five searches');
+  await page.locator('[data-brc-position]').focus(); await page.keyboard.press('End');
+  await expect(scope, () => page.locator('[data-brc-step-note]').textContent().then((text) => text.startsWith('Done.')), 'the end of a city search is not explained');
+  await clickControl(page.locator('[data-br-cities] > summary'));
+  await expect(scope, outside.length === 0, `requests left the site: ${outside.slice(0, 2)}`);
+  await bayRoute.open(page, 'direct');
 }
 
 async function driveMinesweeper(page, scope) {
@@ -760,7 +787,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     'proofreader-classic': '[data-arcade-primary]',
     'crispr-commander': '[data-game-again]', 'phage-defense': '[data-game-again]',
     'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-game-again]', 'jetpack-joyride': '[data-game-again]', 'dino-run': '[data-game-again]',
-    'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
+    'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-place="mill"]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };
   for (const game of selected.filter(game => actions[game.slug])) {
     const scope = `${browserName}/reduced-motion-storage-denied/${game.slug}`;

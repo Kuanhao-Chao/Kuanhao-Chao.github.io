@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PUZZLES } from '../lib/bayRoute';
 import { sideProjects } from './cv';
 
 describe('side-project catalog', () => {
@@ -60,8 +61,11 @@ describe('side-project catalog', () => {
     expect(new Set(sideProjects.map((game) => game.url)).size).toBe(18);
     for (const project of sideProjects) expect(project.detail.length).toBeGreaterThan(50);
   });
-  it('presents BayRoute as a learning lab rather than a navigation service', () => {
-    expect(sideProjects.find((game) => game.name === 'BayRoute')?.detail).toContain('curated');
-    expect(sideProjects.find((game) => game.name === 'BayRoute')?.detail).toContain('teaching lab');
+  it('presents BayRoute as maps to solve, not as a navigation service', () => {
+    const detail = sideProjects.find((game) => game.name === 'BayRoute')?.detail;
+    expect(PUZZLES).toHaveLength(12);
+    expect(detail).toContain('Twelve small road maps');
+    expect(detail).toContain('a selection of real roads');
+    expect(detail).not.toMatch(/directions|navigat|teaching lab/i);
   });
 });

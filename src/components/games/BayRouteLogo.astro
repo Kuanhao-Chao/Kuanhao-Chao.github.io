@@ -10,27 +10,30 @@ const { size = 64, class: className = '' } = Astro.props;
 <GameIconFrame
   size={size}
   class={`bay-route-logo ${className}`}
-  label="BayRoute — a highlighted path through a weighted graph"
-  accent="#557fa1"
+  label="BayRoute — a small road map by the water, with one route picked out"
+  accent="#a9834b"
 >
-  <path
-    d="M20 70 L28 32 53 19 79 32 79 67 51 81 20 70 47 49 28 32 M47 49 L79 32 M47 49 L79 67 M47 49 L51 81"
-    fill="none"
-    stroke="var(--gi-mid)"
-    stroke-width="3"></path>
-  <path d="M20 70 L47 49 79 32" fill="none" stroke="var(--gi-deep)" stroke-width="8"></path>
-  <path d="M20 70 L47 49 79 32" fill="none" stroke="#d5ae66" stroke-width="4"></path>
-  <g fill="var(--gi-light)" stroke="var(--gi-accent)" stroke-width="2.5">
-    <circle cx="28" cy="32" r="5"></circle><circle cx="53" cy="19" r="5"></circle>
-    <circle cx="79" cy="67" r="5"></circle><circle cx="51" cy="81" r="5"></circle>
-    <circle cx="47" cy="49" r="6"></circle>
+  <path d="M4.8 50 V26 A21.2 21.2 0 0 1 26 4.8 H52 Q42 18 49 30 Q57 42 45 49 Q28 57 4.8 50Z" fill="#8fbddb"></path>
+  <path d="M22 22 q4 -3.5 8 0 t8 0 M16 36 q4 -3.5 8 0 t8 0" fill="none" stroke="#5f9fc8" stroke-width="2.5"></path>
+  <g fill="none">
+    <path
+      d="M22 77 L46 65 L79 79 M46 65 L63 46 L79 79 M63 46 L78 24"
+      stroke="#a08a62"
+      stroke-width="11"></path>
+    <path
+      d="M22 77 L46 65 L79 79 M46 65 L63 46 L79 79 M63 46 L78 24"
+      stroke="#fff"
+      stroke-width="7"></path>
+    <path d="M22 77 L46 65 L63 46 L78 24" stroke="#2c9a62" stroke-width="7"></path>
   </g>
-  <circle cx="20" cy="70" r="8" fill="#7a9c79" stroke="#41674f" stroke-width="2.5"></circle>
-  <circle cx="20" cy="70" r="3" fill="#f2f0da"></circle>
-  <path
-    d="M69 24 Q69 13 79 13 Q89 13 89 24 Q89 30 79 39 Q69 30 69 24Z"
-    fill="var(--gi-accent)"
-    stroke="var(--gi-deep)"
-    stroke-width="2.5"></path>
-  <circle cx="79" cy="23" r="4" fill="var(--gi-light)"></circle>
+  <g fill="#6fa878"><circle cx="24" cy="61" r="5"></circle><circle cx="61" cy="86" r="4"></circle></g>
+  <g fill="#fff" stroke="#6d5a38" stroke-width="2.5">
+    <circle cx="46" cy="65" r="5.5"></circle>
+    <circle cx="63" cy="46" r="5.5"></circle>
+    <circle cx="79" cy="79" r="5.5"></circle>
+  </g>
+  <circle cx="22" cy="77" r="8.5" fill="#17252c" stroke="#fff" stroke-width="2"></circle>
+  <circle cx="22" cy="77" r="2.8" fill="#fff"></circle>
+  <circle cx="78" cy="24" r="11" fill="#17252c" stroke="#fff" stroke-width="2"></circle>
+  <path d="M74 30.5 V17.5 L84 21 L75.5 25.5" fill="#fff"></path>
 </GameIconFrame>
