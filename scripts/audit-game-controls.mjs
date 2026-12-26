@@ -36,8 +36,9 @@ const phones = [[390, 844], [390, 664]];
 const failures = [];
 const check = (scope, ok, message) => { if (!ok) { failures.push(`${scope}: ${message}`); console.error(`[game-controls] FAIL ${scope}: ${message}`); } };
 const status = (page, game) => page.evaluate((api) => window[api].state().status, game.api);
-/** Waits for a run to start: in Firefox a tap can take a quarter of a second to arrive. */
-const starts = (page, game) => page.waitForFunction((api) => window[api].state().status === 'playing', game.api, { timeout: 5000 }).then(() => true, () => false);
+/** Waits for a run to start: a tap can take a quarter of a second in Firefox, and a key four seconds in software 3D. */
+const starts = (page, game) => page.waitForFunction((api) => window[api].state().status === 'playing', game.api, { timeout: 15_000 })
+  .then(() => true, (error) => { if (error.name === 'TimeoutError') return false; throw error; });
 const scrollTop = (page) => page.evaluate(() => Math.round(scrollY));
 
 async function open(context, baseURL, game, query = '?seed=2026') {
@@ -262,6 +263,7 @@ async function auditGame(browser, name, baseURL, game) {
       try { await boardFits(context, baseURL, scope(size.join('×')), game, size); } finally { await context.close(); }
     }
   } catch (error) {
+    if (!browser.isConnected()) throw error;
     failures.push(`${name}/${game.slug}: ${error.stack ?? error}`);
   } finally {
     await desktop.close(); await phone.close();
@@ -288,8 +290,22 @@ try {
     // process, and the 3D game kept another page's scroll from moving for four seconds.
     const queue = [...chosen];
     await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
-      const browser = await engines[name].launch();
-      try { while (queue.length) await auditGame(browser, name, baseURL, queue.shift()); } finally { await browser.close(); }
+      while (queue.length) {
+        const game = queue.shift();
+        // Software 3D takes the whole browser down now and then on GitHub's runner. Ask once more in a new one.
+        for (let tries = 1; ; tries++) {
+          const browser = await engines[name].launch();
+          // Nothing asked of a dead browser ever answers, so its end has to be listened for.
+          const died = new Promise((done, fail) => browser.once('disconnected', () => fail(new Error('the browser crashed'))));
+          died.catch(() => {});
+          try { await Promise.race([auditGame(browser, name, baseURL, game), died]); await Promise.race([browser.close(), died]).catch(() => {}); break; } catch (error) {
+            if (browser.isConnected()) throw error;
+            for (let i = failures.length - 1; i >= 0; i--) if (failures[i].startsWith(`${name}/${game.slug}/`)) failures.splice(i, 1);
+            console.log(`[game-controls] ${name}/${game.slug}: the browser crashed${tries === 1 ? ', asking once more in a new one' : ' again'}`);
+            if (tries === 2) { failures.push(`${name}/${game.slug}: the browser crashed twice`); break; }
+          }
+        }
+      }
     }));
   }));
 } finally { await preview?.stop(); }
