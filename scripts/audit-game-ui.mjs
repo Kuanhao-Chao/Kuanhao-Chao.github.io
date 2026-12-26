@@ -8,7 +8,7 @@ import { newAuditContext } from './lib/builtSiteBrowser.mjs';
 import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
 import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
-import { waitForPageReady, clickControl } from './lib/gameAuditUi.mjs';
+import { centerControl, waitForPageReady, clickControl } from './lib/gameAuditUi.mjs';
 import { checkDinoPauseResume, checkPhagePlacement, checkGenomeKeyboardSteering } from './lib/gameAuditActions.mjs';
 
 const browserTypes = { chromium, webkit, firefox };
@@ -96,11 +96,11 @@ const games = [
     slug: 'crispr-commander',
     title: 'CRISPR Commander',
     linkName: 'CRISPR Commander',
-    query: '',
+    query: '?mission=1&seed=2026&v=3',
     global: '__crisprCommander',
     instances: '__crisprCommanderInstances',
     canvas: '[data-crispr-canvas]',
-    controls: '[data-crispr-pause], [data-crispr-restart], [data-crispr-sound]',
+    controls: '[data-crispr-pause], [data-crispr-restart], [data-crispr-sound], [data-crispr-enzyme], [data-crispr-power]',
     drive: driveCrisprCommander,
   },
   {
@@ -666,58 +666,40 @@ async function driveJetpackJoyride(page, scope, profile) {
 }
 
 async function driveCrisprCommander(page, scope, profile) {
+  const state = () => page.evaluate(() => window.__crisprCommander.state());
   const canvas = page.locator('[data-crispr-canvas]');
   await expect(scope, () => canvas.isVisible(), 'CRISPR canvas is not visible');
-  await page.locator('[data-crispr-start]').click();
-  await expect(scope, () => page.locator('[data-crispr-pause]').isEnabled(), 'Start did not begin CRISPR practice');
+  await clickControl(page.locator('[data-game-again]'));
+  await expect(scope, async () => (await state()).status === 'playing', 'Start did not begin the mission');
 
-  // Switch enzyme to AsCas12a
-  const cas12Btn = page.locator('[data-enzyme="AsCas12a"]');
-  await expect(scope, () => cas12Btn.count().then(count => count === 1), 'Cas12a selector is missing');
-  if (await cas12Btn.count()) {
-    await cas12Btn.click();
-    await expect(
-      scope,
-      () => page.evaluate(() => window.__crisprCommander?.state().activeCas === 'AsCas12a'),
-      'AsCas12a enzyme switch failed'
-    );
+  for (const enzyme of ['AsCas12a', 'SpCas9']) {
+    await clickControl(page.locator(`[data-crispr-enzyme="${enzyme}"]`));
+    await expect(scope, async () => (await state()).enzyme === enzyme, `${enzyme} was not chosen by its button`);
   }
 
-  // Switch enzyme back to SpCas9
-  const cas9Btn = page.locator('[data-enzyme="SpCas9"]');
-  await expect(scope, () => cas9Btn.count().then(count => count === 1), 'Cas9 selector is missing');
-  if (await cas9Btn.count()) {
-    await cas9Btn.click();
-    await expect(
-      scope,
-      () => page.evaluate(() => window.__crisprCommander?.state().activeCas === 'SpCas9'),
-      'SpCas9 enzyme switch failed'
-    );
-  }
-
-  // Slice action across canvas
+  // One real swipe down across the arrows of the first strand to arrive.
+  await page.evaluate(() => { const game = window.__crisprCommander; for (let i = 0; i < 600 && !game.state().targets.some((t) => t.y > 0.3); i++) game.tick(1); });
+  // The buttons above scrolled the page, which can leave the strand behind the menu bar.
+  await centerControl(canvas);
   const box = await canvas.boundingBox();
-  if (box) {
-    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.4);
+  const now = await state();
+  const target = now.targets.filter((t) => t.kind === 'phage').sort((a, b) => b.y - a.y)[0];
+  await expect(scope, async () => Boolean(box && target), 'no phage strand arrived to cut');
+  if (box && target) {
+    const x = box.x + (target.x * now.view.w + 184 / 2 - 48 - 0.15 * 74) * (box.width / now.view.w);
+    const y = box.y + target.y * box.height;
+    await page.mouse.move(x, y - 40);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.4, { steps: 5 });
+    await page.mouse.move(x, y + 45, { steps: 4 });
     await page.mouse.up();
+    await expect(scope, async () => (await state()).score > 0, 'a swipe across the arrows did not cut the strand');
   }
 
-  // Pause / resume
-  const pauseBtn = page.locator('[data-crispr-pause]');
-  await pauseBtn.click();
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__crisprCommander?.state().isPaused === true),
-    'Pause control did not pause CRISPR Commander'
-  );
-  await pauseBtn.click();
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__crisprCommander?.state().isPaused === false),
-    'Pause control did not resume CRISPR Commander'
-  );
+  const pause = page.locator('[data-crispr-pause]');
+  await clickControl(pause);
+  await expect(scope, async () => (await state()).status === 'paused', 'Pause did not pause CRISPR Commander');
+  await clickControl(pause);
+  await expect(scope, async () => (await state()).status === 'playing', 'Pause did not resume CRISPR Commander');
 }
 
 async function drivePhageDefense(page, scope, profile) {
@@ -941,7 +923,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
   const actions = {
     '100-floor-descent': '[data-descent-primary]',
     'proofreader-classic': '[data-arcade-primary]',
-    'crispr-commander': '[data-crispr-start]', 'phage-defense': '[data-phage-next-wave]',
+    'crispr-commander': '[data-game-again]', 'phage-defense': '[data-phage-next-wave]',
     'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-game-again]',
     'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };

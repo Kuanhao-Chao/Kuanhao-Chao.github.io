@@ -86,8 +86,10 @@ export function showFacts(list: HTMLElement | null, facts: readonly Fact[]) {
 
 export interface CardGoal {
   label: string;
-  done: number;
-  target: number;
+  done?: number;
+  target?: number;
+  /** Said instead of "done / target" while the goal is open. */
+  note?: string;
   met: boolean;
 }
 
@@ -105,7 +107,7 @@ export function showGoals(list: HTMLElement | null, goals: readonly CardGoal[]) 
       const count = document.createElement('span');
       row.dataset.met = String(goal.met);
       label.textContent = goal.label;
-      count.textContent = goal.met ? 'Done' : `${goal.done} / ${goal.target}`;
+      count.textContent = goal.met ? 'Done' : (goal.note ?? `${goal.done} / ${goal.target}`);
       row.append(label, count);
       return row;
     })

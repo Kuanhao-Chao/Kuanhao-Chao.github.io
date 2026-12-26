@@ -10,6 +10,8 @@ The classic games should preserve recognizable rules while improving feedback. B
 
 ## 1. CRISPR Commander
 
+The rules changed in December 2026. [crispr-commander.md](crispr-commander.md) describes the game as it is; the sources below still hold.
+
 ### Canonical targeting, orientation, and assumed guides
 
 SpCas9 recognizes a DNA target through guide-RNA complementarity and an adjacent PAM; detecting `NGG` alone is not sequence-specific targeting. Cas12a, originally named Cpf1, uses a T-rich PAM on the other side of the protospacer. These are DNA-targeting systems, not ordinary retroviral-RNA cutters. [Jinek et al. (2012)](https://doi.org/10.1126/science.1225829), [Zetsche et al. (2015)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4638220/).

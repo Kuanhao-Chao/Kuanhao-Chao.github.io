@@ -411,7 +411,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'CRISPR Commander',
     detail:
-      'Arcade DNA-slicing game that introduces canonical Cas9 and Cas12a PAM compatibility in guided practice before sending mixed targets in endless mode.',
+      'Cutting game about how bacteria tell phage DNA from their own: read the PAM, pick Cas9 or Cas12a, and cut, through eight short missions and an endless run.',
     url: '/games/crispr-commander/',
   },
   {

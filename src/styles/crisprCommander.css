@@ -1,328 +1,41 @@
-/**
- * CRISPR Commander Stylesheet
- * Fully harmonized with Calico design tokens for Light and Dark themes
- */
+/* Only what CRISPR Commander adds to the shared game frame: the tray of enzymes and powers under the
+   board. Each enzyme wears the colour of the letter it looks for. */
+.crispr .game-frame { --game-ratio: 1.86; --game-chrome: 16.6rem; }
+.crispr canvas { cursor: crosshair; }
+.crispr-tray { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: .5rem; padding: .45rem; border-top: 1px solid var(--color-rule); }
+.crispr-enzymes, .crispr-powers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; }
+.crispr-tray button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 3.25rem; padding: .2rem .3rem; overflow: hidden; box-sizing: border-box; border: 1px solid var(--color-rule); border-radius: .6rem; background: var(--color-surface); color: var(--color-ink); font-family: var(--font-body); line-height: 1.25; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.crispr-tray strong { font-size: .95rem; white-space: nowrap; }
+.crispr-tray button > span { font-size: .8rem; color: var(--color-muted); white-space: nowrap; }
 
-.crispr, .crispr-game-container {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 880px;
-  width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-.crispr > .game-tools { order: 0; }
-.crispr-header-card { order: 1; }
-.crispr-hud { order: 2; }
-.crispr-board { order: 3; }
-.crispr-lesson { order: 4; margin: 0; padding: .65rem .8rem; border-left: 3px solid var(--color-accent); background: var(--color-surface); font-size: .85rem; }
-.crispr-enzyme-bar { order: 5; }
-.crispr-legacy { order: 6; margin: 0; font-size: .75rem; color: var(--color-muted); }
-.crispr-guide { order: 7; }
-.crispr-controls { flex-wrap: wrap; }
-.crispr-controls select { min-height: 44px; max-width: 180px; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-rule); border-radius: .5rem; }
+.crispr-enzyme[data-crispr-enzyme='SpCas9'] { --hue: #d8892b; }
+.crispr-enzyme[data-crispr-enzyme='AsCas12a'] { --hue: #9a5fc4; }
+.crispr-tray .crispr-enzyme { border-width: 2px; }
+.crispr-tray .crispr-enzyme[aria-pressed='true'] { border-color: var(--hue); background: color-mix(in srgb, var(--hue) 20%, var(--color-surface)); }
+.crispr-enzyme[aria-pressed='true'] span { color: var(--color-ink); }
+/* How long it is still busy. */
+.crispr-enzyme::after { content: ''; position: absolute; inset: auto 0 0; height: 5px; background: var(--color-ink); transform: scaleX(var(--busy, 0)); transform-origin: left; }
+.crispr-enzyme[data-busy='true'] strong { opacity: .55; }
+.crispr-tray .crispr-enzyme[data-blocked='true'] { background: repeating-linear-gradient(135deg, color-mix(in srgb, #d8583f 16%, var(--color-surface)) 0 8px, var(--color-surface) 8px 16px); border-color: #d8583f; }
+.crispr-enzyme[data-blocked='true'] strong { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+.crispr-power[aria-disabled='true'] { opacity: .5; cursor: default; }
+.crispr-tray .crispr-power[data-on='true'] { opacity: 1; border-color: var(--color-accent); }
+.crispr-power::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--color-accent) 24%, transparent); transform: scaleX(var(--left, 0)); transform-origin: left; }
+.crispr-power > * { position: relative; }
+
 @media (max-width: 600px) {
-  .crispr-header-title { font-size: 1rem; }
-  .crispr-board { aspect-ratio: 4 / 5; max-height: 410px; }
-  .crispr-powerups-group { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .crispr-stat-value { font-size: 1rem; }
-  .crispr-hud { padding: .6rem; }
-  .crispr-stats { gap: .6rem; }
+  .crispr .game-frame { --game-ratio: 1; --game-chrome: 19.25rem; }
+  .crispr-tray { grid-template-columns: minmax(0, 1fr); gap: .35rem; padding: .35rem; }
+  .crispr-enzymes, .crispr-powers { gap: .3rem; }
+  .crispr-tray .crispr-power { min-height: 2.85rem; }
+  .crispr-tray .crispr-power strong { font-size: .8rem; }
+  .crispr-tray .crispr-power > span { font-size: .75rem; }
+  .crispr-power[data-crispr-power='both'] .crispr-long { display: none; }
 }
-
-.crispr-header-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
+@media (max-height: 500px) {
+  .crispr .game-frame { --game-ratio: 2.1; --game-chrome: 9.5rem; }
+  .crispr-tray button, .crispr-tray .crispr-power { min-height: 2.75rem; }
 }
-
-.crispr-header-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.crispr-header-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-ink);
-  margin: 0;
-}
-
-.crispr-header-subtitle {
-  font-size: 0.82rem;
-  color: var(--color-muted);
-  margin: 0;
-}
-
-.crispr-hud {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
-}
-
-.crispr-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.crispr-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.crispr-stat-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted);
-}
-
-.crispr-stat-value {
-  font-family: var(--font-mono, monospace);
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--color-ink);
-}
-
-.crispr-combo-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid #f59e0b;
-  color: #f59e0b;
-  font-family: var(--font-mono, monospace);
-  font-size: 0.82rem;
-  font-weight: 700;
-  transition: transform 0.15s ease;
-}
-
-.crispr-combo-badge.active {
-  transform: scale(1.08);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
-}
-
-.crispr-integrity-container {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 140px;
-}
-
-.crispr-integrity-bar {
-  height: 10px;
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 999px;
-  overflow: hidden;
-  border: 1px solid var(--color-rule);
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .crispr-integrity-bar {
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.crispr-integrity-fill {
-  height: 100%;
-  width: 100%;
-  background: #10b981;
-  transition: width 0.2s ease, background-color 0.2s ease;
-}
-
-.crispr-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.crispr-btn {
-  min-height: 44px;
-  padding: 0.45rem 0.95rem;
-  font-size: var(--fs-small, 0.85rem);
-  font-weight: 600;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-  box-sizing: border-box;
-}
-
-.crispr-btn:hover:not(:disabled) {
-  background: var(--color-accent);
-  color: var(--color-on-accent, #ffffff);
-  border-color: var(--color-accent);
-}
-
-.crispr-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.crispr-enzyme-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-}
-
-.crispr-enzyme-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.crispr-enzyme-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted);
-  margin-right: 4px;
-}
-
-.crispr-enzyme-btn {
-  min-height: 44px;
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0.35rem 0.75rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-bg);
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.crispr-enzyme-btn .enzyme-pam {
-  font-family: var(--font-mono, monospace);
-  font-size: 0.7rem;
-  color: var(--color-muted);
-}
-
-.crispr-enzyme-btn:hover:not(:disabled) {
-  border-color: var(--color-accent);
-}
-
-.crispr-enzyme-btn.active {
-  border-color: var(--color-accent);
-  background: rgba(var(--rgb-accent), 0.12);
-  color: var(--color-accent);
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .crispr-enzyme-btn.active {
-  background: rgba(var(--rgb-accent), 0.18);
-  color: var(--color-accent);
-}
-
-.crispr-powerups-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.crispr-powerup-btn {
-  min-height: 44px;
-  padding: 0.35rem 0.75rem;
-  font-size: 0.78rem;
-  font-family: var(--font-mono, monospace);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-bg);
-  color: var(--color-ink);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: all 0.15s ease;
-}
-
-.crispr-powerup-btn:hover:not(:disabled) {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.12);
-}
-
-.crispr-powerup-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.crispr-board {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  max-width: 880px;
-  max-height: 550px;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg, 12px);
-  overflow: hidden;
-  background: var(--color-surface);
-  user-select: none;
-  box-sizing: border-box;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-}
-
-.crispr-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-}
-
-.crispr-guide {
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
-}
-
-.crispr-guide h3 {
-  font-size: 1.05rem;
-  margin-bottom: var(--space-2);
-  color: var(--color-ink);
-}
-
-.crispr-guide p,
-.crispr-guide li {
-  font-size: 0.88rem;
-  color: var(--color-muted);
-  line-height: 1.5;
-}
-
-.crispr-guide strong {
-  color: var(--color-ink);
-}
+.crispr.game-focus-view > .game-frame { --game-chrome: 13.6rem; }
+@media (max-width: 600px) { .crispr.game-focus-view > .game-frame { --game-ratio: .82; --game-chrome: 17rem; } }

@@ -132,7 +132,7 @@ export const pageLastModified = new Map([
   ['/games/2048/', '2026-10-13'],
   ['/games/bay-route/', '2026-10-13'],
   ['/games/chinese-chess/', '2026-12-09'],
-  ['/games/crispr-commander/', '2026-10-13'],
+  ['/games/crispr-commander/', '2026-12-25'],
   ['/games/dino-run/', '2026-12-24'],
   ['/games/genome-jumper/', '2026-12-24'],
   ['/games/jetpack-joyride/', '2026-12-23'],

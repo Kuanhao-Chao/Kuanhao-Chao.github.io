@@ -56,6 +56,7 @@ const headerSizes = {
   'Proofreader Classic': 42,
   Snake: 42,
   'Jetpack Joyride': 42,
+  'CRISPR Commander': 42,
   'Chinese Chess': 62,
   BayRoute: 54,
   '100-Floor Descent': 64,

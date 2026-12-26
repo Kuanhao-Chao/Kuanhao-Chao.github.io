@@ -161,7 +161,7 @@ for (const game of [
       await page.goto(`/games/${game.slug}/?seed=2026`);
       await page.waitForFunction(name => Boolean(window[name]), game.api);
       await waitForPageReady(page);
-      await clickControl(page.locator(`[data-${game.control}-${game.control === 'crispr' ? 'start' : 'restart'}]`));
+      await clickControl(page.locator(`[data-${game.control}-restart]`));
       const pause = page.locator(`[data-${game.control}-pause]`);
       await pause.click({ delay: 250 });
       assert.equal(await pause.textContent(), 'Resume', 'Held Pause press was swallowed during HUD refresh');
