@@ -206,6 +206,30 @@ async function boardFits(context, baseURL, scope, game, [width, height]) {
   await page.close();
 }
 
+/** The smallest windows a phone has, upright and on its side. */
+const smallest = [[320, 568], [375, 553], [568, 320], [664, 390]];
+
+/** A card in front of a small board must still show all of its main button, before a game and after one. */
+async function cardFits(context, baseURL, scope, game) {
+  const page = await open(context, baseURL, game);
+  const cut = () => page.evaluate(() => {
+    const overlay = document.querySelector('.game-overlay:not([hidden])');
+    if (!overlay) return null;
+    const board = overlay.getBoundingClientRect();
+    return [...overlay.querySelectorAll('h2, [data-game-again]')].filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top < board.top || box.bottom > board.bottom;
+    }).map((el) => el.textContent.trim());
+  });
+  for (const [when, prepare] of [['ready', async () => {}], ['result', () => endRun(page, game)]]) {
+    await prepare();
+    const seen = await cut();
+    if (seen) check(scope, !seen.length, `the ${when} card is cut off: ${seen.join(', ')}`);
+    else if (when === 'result') check(scope, false, 'no result is shown');
+  }
+  await page.close();
+}
+
 async function auditGame(browser, name, baseURL, game) {
   const desktop = await newAuditContext(browser, { baseURL, viewport: { width: 1440, height: 900 } });
   const phone = await newAuditContext(browser, { baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, ...(name === 'firefox' ? {} : { isMobile: true }) });
@@ -224,6 +248,11 @@ async function auditGame(browser, name, baseURL, game) {
     await focusAfterRestart(desktop, baseURL, scope('restart'), game);
     await focusAfterRestart(phone, baseURL, scope('phone, restart'), game);
     await tapAfterLosing(phone, baseURL, scope('phone, after losing'), game);
+    // The games on the shared card (the older ones still bring their own).
+    if (game.goals) for (const [width, height] of smallest) {
+      const context = await newAuditContext(browser, { baseURL, viewport: { width, height }, hasTouch: true, ...(name === 'firefox' ? {} : { isMobile: true }) });
+      try { await cardFits(context, baseURL, scope(`${width}×${height}, card`), game); } finally { await context.close(); }
+    }
     for (const [size, touch] of [...desktops.map((s) => [s, false]), ...phones.map((s) => [s, true])]) {
       const context = await newAuditContext(browser, { baseURL, viewport: { width: size[0], height: size[1] }, hasTouch: touch });
       try { await boardFits(context, baseURL, scope(size.join('×')), game, size); } finally { await context.close(); }

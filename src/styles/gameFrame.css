@@ -40,7 +40,7 @@
 .game-stage > canvas:focus-visible { outline: none; }
 .game-frame:has(.game-stage > canvas:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
-.game-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; overflow: auto; padding: .6rem; background: color-mix(in srgb, var(--color-bg) 45%, transparent); }
+.game-overlay { container: game-card / size; position: absolute; inset: 0; z-index: 4; display: grid; place-items: safe center; overflow: auto; padding: .6rem; background: color-mix(in srgb, var(--color-bg) 45%, transparent); }
 .game-card { width: min(100%, 23rem); padding: 1rem 1.15rem 1.1rem; box-sizing: border-box; border: 1px solid var(--color-rule); border-radius: .8rem; background: var(--color-surface); color: var(--color-ink); text-align: center; }
 .game-card h2 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
 .game-card p { margin: .35rem 0 0; font-size: .9rem; line-height: 1.45; }
@@ -147,4 +147,18 @@
     .game-facts { gap: .9rem; }
     .game-facts dd { font-size: 1rem; }
   }
+}
+/* A small board: the card gives up its extras, one step at a time, before its button is cut off. */
+@container game-card (max-height: 19rem) {
+  .game-card { padding: .5rem .8rem .6rem; }
+  .game-card h2 { font-size: 1.1rem; }
+  .game-card p { margin-top: .15rem; line-height: 1.35; }
+  .game-facts { margin-top: .25rem; }
+  .game-facts dd { font-size: 1rem; }
+  .game-goals { margin-top: .35rem; }
+  .game-card-actions { margin-top: .45rem; }
+  .game-card .game-tip, .game-card .game-keys { display: none; }
+}
+@container game-card (max-height: 13rem) {
+  .game-goals { display: none; }
 }

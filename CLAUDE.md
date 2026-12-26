@@ -24,7 +24,7 @@ Astro 7 static site for the personal academic website `khchao.com` (Kuan-Hao Cha
 - `npm run audit:phone` — the phone sizes, in Chromium and WebKit after a build (`scripts/audit-phone-ui.mjs`, about 15 seconds): how soon each page's content starts, row heights, and at 320, 360, 390 and 430px no sideways overflow, no cut-off text, no text under 12px, no button under 44px and no field an iPhone would zoom into. It also checks that desktop and print keep their sizes. `PHONE_UI_BASE_URL`, `PHONE_UI_BROWSERS` and `PHONE_UI_ROUTES` narrow it.
 - `npm run audit:security` — static scan (`scripts/audit-security.mjs`) over `src/`, `public/`, `scripts/`, `.github/`, and config files for `target="_blank"` without `rel=noopener`, plain-`http://` links, hardcoded secrets, unsanitized `set:html`/`innerHTML` sinks (outside an allowlist), iframe issues, privacy leaks, missing `noindex` on invite pages, and `javascript:`/`data:` protocol usage. `npm run audit:security:live` additionally fetches the live site to check response headers.
 - `npm run audit:analytics` — who Cloudflare Web Analytics counts, in Chromium and WebKit, after a build. It serves `dist/` as `https://khchao.com` inside the browser, runs Cloudflare's real script and answers for its collector, so nothing reaches the real numbers.
-- `npm run audit:game-controls` — how the games start, end and take the keyboard, and whether each board fits the first screen, in Chromium and WebKit after a build. See *The browser games*.
+- `npm run audit:game-controls` — how the games start, end and take the keyboard, whether each board fits the first screen, and whether a card shows all of its button on the smallest phones, in Chromium and WebKit after a build. See *The browser games*.
 - `npm run watch:live` — is the published site up, and is anything about to lapse. `live-watch.yml` runs it every Monday; `WATCH_SITE=<address>` is how to see it fail.
 - `npm run preview` — serve the built site.
 
@@ -3377,6 +3377,9 @@ Tetris and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyri
   something above the board and `--game-chrome` has to grow with it, or the board slides off the bottom.
   The bar follows the *board's* width (a container query), because a tall board on a laptop is as narrow
   as a phone.
+- **The card follows the board's height.** `.game-overlay` is a size container: on a board under 19rem tall
+  the card drops its hint, and under 13rem its goals, so the button is never cut off. The published games
+  hid part of Start and Try again on an iPhone SE until the audit measured cards at 320×568 and 375×553.
 - **A result answers to Enter, Space or its own button, 0.6 s after the run ends, and to nothing else.**
   `restartsRun` in `gameInput.ts` is the rule and `holdAnswers` in `gameCard.ts` holds the buttons. Before
   it, the key a player was still pressing when they lost started the next run and the score was never seen.
