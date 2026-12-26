@@ -36,6 +36,8 @@ const phones = [[390, 844], [390, 664]];
 const failures = [];
 const check = (scope, ok, message) => { if (!ok) { failures.push(`${scope}: ${message}`); console.error(`[game-controls] FAIL ${scope}: ${message}`); } };
 const status = (page, game) => page.evaluate((api) => window[api].state().status, game.api);
+/** Waits for a run to start: in Firefox a tap can take a quarter of a second to arrive. */
+const starts = (page, game) => page.waitForFunction((api) => window[api].state().status === 'playing', game.api, { timeout: 5000 }).then(() => true, () => false);
 const scrollTop = (page) => page.evaluate(() => Math.round(scrollY));
 
 async function open(context, baseURL, game, query = '?seed=2026') {
@@ -96,7 +98,7 @@ async function arrival(context, baseURL, scope, game) {
   await page.waitForTimeout(120);
   check(scope, await scrollTop(page) === top, `${JSON.stringify(game.start)} on arrival scrolled the page`);
   if (game.turnBased) check(scope, before !== await page.evaluate((api) => JSON.stringify(window[api].state()), game.api), 'the arrow keys did not make a move');
-  else check(scope, await status(page, game) === 'playing', `${JSON.stringify(game.start)} on arrival did not start the game`);
+  else check(scope, await starts(page, game), `${JSON.stringify(game.start)} on arrival did not start the game`);
   await page.close();
 }
 
@@ -151,8 +153,7 @@ async function afterLosing(context, baseURL, scope, game) {
     check(scope, await status(page, game) === 'over', `${key} after losing started a new run`);
   }
   await page.keyboard.press('Space');
-  await page.waitForTimeout(60);
-  check(scope, await status(page, game) === 'playing', 'Space does not start another run once the result has been shown');
+  check(scope, await starts(page, game), 'Space does not start another run once the result has been shown');
   await page.close();
 }
 
@@ -167,8 +168,7 @@ async function tapAfterLosing(context, baseURL, scope, game) {
   check(scope, await status(page, game) === 'over', 'a steering tap on the board after losing started a new run');
   await page.locator('[data-game-again]:visible, [data-arcade-primary]:visible').first().tap({ timeout: 20_000 })
     .catch(() => check(scope, false, 'the result has no Play again button'));
-  await page.waitForTimeout(60);
-  check(scope, await status(page, game) === 'playing', 'Play again did not start a run');
+  check(scope, await starts(page, game), 'Play again did not start a run');
   await page.close();
 }
 
@@ -207,7 +207,7 @@ async function boardFits(context, baseURL, scope, game, [width, height]) {
 }
 
 /** The smallest windows a phone has, upright and on its side. */
-const smallest = [[320, 568], [375, 553], [568, 320], [664, 390]];
+const smallest = [[320, 568], [360, 640], [375, 553], [390, 664], [568, 320], [664, 390]];
 
 /** A card in front of a small board must still show all of its main button, before a game and after one. */
 async function cardFits(context, baseURL, scope, game) {
@@ -216,16 +216,20 @@ async function cardFits(context, baseURL, scope, game) {
     const overlay = document.querySelector('.game-overlay:not([hidden])');
     if (!overlay) return null;
     const board = overlay.getBoundingClientRect();
-    return [...overlay.querySelectorAll('h2, [data-game-again]')].filter((el) => {
+    const cut = [...overlay.querySelectorAll('h2, [data-game-again]')].filter((el) => {
       const box = el.getBoundingClientRect();
       return box.top < board.top || box.bottom > board.bottom;
     }).map((el) => el.textContent.trim());
+    const card = overlay.querySelector('.game-card')?.getBoundingClientRect().height ?? 0;
+    return { cut, room: Math.round(board.height - 2 * parseFloat(getComputedStyle(overlay).paddingTop) - card) };
   });
   for (const [when, prepare] of [['ready', async () => {}], ['result', () => endRun(page, game)]]) {
     await prepare();
     const seen = await cut();
-    if (seen) check(scope, !seen.length, `the ${when} card is cut off: ${seen.join(', ')}`);
+    if (seen) check(scope, !seen.cut.length, `the ${when} card is cut off: ${seen.cut.join(', ')}`);
     else if (when === 'result') check(scope, false, 'no result is shown');
+    // Another computer's fonts can be a little taller than these.
+    if (seen && when === 'result') check(scope, seen.room >= 6, `the result fills its board, with ${seen.room}px to spare`);
   }
   await page.close();
 }

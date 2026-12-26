@@ -148,8 +148,9 @@
     .game-facts dd { font-size: 1rem; }
   }
 }
-/* A small board: the card gives up its extras, one step at a time, before its button is cut off. */
-@container game-card (max-height: 19rem) {
+/* A small board: the card gives up its extras, one step at a time, before its button is cut off. The first
+   step only takes space, so that a font a little taller than ours still fits. */
+@container game-card (max-height: 20.5rem) {
   .game-card { padding: .5rem .8rem .6rem; }
   .game-card h2 { font-size: 1.1rem; }
   .game-card p { margin-top: .15rem; line-height: 1.35; }
@@ -157,8 +158,20 @@
   .game-facts dd { font-size: 1rem; }
   .game-goals { margin-top: .35rem; }
   .game-card-actions { margin-top: .45rem; }
+}
+@container game-card (max-height: 19rem) {
   .game-card .game-tip, .game-card .game-keys { display: none; }
+}
+@container game-card (max-height: 17rem) {
+  .game-goals { gap: .1rem; }
+  .game-goals li { padding-block: 0; }
 }
 @container game-card (max-height: 13rem) {
   .game-goals { display: none; }
+}
+@container game-card (max-height: 12rem) {
+  .game-card { padding: .3rem .4rem .35rem; }
+  .game-facts { gap: .5rem; margin-top: .15rem; }
+  .game-facts dd { font-size: .9rem; white-space: nowrap; }
+  .game-card-actions { margin-top: .3rem; }
 }
