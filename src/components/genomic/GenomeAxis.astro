@@ -122,6 +122,12 @@
     }
   }
 
+  /* The drawing beside the title is the page's one movement. */
+  :global(html[data-background-scene='diffusion']) .gaxis::after,
+  :global(html[data-background-scene='diffusion']) .gax-junction {
+    animation: none;
+  }
+
   /* Only the ruler: the genes on it would push every page down. */
   @media screen and (max-width: 640px) {
     .gaxis {

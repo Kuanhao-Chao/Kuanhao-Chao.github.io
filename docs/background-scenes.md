@@ -6,7 +6,7 @@ October 2026 update: the default final form is now the published Rap1 sequence l
 
 Open **Appearance** (the theme icon in the header), then **Background**:
 
-- **Diffusion** is the default since December 2026. Fine dust beside the homepage portrait settles into a double helix, a chromosome, a cell, a neural network and a signal track, in a 45-second loop. It belongs to the opening screen and scrolls away with it. Every other page stays plain. See [Diffusion](#diffusion).
+- **Diffusion** is the default since December 2026. Fine dust beside the homepage portrait settles into a double helix, a chromosome, a cell, a neural network and a signal track, in a 45-second loop. It belongs to the opening screen and scrolls away with it. The other pages have one small drawing beside the title, in the same dust, that draws itself once and rests. See [Diffusion](#diffusion) and [The drawing beside each title](#the-drawing-beside-each-title).
 - **Sequence → Function** was the default from October to December 2026. It follows DNA → RNA splicing → folded protein → cell → splice-aware expression → neural model → Rap1 DNA motif (or the remembered attention alternate). Homepage scrolling guides the seven-form story, with slow motion within settled forms; ordinary content pages show a quiet cell. Its explorer offers animated form buttons, a keyboard-operable scrubber, structure labels, pointer nudges, playback, single step, and reset. It was called Genome → Cell until October 2026; its stored scene id is still `morph`.
 - **Cells** is the living-cell simulation and the homepage DNA ribbon, as before: select it and it stays selected.
 - **Off** hides decorative backgrounds, including the hero ribbon. It is an accessibility control, not an animation.
@@ -95,6 +95,34 @@ The scene has to stay quieter than the words next to it. At rest it covers at mo
 - **Nothing is downloaded** for a visitor who chose another scene.
 
 The Pause button under the photo is a shortcut for Motion in Appearance. It goes back to Ambient or Calm, whichever was last playing.
+
+### The drawing beside each title
+
+With Diffusion chosen, each section has its own drawing in the space beside the page's title (December 2026, the owner's picks from drafts). It draws itself once in 4 seconds and then rests, so the page needs no pause button for it.
+
+| Section | Drawing | What it shows |
+| ------- | ------- | ------------- |
+| Research | `research` | A helix that turns into a signal track: from sequence to function |
+| Publications | `motif` | The Rap1 binding motif, each letter as tall as JASPAR MA0359.3 has it |
+| Software | `open` | Nucleosomes in a row. One side packs together, and the other opens |
+| Posts | `fork` | DNA being copied. Each copy keeps one old strand and gains a new one, in copper |
+| Papers | `citations` | Papers from left to right in time, each citing older ones |
+| Deep Dives | `manhattan` | A genome-wide association plot |
+| Teaching | `network` | A small neural network |
+| Algorithms | `paths` | Several genomes as paths through one graph |
+| Talks, Reports | `signal` | A signal track with a few clean peaks |
+| News | `chromosome` | A chromosome of two copies |
+| Every other page | `helix` | A double helix |
+
+Only the Rap1 letters are real data. The rest are illustrations with invented sizes and numbers, and nothing on the page says otherwise. The DNA goes round each nucleosome 1.65 times, as on the homepage, and nothing sits on the open stretch.
+
+- `src/lib/titleArt.ts` holds the drawings as pure functions of a box and the time. `src/scripts/titleArt.ts` finds the room and draws. `src/components/TitleArt.astro` is in `BaseLayout`, and it loads the script when the browser is idle and only with Diffusion chosen.
+- **It takes no room in the layout.** `findRoom` measures the words near the title and uses what is free: a large box beside the introduction, or one row beside the title on a phone. Where there is too little room, or something else stands there, there is no drawing. Articles have one only from 1180px on.
+- **Software has shorter lines in its introduction** (`wideArt` on `PageLayout`), so its drawing is larger.
+- **The ruler under the title stops moving**, so that a page has one movement.
+- Pages with art of their own have none: the homepage, the games, Sonic Genome and the bare pages (`SECTIONS`). Print, Off, Cells and Sequence → Function have none either. Paused and reduced motion show the finished drawing.
+
+`npm run audit:title-art` checks it after a build, in Chromium and WebKit, in about a minute: sixteen pages at five widths, its distance from every word, that it plays once and stops, all six themes, and the settings above. It is local only.
 
 ### Checks
 

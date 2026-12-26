@@ -8,6 +8,7 @@ import SiteBackground from '../components/SiteBackground.astro';
 import ReadingProgress from '../components/ReadingProgress.astro';
 import PageScan from '../components/PageScan.astro';
 import CommandPalette from '../components/CommandPalette.astro';
+import TitleArt from '../components/TitleArt.astro';
 import { ClientRouter } from 'astro:transitions';
 import type { BreadcrumbItem } from '../lib/breadcrumbs';
 import type { ScholarMeta } from '../lib/scholar';
@@ -357,6 +358,7 @@ const resolvedBreadcrumbs = breadcrumbs !== undefined ? breadcrumbs : bare ? fal
     <main id="main" class:list={[bare && 'main--bare']}>
       <slot />
     </main>
+    {!bare && <TitleArt />}
     {!bare && <Footer />}
     <script>
       import { prefersReducedMotion, onVisible } from '../scripts/motion';

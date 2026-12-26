@@ -100,6 +100,7 @@ it fails, and pauses the schedule after 60 days without activity in the reposito
 For the fifteen-game listing and shared illustrated icons alone, run
 `npm run audit:software` after a build (Chromium/WebKit at 320, 390, and 1440 px).
 For the homepage's opening screen and its Diffusion background, run `npm run audit:hero` after a build.
+For the small drawing beside each page's title, run `npm run audit:title-art` after a build.
 For how the pages fit a phone (text and button sizes, how soon the content starts, nothing cut off),
 run `npm run audit:phone` after a build.
 For what a page downloads before anyone touches it, run `npm run audit:load` after a build.

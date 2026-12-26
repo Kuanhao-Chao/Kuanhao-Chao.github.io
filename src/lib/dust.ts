@@ -1,4 +1,4 @@
-/** The dust's colours, its signal track, and chance that is the same on every visit. */
+/** What the homepage's dust and the page art beside the titles share: colours, letters, signal and chance. */
 
 /** Shares of the three greens and the copper. */
 export const SHADES = [0.44, 0.32, 0.21, 0.03] as const;
@@ -28,6 +28,34 @@ export function random(seed: number): () => number {
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The four bases as pen strokes in a box one high and centred on x = 0. */
+const curve = (from: number, to: number): [number, number][] =>
+  Array.from({ length: 25 }, (_, i) => {
+    const a = from + ((to - from) * i) / 24;
+    return [0.34 * Math.cos(a), 0.5 * Math.sin(a)];
+  });
+export const STROKES: Record<string, [number, number][][]> = {
+  A: [[[-0.36, 0.5], [0, -0.5], [0.36, 0.5]], [[-0.23, 0.18], [0.23, 0.18]]],
+  C: [curve(-0.85, 0.85 - 2 * Math.PI)],
+  G: [[...curve(-0.85, 0.1 - 2 * Math.PI), [0.34, 0.06], [0.08, 0.06]]],
+  T: [[[-0.36, -0.46], [0.36, -0.46]], [[0, -0.46], [0, 0.5]]],
+};
+
+/** Straight lines through the points, at an even speed. */
+export function polyline(points: readonly (readonly [number, number])[]): (u: number) => [number, number] {
+  const sum = [0];
+  for (let i = 1; i < points.length; i++)
+    sum.push(sum[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  return (u) => {
+    const want = Math.max(0, Math.min(1, u)) * sum[sum.length - 1];
+    let i = 1;
+    while (i < points.length - 1 && sum[i] < want) i++;
+    const t = (want - sum[i - 1]) / (sum[i] - sum[i - 1] || 1);
+    const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
+    return [ax + (bx - ax) * t, ay + (by - ay) * t];
   };
 }
 

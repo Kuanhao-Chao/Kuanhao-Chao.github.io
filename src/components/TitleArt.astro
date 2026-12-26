@@ -1,0 +1,40 @@
+---
+/**
+ * The small drawing beside a page's title, one per section: `src/lib/titleArt.ts` has the drawings and
+ * `src/scripts/titleArt.ts` finds the room for one. It belongs to the Diffusion scene, like the dust on
+ * the homepage. It arrives after the page's own words and scripts, and takes no room in the layout.
+ */
+---
+<canvas class="title-art" data-title-art aria-hidden="true" hidden></canvas>
+
+<style>
+  .title-art {
+    position: absolute;
+    pointer-events: none;
+  }
+  .title-art[hidden],
+  :global(html:not([data-background-scene='diffusion'])) .title-art {
+    display: none;
+  }
+  @media print {
+    .title-art {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const later = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
+  const load = () => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-title-art]');
+    if (!canvas || canvas.dataset.titleArt || document.documentElement.dataset.backgroundScene !== 'diffusion') return;
+    canvas.dataset.titleArt = 'on';
+    later(async () => {
+      const { mountTitleArt } = await import('../scripts/titleArt');
+      if (canvas.isConnected) mountTitleArt(canvas);
+    });
+  };
+  document.addEventListener('astro:page-load', load);
+  // A visitor who comes back to this background gets the drawing then.
+  document.addEventListener('khc:background-change', load);
+</script>

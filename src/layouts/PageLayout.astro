@@ -22,6 +22,8 @@ interface Props {
   compact?: boolean;
   /** One of the eight main pages, set a step larger than the rest (see `.page-roomy` in global.css). */
   roomy?: boolean;
+  /** Shorter lines in the introduction, so that the drawing beside it is large. */
+  wideArt?: boolean;
 }
 const {
   title,
@@ -41,6 +43,7 @@ const {
   noindex = false,
   compact = false,
   roomy = false,
+  wideArt = false,
 } = Astro.props;
 ---
 <BaseLayout
@@ -57,7 +60,7 @@ const {
   extraLd={extraLd}
   noindex={noindex}
 >
-  <header class:list={['page-head', compact && 'page-head--compact', roomy && 'page-roomy']}>
+  <header class:list={['page-head', compact && 'page-head--compact', roomy && 'page-roomy', wideArt && 'page-head--wide-art']}>
     <div class:list={['container', width === 'narrow' && 'container--narrow']}>
       {eyebrow && <p class="eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>
@@ -85,6 +88,12 @@ const {
     margin-top: 1.25rem;
     max-width: var(--measure);
     color: var(--color-muted);
+  }
+  @media screen and (min-width: 900px) {
+    /* 310px for the drawing and the space beside it (src/scripts/titleArt.ts). */
+    .page-head--wide-art .page-lead {
+      max-width: min(var(--measure), 100% - 340px);
+    }
   }
   .container--narrow {
     max-width: var(--container-narrow);
