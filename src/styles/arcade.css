@@ -16,9 +16,6 @@
 .arcade > .game-frame {
   --game-ratio: 1.3333;
 }
-.arcade--snake > .game-frame {
-  --game-ratio: 1;
-}
 .arcade [hidden] {
   display: none !important;
 }
@@ -218,33 +215,6 @@
   color: var(--color-muted);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-.arcade-dpad {
-  display: grid;
-  grid-template-columns: repeat(3, 56px);
-  grid-template-rows: repeat(2, 48px);
-  gap: 5px;
-  justify-content: center;
-}
-.arcade-dpad button {
-  touch-action: manipulation;
-  font-size: 1.2rem;
-  padding: 0.25rem;
-}
-.arcade-dpad [data-snake-dir='up'] {
-  grid-column: 2;
-}
-.arcade-dpad [data-snake-dir='left'] {
-  grid-column: 1;
-  grid-row: 2;
-}
-.arcade-dpad [data-snake-dir='down'] {
-  grid-column: 2;
-  grid-row: 2;
-}
-.arcade-dpad [data-snake-dir='right'] {
-  grid-column: 3;
-  grid-row: 2;
 }
 .arcade.game-focus-view {
   align-content: safe center;

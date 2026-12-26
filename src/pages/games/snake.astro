@@ -1,82 +1,142 @@
 ---
-import ArcadeShell from '../../components/games/ArcadeShell.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
+import GameCard from '../../components/games/GameCard.astro';
+import GameTools from '../../components/games/GameTools.astro';
 import SnakeLogo from '../../components/games/SnakeLogo.astro';
+import { GARDENS, MOTIFS } from '../../lib/snake';
+import { site } from '../../data/site';
+import '../../styles/snake.css';
+
+const gameLd = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoGame',
+  name: 'Snake',
+  description:
+    'A browser Snake game with six different gardens, an endless run, and a hunt for real DNA motifs.',
+  url: `${site.url}/games/snake/`,
+  author: { '@id': `${site.url}/#person` },
+  applicationCategory: 'Game',
+  gamePlatform: ['Web browser', 'Mobile web browser'],
+  genre: ['Arcade', 'Science Game'],
+  inLanguage: 'en',
+  isAccessibleForFree: true,
+};
 ---
 
-<ArcadeShell
-  game="snake"
+<GameLayout
   title="Snake"
-  lead="A nucleotide serpent in six pixel-art gardens. Plan your route, leave space for your tail, and chase mastery medals—or try Classic and Motif Hunt."
-  goal="Eat the bases. Keep off the walls and your own tail."
-  controls="Arrows / WASD steer · swipe or use the directional pad · P pauses · Enter starts or resumes. Turns are buffered, one per movement tick."
+  lead="Eat DNA bases, grow longer, and keep off your own tail. Six gardens each add one new idea. Then run without an end, or spell real DNA motifs."
+  image="/og/games/snake.jpg"
+  description="Snake is a free browser game by Kuan-Hao Chao. Steer through six gardens, each with a new idea, run without an end, or spell real DNA motifs."
 >
   <SnakeLogo slot="logo" size={42} />
-  <Fragment slot="hud">
-    <div class="game-stat"><span>Bases</span><strong data-snake-score>0</strong></div>
-    <div class="game-stat"><span>Goal</span><strong data-snake-goal>8</strong></div>
-    <div class="game-stat"><span>Time</span><strong data-snake-time>0.0</strong></div>
-    <div class="game-stat game-stat--extra"><span>Best</span><strong data-snake-best>0</strong></div>
-  </Fragment>
-  <div slot="actions" class="arcade-dpad" aria-label="Snake directional controls">
-    <button type="button" data-snake-dir="up" aria-label="Steer up">↑</button><button
-      type="button"
-      data-snake-dir="left"
-      aria-label="Steer left">←</button
-    ><button type="button" data-snake-dir="down" aria-label="Steer down">↓</button><button
-      type="button"
-      data-snake-dir="right"
-      aria-label="Steer right">→</button
-    >
-  </div>
-  <div slot="readout" class="arcade-ribbon">
-    <strong>Collected DNA bases · A/C/G/T</strong><span data-snake-strand>—</span><strong
-      >Motif Hunt target</strong
-    ><span data-snake-target>Available in Motif Hunt mode</span>
-  </div>
-  <Fragment slot="keyboard">Arrow keys or <kbd>WASD</kbd> steer · <kbd>P</kbd> pauses</Fragment>
-  <Fragment slot="touch">Swipe on the board, or use the arrows below it.</Fragment>
-  <Fragment slot="guide">
-    <p>
-      <strong>Keep a return route.</strong> Each base grows your body by one cell. Avoid the walls, terrain,
-      and your own body. Moving into the cell your tail vacates on that tick is legal. Marked edge arrows
-      mean the arena wraps.
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
+
+  <section class="snake" data-game-root data-snake-game aria-label="Snake game">
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current run">
+          <div class="game-stat"><span>Score</span><strong data-snake-score>0</strong></div>
+          <div class="game-stat"><span data-snake-bases-name>Bases</span><strong data-snake-bases>0</strong></div>
+          <div class="game-stat game-stat--bonus"><span>Bonus</span><strong data-snake-times>×1</strong></div>
+          <div class="game-stat game-stat--extra"><span>Time</span><strong data-snake-time>0 s</strong></div>
+        </div>
+        <div class="game-bar-actions">
+          <GameBarButton icon="pause" activeIcon="play" label="Pause" data-snake-pause disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-snake-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-snake-restart />
+        </div>
+      </div>
+      <div class="snake-motif" data-snake-motif hidden>
+        <span data-snake-motif-name>{MOTIFS[0].name}</span>
+        <span class="snake-letters" data-snake-letters role="img" aria-label="Motif to spell"></span>
+      </div>
+      <div class="game-stage">
+        <canvas
+          data-snake-canvas
+          data-game-board
+          tabindex="0"
+          role="img"
+          aria-label="Snake board, 17 by 17 squares. Steer with the arrow keys."
+        ></canvas>
+        <GameCard title={`1. ${GARDENS[0].name}`} detail={GARDENS[0].idea} primary="Start">
+          <Fragment slot="keyboard"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> or <kbd>WASD</kbd> steer · <kbd>P</kbd> pauses</Fragment>
+          <Fragment slot="touch">Swipe on the board, or use the arrows under it.</Fragment>
+          <button slot="actions" type="button" class="game-btn" data-snake-again hidden disabled>Play again</button>
+          <button slot="actions" type="button" class="game-btn" data-snake-share hidden disabled>Share</button>
+        </GameCard>
+      </div>
+      <div class="snake-pad" role="group" aria-label="Steer">
+        <button type="button" data-snake-dir="up" aria-label="Up">↑</button>
+        <button type="button" data-snake-dir="left" aria-label="Left">←</button>
+        <button type="button" data-snake-dir="down" aria-label="Down">↓</button>
+        <button type="button" data-snake-dir="right" aria-label="Right">→</button>
+      </div>
+    </div>
+
+    <p class="game-status" data-snake-status role="status" aria-live="polite">
+      Ready when you are.
     </p>
-    <p>
-      <strong>Two turns, no reversals.</strong> You can buffer two perpendicular turns; only one is applied
-      each movement tick. Direct reversals, duplicate held keys, and extra inputs beyond the two-turn
-      queue are ignored.
-    </p>
-    <p>
-      <strong>Campaign medals.</strong> Reach the base goal, beat the stage’s par time, and collect the
-      optional gold bonus chip. The chip does not grow the snake. Every stage has a different arena and
-      resets your length.
-    </p>
-    <p>
-      <strong>Motif Hunt.</strong> Three pickups include the next target base. Collect the displayed sequence
-      from left to right. A wrong pickup still grows the snake but resets sequence progress; completing
-      a motif earns 20 bonus points and introduces a longer target.
-    </p>
-    <p>
-      <strong>Practice.</strong> Rehearse any campaign garden and lower the simulation speed. Practice
-      never changes your campaign unlocks or personal records. Standard and Expert have separate records.
-    </p>
-    <p>
-      <strong>Biology versus arcade.</strong> A, C, G, and T are the DNA alphabet. This ribbon is a collection
-      history—not a synthesized RNA transcript. Motif Hunt is a string-matching puzzle, not a physical
-      model of DNA polymerization or a claim that a particular short sequence has a biological function.
-    </p>
-  </Fragment>
-</ArcadeShell>
+    <p class="game-status" data-snake-earlier hidden></p>
+    <div class="game-actions">
+      <select data-snake-mode aria-label="Garden">
+        {GARDENS.map(({ name }, i) => <option value={i + 1}>{`${i + 1}. ${name}`}</option>)}
+        <option value="endless">Endless</option>
+        <option value="motif">Motif Hunt</option>
+      </select>
+      <button type="button" class="game-btn" data-snake-practice aria-pressed="false">Practice off</button>
+      <GameTools />
+    </div>
+
+    <details class="game-help game-below">
+      <summary>How to play</summary>
+      <div class="help-grid muted">
+        <p>
+          <strong>Steer:</strong> use the arrow keys, <code>WASD</code>, a swipe, or the arrows under the board. Two quick turns are both remembered. If you are about to crash, you get one step to turn away.
+        </p>
+        <p>
+          <strong>Bases:</strong> each one pays 10 and makes you longer. Eat quickly and the pay doubles after three in a row and triples after six. A slow one starts the row again.
+        </p>
+        <p>
+          <strong>Gold chip:</strong> every fourth base brings one. It wanders about for a few seconds, pays 50, and does not make you longer.
+        </p>
+        <p>
+          <strong>Gardens:</strong> gates take turns, and never close on you. Open edges bring you back on the other side. Arrows can be crossed, but not taken the wrong way. Logs wait when you are in front of them. A trimmer takes ten squares off your tail, then rests.
+        </p>
+        <p>
+          <strong>Motif Hunt:</strong> the end of your own sequence has to spell the motif. A wrong base makes you longer, but you keep whatever your last bases still spell. There are {MOTIFS.length} motifs.
+        </p>
+        <p>
+          <strong>Practice:</strong> a little slower, and a crash only stops you until you turn. Nothing is saved.
+        </p>
+        <p>
+          <strong>What is real:</strong> the motifs. They are written on DNA from 5′ to 3′, and cells or enzymes do recognize them. Many sites in a genome differ by a letter or two. The trimmer is based on exonucleases, enzymes that remove bases from the end of a strand.
+        </p>
+        <p>
+          <strong>What is made up:</strong> the snake, the gardens, and loose bases to eat. A motif alone is seldom enough: the DNA around it matters too.
+        </p>
+      </div>
+    </details>
+  </section>
+</GameLayout>
+
 <script>
   import { initSnake, type SnakeController } from '../../scripts/snake';
+
   let controller: SnakeController | null = null;
-  const mount = () => {
-    controller ??= initSnake(document);
-  };
-  document.addEventListener('astro:page-load', mount);
-  document.addEventListener('astro:before-swap', () => {
+
+  function mount() {
+    if (controller) return;
+    controller = initSnake(document);
+  }
+
+  function unmount() {
     controller?.destroy();
     controller = null;
-  });
+  }
+
+  document.addEventListener('astro:page-load', mount);
+  document.addEventListener('astro:before-swap', unmount);
   mount();
 </script>

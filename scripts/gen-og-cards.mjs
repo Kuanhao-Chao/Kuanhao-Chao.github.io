@@ -431,7 +431,7 @@ game('2048', 'Game2048', 'Number puzzle', '2048', 'Slide matching tiles together
 game('tetris', 'Tetris', 'Falling blocks', 'Tetris', 'A 100-line marathon, a race to 40 lines, two minutes for points, and twelve small puzzles.');
 game('minesweeper', 'Minesweeper', 'Logic puzzle', 'Minesweeper', 'Clear the minefield from number clues. The first click is always safe.');
 game('chinese-chess', 'ChineseChess', 'Board game', 'Chinese Chess (Xiangqi)', 'Play a friend or the computer, with every move checked and written down.');
-game('snake', 'Snake', 'Arcade', 'Snake', 'A nucleotide serpent collects DNA bases in six pixel-art gardens.');
+game('snake', 'Snake', 'Arcade', 'Snake', 'Eat DNA bases, grow longer, and keep off your own tail. Six gardens, each with a new idea.');
 game('dino-run', 'DinoRun', 'Runner', 'Dino Run', 'Run along a gene from promoter to poly-A tail: jump the blocks, duck the arches, leap the gaps.');
 game('genome-jumper', 'GenomeJumper', 'Endless jumper', 'Genome Jumper', 'Climb a gene as a small RNA polymerase, through four chapters that each change the rules.');
 game('jetpack-joyride', 'JetpackJoyride', 'Arcade', 'Jetpack Joyride', 'Hold to rise, let go to fall. Six flights through a cell, from the membrane to the nucleus.');

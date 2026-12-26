@@ -381,7 +381,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Snake',
     detail:
-      'Pixel-art nucleotide serpent across six gardens with queued turns, touch controls, mastery medals, classic play, and optional Motif Hunt sequence puzzles.',
+      'Snake that eats DNA bases: six gardens that each add a new idea, three small goals a garden, an endless run, and a hunt for real DNA motifs, for keyboard or touch.',
     url: '/games/snake/',
   },
   {

@@ -23,7 +23,7 @@ const games = [
   { slug: 'genome-jumper', api: '__genomeJumper', canvas: '[data-jumper-canvas]', start: ' ', move: ['ArrowLeft', 'd'], restart: '[data-jumper-restart]', frame: true, goals: 4 },
   { slug: 'proofreader', api: '__proofreader', canvas: '[data-proof-canvas]', start: 'Enter', move: ['w', 'ArrowLeft', 'f'], restart: '[data-proof-restart]', frame: true, webgl: true },
   { slug: 'proofreader-classic', api: '__proofreaderClassic', canvas: '[data-proofclassic-canvas]', start: ' ', move: ['w', 'ArrowLeft', 'f'], restart: '[data-proofclassic-restart]', frame: true },
-  { slug: 'snake', api: '__snake', canvas: '[data-snake-canvas]', start: 'ArrowUp', move: ['ArrowUp', 'w'], restart: '[data-snake-restart]', frame: true },
+  { slug: 'snake', api: '__snake', canvas: '[data-snake-canvas]', start: 'ArrowUp', move: ['ArrowUp', 'w'], restart: '[data-snake-restart]', frame: true, goals: 3, query: '?garden=1' },
   { slug: 'jetpack-joyride', api: '__jetpackJoyride', canvas: '[data-jetpack-canvas]', start: ' ', move: ['ArrowUp', 'w'], restart: '[data-jetpack-restart]', frame: true, goals: 3 },
   { slug: 'crispr-commander', api: '__crisprCommander', canvas: '[data-crispr-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowRight', 'e'], restart: '[data-crispr-restart]', frame: true, goals: 3 },
   { slug: 'phage-defense', api: '__phageDefense', canvas: '[data-phage-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowUp', '1', 'a'], restart: '[data-phage-restart]', frame: true, goals: 3 },
@@ -36,12 +36,21 @@ const phones = [[390, 844], [390, 664]];
 const failures = [];
 const check = (scope, ok, message) => { if (!ok) { failures.push(`${scope}: ${message}`); console.error(`[game-controls] FAIL ${scope}: ${message}`); } };
 const status = (page, game) => page.evaluate((api) => window[api].state().status, game.api);
+/**
+ * Call before the press. The page notes a run the moment it starts, because one can also be over before a slow
+ * machine looks: with Up as its first key, Snake meets the wall after 1.4 seconds.
+ */
+const watchStart = (page, game) => page.evaluate((api) => {
+  window.__runStarted = false;
+  const look = () => { if (window[api].state().status === 'playing') window.__runStarted = true; else requestAnimationFrame(look); };
+  look();
+}, game.api);
 /** Waits for a run to start: a tap can take a quarter of a second in Firefox, and a key four seconds in software 3D. */
-const starts = (page, game) => page.waitForFunction((api) => window[api].state().status === 'playing', game.api, { timeout: 15_000 })
+const starts = (page) => page.waitForFunction(() => window.__runStarted, undefined, { timeout: 15_000 })
   .then(() => true, (error) => { if (error.name === 'TimeoutError') return false; throw error; });
 const scrollTop = (page) => page.evaluate(() => Math.round(scrollY));
 
-async function open(context, baseURL, game, query = '?seed=2026') {
+async function open(context, baseURL, game, query = game.query ?? '?seed=2026') {
   const page = await context.newPage();
   // GitHub's runner draws 3D in software, where one key press can take four seconds to arrive.
   const slow = Number(process.env.GAME_CONTROLS_CPU_THROTTLE);
@@ -72,10 +81,7 @@ async function endRun(page, game, thenPress = '') {
       game.endRun();
       return press();
     }
-    if (slug === 'dino-run') { game.tick(36_000); return press(); }
-    // Snake: hold one direction into the wall.
-    game.start();
-    for (let i = 0; i < 400 && game.state().status === 'playing'; i++) game.tick();
+    game.tick(36_000);
     return press();
   }, [game.api, game.slug, game.canvas, thenPress]);
   if (!thenPress && after !== 'over') throw new Error(`${game.slug}: could not end the run`);
@@ -93,13 +99,14 @@ async function arrival(context, baseURL, scope, game) {
   if (!game.frame) await showBoard(page, game);
   const top = await scrollTop(page);
   const before = await page.evaluate((api) => JSON.stringify(window[api].state()), game.api);
+  if (!game.turnBased) await watchStart(page, game);
   await page.keyboard.press(game.start === ' ' ? 'Space' : game.start);
   // 2048 deals at random, and two tiles already on the left have no move to the left.
   if (game.turnBased) await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(120);
   check(scope, await scrollTop(page) === top, `${JSON.stringify(game.start)} on arrival scrolled the page`);
   if (game.turnBased) check(scope, before !== await page.evaluate((api) => JSON.stringify(window[api].state()), game.api), 'the arrow keys did not make a move');
-  else check(scope, await starts(page, game), `${JSON.stringify(game.start)} on arrival did not start the game`);
+  else check(scope, await starts(page), `${JSON.stringify(game.start)} on arrival did not start the game`);
   await page.close();
 }
 
@@ -153,8 +160,9 @@ async function afterLosing(context, baseURL, scope, game) {
     await page.keyboard.press(key);
     check(scope, await status(page, game) === 'over', `${key} after losing started a new run`);
   }
+  await watchStart(page, game);
   await page.keyboard.press('Space');
-  check(scope, await starts(page, game), 'Space does not start another run once the result has been shown');
+  check(scope, await starts(page), 'Space does not start another run once the result has been shown');
   await page.close();
 }
 
@@ -167,9 +175,10 @@ async function tapAfterLosing(context, baseURL, scope, game) {
   await page.touchscreen.tap(box.x + box.width * 0.12, box.y + box.height * 0.9);
   await page.waitForTimeout(120);
   check(scope, await status(page, game) === 'over', 'a steering tap on the board after losing started a new run');
+  await watchStart(page, game);
   await page.locator('[data-game-again]:visible, [data-arcade-primary]:visible').first().tap({ timeout: 20_000 })
     .catch(() => check(scope, false, 'the result has no Play again button'));
-  check(scope, await starts(page, game), 'Play again did not start a run');
+  check(scope, await starts(page), 'Play again did not start a run');
   await page.close();
 }
 
@@ -193,7 +202,7 @@ async function boardFits(context, baseURL, scope, game, [width, height]) {
   const page = await open(context, baseURL, game);
   const seen = await page.evaluate((selector) => {
     const box = document.querySelector(selector).getBoundingClientRect();
-    const controls = [...document.querySelectorAll('.game-touch button, .tetris-keys button, .jetpack-thrust, .jumper-fire, .proof-touch-actions button, [data-game-again], [data-arcade-primary]')]
+    const controls = [...document.querySelectorAll('.game-touch button, .tetris-keys button, .jetpack-thrust, .snake-pad button, .jumper-fire, .proof-touch-actions button, [data-game-again], [data-arcade-primary]')]
       .filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => ({ name: el.textContent.trim(), box: el.getBoundingClientRect() }));
     return { top: Math.round(box.top), bottom: Math.round(box.bottom), width: Math.round(box.width), scroll: scrollY,
       below: controls.filter(({ box }) => box.bottom > innerHeight).map(({ name }) => name),

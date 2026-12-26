@@ -1,5 +1,5 @@
 /** Which key holds which save, and how a save moves to a new version without being changed. */
-import { decodeProgress, isProofreader, rulesVersion, type ArcadeGame } from './arcade';
+import { decodeProgress, rulesVersion, type ArcadeGame } from './arcade';
 
 export function arcadeStorageKeys(game: ArcadeGame) {
   const version = rulesVersion(game);
@@ -84,8 +84,7 @@ export function carrySaves(game: ArcadeGame, read: Read, write: Write): boolean 
 
 /** The best score from every version before this one. */
 export function earlierBest(game: ArcadeGame, read: Read): number {
-  const single = isProofreader(game) ? 'khc-proofreader-best' : `khc-${game}-best`;
-  const scores = [Number(read(single)) || 0];
+  const scores = [Number(read('khc-proofreader-best')) || 0];
   for (let version = 2; version < rulesVersion(game); version++)
     for (const record of Object.values(decodeProgress(read(`khc-arcade-${game}-v${version}`), version).records)) scores.push(record.score);
   const best = Math.max(...scores);
@@ -96,6 +95,12 @@ export function earlierBest(game: ArcadeGame, read: Read): number {
 export function earlierJetpackBest(read: Read): number {
   const records = Object.values(decodeProgress(read('khc-arcade-jetpack-v2'), 2).records);
   return Math.max(0, Number(read('khc-jetpack-joyride-best')) || 0, ...records.map((record) => record.score));
+}
+
+/** Snake left it too. Its best came from its Classic and Motif Hunt runs, and from the first version. */
+export function earlierSnakeBest(read: Read): number {
+  const records = [2, 1].flatMap((version) => Object.values(decodeProgress(read(`khc-arcade-snake-v${version}`), version).records));
+  return Math.max(0, Number(read('khc-snake-best')) || 0, ...records.map((record) => record.score));
 }
 
 /** Copy only into absent keys; never remove, overwrite or merge saves from either edition.

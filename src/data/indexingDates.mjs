@@ -143,6 +143,6 @@ export const pageLastModified = new Map([
   ['/games/phage-defense/', '2026-12-25'],
   ['/games/proofreader-classic/', '2026-12-23'],
   ['/games/proofreader/', '2026-12-25'],
-  ['/games/snake/', '2026-12-23'],
+  ['/games/snake/', '2026-12-26'],
   ['/games/tetris/', '2026-12-25'],
 ]);

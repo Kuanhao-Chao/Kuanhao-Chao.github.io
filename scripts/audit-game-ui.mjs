@@ -9,6 +9,7 @@ import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
 import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
 import { checkJetpack } from './lib/jetpackPage.mjs';
+import { checkSnake } from './lib/snakePage.mjs';
 import { checkTetris } from './lib/tetrisPage.mjs';
 import { centerControl, waitForPageReady, clickControl } from './lib/gameAuditUi.mjs';
 import { checkDinoPauseResume, checkPhagePlacement, checkGenomeKeyboardSteering, winFirstPhageMission } from './lib/gameAuditActions.mjs';
@@ -131,11 +132,11 @@ const games = [
     slug: 'snake',
     title: 'Snake',
     linkName: 'Snake',
-    query: '',
+    query: '?seed=2026',
     global: '__snake',
     instances: '__snakeInstances',
     canvas: '[data-snake-canvas]',
-    controls: '[data-snake-pause], [data-snake-restart]',
+    controls: '[data-snake-dir], [data-snake-pause], [data-snake-restart], [data-snake-sound], [data-snake-practice]',
     drive: driveSnake,
   },
   {
@@ -158,7 +159,7 @@ function selectedGames() {
     .split(',')
     .map((slug) => slug.trim().toLowerCase())
     .filter(Boolean);
-  if (filter.length === 0) return ci ? games.filter((game) => game.slug !== 'snake') : games;
+  if (filter.length === 0) return games;
   const unknown = filter.filter((slug) => !games.some((game) => game.slug === slug));
   if (unknown.length) throw new Error(`Unknown GAME_UI_AUDIT_GAMES: ${unknown.join(',')}`);
   const chosen = games.filter((game) => filter.includes(game.slug));
@@ -722,42 +723,7 @@ async function drive2048(page, scope) {
 }
 
 async function driveSnake(page, scope, profile) {
-  const canvas = page.locator('[data-snake-canvas]');
-  await expect(scope, () => canvas.isVisible(), 'Snake canvas is not visible');
-
-  // Start
-  await page.evaluate(() => window.__snake?.start());
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__snake?.state().status === 'playing'),
-    'Snake did not enter playing state'
-  );
-
-  // Turn
-  await page.evaluate(() => window.__snake?.turn('up'));
-  await page.evaluate(() => window.__snake?.tick());
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__snake?.state().dir === 'up'),
-    'Snake turn failed'
-  );
-
-  // Pause / resume
-  const pauseBtn = page.locator('[data-snake-pause]');
-  if (await pauseBtn.textContent() === 'Resume') await clickControl(pauseBtn);
-  await page.waitForFunction(() => window.__snake.isRunning());
-  await clickControl(pauseBtn);
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__snake?.isRunning() === false),
-    'Pause control did not pause Snake'
-  );
-  await clickControl(pauseBtn);
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__snake?.isRunning() === true),
-    'Pause control did not resume Snake'
-  );
+  await checkSnake(page, (check, message) => expect(scope, check, message), profile.touch);
 }
 
 async function driveTetris(page, scope, profile) {
@@ -793,7 +759,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     '100-floor-descent': '[data-descent-primary]',
     'proofreader-classic': '[data-arcade-primary]',
     'crispr-commander': '[data-game-again]', 'phage-defense': '[data-game-again]',
-    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-game-again]', 'dino-run': '[data-game-again]',
+    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-game-again]', 'jetpack-joyride': '[data-game-again]', 'dino-run': '[data-game-again]',
     'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };
   for (const game of selected.filter(game => actions[game.slug])) {

@@ -1,4 +1,4 @@
-/** Local/manual only: actual input witnesses for all eighteen campaign stages. */
+/** Local/manual only: actual input witnesses for all twelve campaign stages of the two Proofreaders. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
@@ -11,63 +11,8 @@ import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
 const registry = [
   { slug: 'proofreader', game: 'proofreader', api: '__proofreader', prefix: 'proof' },
   { slug: 'proofreader-classic', game: 'proofreader-classic', api: '__proofreaderClassic', prefix: 'proofclassic' },
-  { slug: 'snake', game: 'snake', api: '__snake', prefix: 'snake' },
 ];
 const evidence = process.env.ARCADE_UI_EVIDENCE ?? '/tmp/khc-arcade-campaigns';
-
-/** Reads state, issues legal inputs, never changes health/position or forces wins.
- * These deliberately precise witnesses establish completion, not human balance.
- */
-function campaignAgent({ api: name }) {
-  const api = window[name];
-  const dirs = [
-    ['right', 1, 0],
-    ['down', 0, 1],
-    ['left', -1, 0],
-    ['up', 0, -1],
-  ];
-  function path(start, goal, width, height, blocked, wrap = false) {
-    const queue = [{ x: start.x, y: start.y, first: null }],
-      seen = new Set([`${start.x},${start.y}`]);
-    for (let i = 0; i < queue.length; i++) {
-      const p = queue[i];
-      if (p.x === goal.x && p.y === goal.y) return p.first;
-      for (const [dir, dx, dy] of dirs) {
-        let x = p.x + dx,
-          y = p.y + dy;
-        if (wrap) {
-          x = (x + width) % width;
-          y = (y + height) % height;
-        }
-        const key = `${x},${y}`;
-        if (x < 0 || y < 0 || x >= width || y >= height || seen.has(key) || blocked.has(key))
-          continue;
-        seen.add(key);
-        queue.push({ x, y, first: p.first ?? { x, y, dir } });
-      }
-    }
-    return null;
-  }
-  for (let i = 0; i < 16000 && api.state().status === 'playing'; i++) {
-    const s = api.state();
-    const blocked = new Set(
-      [...s.obstacles, ...s.snake.slice(1, -1)].map((p) => `${p.x},${p.y}`)
-    );
-    const next =
-      path(s.snake[0], s.bonus ?? s.food, s.cols, s.rows, blocked, s.wrap) ??
-      path(s.snake[0], s.snake.at(-1), s.cols, s.rows, blocked, s.wrap);
-    if (!next)
-      return { status: s.status, error: 'No safe input path', iteration: i, score: s.score };
-    api.turn(next.dir);
-    api.tick();
-  }
-  const s = api.state();
-  return {
-    status: s.status,
-    score: s.score,
-    time: s.elapsedMs / 1000,
-  };
-}
 
 async function campaignCheck(browser, baseURL, engine, game) {
   const context = await newAuditContext(browser, { viewport: { width: 1440, height: 1000 }, baseURL });
@@ -86,9 +31,7 @@ async function campaignCheck(browser, baseURL, engine, game) {
       const result =
         game.game === 'proofreader'
           ? await page.evaluate(driveProofreader3D)
-          : game.game === 'proofreader-classic'
-          ? await page.evaluate(driveProofreaderClassic)
-          : await page.evaluate(campaignAgent, game);
+          : await page.evaluate(driveProofreaderClassic);
       console.log(`[arcade] ${engine}/${game.slug}/stage-${stage}`, JSON.stringify(result));
       assert.equal(
         result.status,
@@ -165,24 +108,18 @@ async function presentationCheck(browser, baseURL, engine, game, quick) {
       await clickControl(page.locator('[data-arcade-primary]'));
       const surface = page.locator(`[data-${game.prefix}-canvas]`);
       await surface.scrollIntoViewIfNeeded();
-      if (game.game === 'snake') {
-        await clickControl(page.getByRole('button', { name: 'Steer up', exact: true }));
-        await page.evaluate(() => window.__snake.tick());
-        assert.equal(await page.evaluate(() => window.__snake.state().dir), 'up');
-      } else {
-        const button = page.locator(
-          `[data-${game.prefix}-fire]`
-        );
-        // The 3D game shows its Fire button on touch screens only. With a mouse you press the picture.
-        const control = game.game === 'proofreader' && !(await button.isVisible()) ? surface : button;
-        if (width < 700) assert.equal(control, button, 'a phone has no Fire button');
-        await control.scrollIntoViewIfNeeded();
-        const box = await control.boundingBox();
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.down();
-        await page.waitForTimeout(100);
-        await page.mouse.up();
-      }
+      const button = page.locator(
+        `[data-${game.prefix}-fire]`
+      );
+      // The 3D game shows its Fire button on touch screens only. With a mouse you press the picture.
+      const control = game.game === 'proofreader' && !(await button.isVisible()) ? surface : button;
+      if (width < 700) assert.equal(control, button, 'a phone has no Fire button');
+      await control.scrollIntoViewIfNeeded();
+      const box = await control.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(100);
+      await page.mouse.up();
       await clickControl(page.locator(`[data-${game.prefix}-pause]`));
       assert.equal(await page.evaluate((name) => window[name].state().status, game.api), 'paused');
       const before =

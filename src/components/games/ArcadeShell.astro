@@ -2,7 +2,7 @@
 import GameLayout from '../../layouts/GameLayout.astro';
 import GameBarButton from './GameBarButton.astro';
 import GameTools from './GameTools.astro';
-import { CAMPAIGNS, isProofreader, type ArcadeGame } from '../../lib/arcade';
+import { CAMPAIGNS, type ArcadeGame } from '../../lib/arcade';
 import { site } from '../../data/site';
 import '../../styles/arcade.css';
 interface Props {
@@ -14,8 +14,7 @@ interface Props {
   goal: string;
 }
 const { game, title, lead, controls, goal } = Astro.props;
-const prefix = game === 'proofreader' ? 'proof'
-  : game === 'proofreader-classic' ? 'proofclassic' : 'snake';
+const prefix = game === 'proofreader' ? 'proof' : 'proofclassic';
 const attr = (suffix: string) => ({ [`data-${prefix}-${suffix}`]: true });
 const stages = CAMPAIGNS[game];
 ---
@@ -26,9 +25,7 @@ const stages = CAMPAIGNS[game];
   image={`/og/games/${game}.jpg`}
   description={game === 'proofreader'
     ? `${title} by Kuan-Hao Chao: a 3D shooter in the browser through six buildings, each with its own trick, with checkpoints and keyboard, mouse or touch controls.`
-    : game === 'proofreader-classic'
-    ? `${title} by Kuan-Hao Chao: the preserved Canvas2D raycast edition with six pixel-art sectors, piercing pulse, endless mode, and touch play.`
-    : `${title} by Kuan-Hao Chao: a DNA-themed nucleotide serpent arcade across six pixel-art gardens, with Classic and Motif Hunt modes for keyboard or touch.`}
+    : `${title} by Kuan-Hao Chao: the preserved Canvas2D raycast edition with six pixel-art sectors, piercing pulse, endless mode, and touch play.`}
 >
   <slot name="logo" slot="logo" />
   <script
@@ -132,10 +129,8 @@ const stages = CAMPAIGNS[game];
           <label
             >Mode<select data-arcade-mode
               ><option value="campaign">Campaign</option><option value="classic"
-                >{game === 'snake' ? 'Classic' : 'Endless'}</option
-              ><option value="practice">Practice · unranked</option>{
-                game === 'snake' && <option value="motif">Motif Hunt</option>
-              }</select
+                >Endless</option
+              ><option value="practice">Practice · unranked</option></select
             ></label
           >
           <label
@@ -215,37 +210,31 @@ const stages = CAMPAIGNS[game];
               value="1"
             /></label
           >
-          {
-            isProofreader(game) && (
-              <>
-                <label>
-                  Aiming sensitivity
-                  <input
-                    type="range"
-                    data-arcade-sensitivity {...attr('sensitivity')}
-                    min=".5"
-                    max="2"
-                    step=".1"
-                    value="1"
-                  />
-                </label>
-                <label>
-                  Thumbstick dead zone
-                  <input
-                    type="range"
-                    data-arcade-deadzone {...attr('deadzone')}
-                    min="4"
-                    max="24"
-                    step="1"
-                    value="8"
-                  />
-                </label>
-                <label class="arcade-check">
-                  <input type="checkbox" data-arcade-assist {...attr('assist')} /> Wider aim assist
-                </label>
-              </>
-            )
-          }
+          <label>
+            Aiming sensitivity
+            <input
+              type="range"
+              data-arcade-sensitivity {...attr('sensitivity')}
+              min=".5"
+              max="2"
+              step=".1"
+              value="1"
+            />
+          </label>
+          <label>
+            Thumbstick dead zone
+            <input
+              type="range"
+              data-arcade-deadzone {...attr('deadzone')}
+              min="4"
+              max="24"
+              step="1"
+              value="8"
+            />
+          </label>
+          <label class="arcade-check">
+            <input type="checkbox" data-arcade-assist {...attr('assist')} /> Wider aim assist
+          </label>
           {
             game === 'proofreader' && (
               <>
@@ -273,14 +262,9 @@ const stages = CAMPAIGNS[game];
               </>
             )
           }
-          {
-            game !== 'snake' && (
-              <label class="arcade-check">
-                <input type="checkbox" data-arcade-toggle /> Toggle{' '}
-                {isProofreader(game) ? 'firing' : 'thrust'} instead of holding
-              </label>
-            )
-          }
+          <label class="arcade-check">
+            <input type="checkbox" data-arcade-toggle /> Toggle firing instead of holding
+          </label>
         </div>
         <p class="arcade-note">
           Slower simulation and wider aim assistance use separate records. Visual preferences and

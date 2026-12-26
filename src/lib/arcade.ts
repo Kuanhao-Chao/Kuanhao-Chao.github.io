@@ -1,6 +1,6 @@
 /** Campaign identity, challenge links and browser-independent progress rules. */
-export type ArcadeGame = 'proofreader' | 'proofreader-classic' | 'snake';
-export type ArcadeMode = 'campaign' | 'classic' | 'practice' | 'motif';
+export type ArcadeGame = 'proofreader' | 'proofreader-classic';
+export type ArcadeMode = 'campaign' | 'classic' | 'practice';
 export type Difficulty = 'standard' | 'expert';
 export type RunStatus = 'ready' | 'playing' | 'paused' | 'won' | 'over';
 export interface RunOptions {
@@ -19,9 +19,6 @@ export interface CampaignStage {
 export const RULES_VERSION = 2;
 /** Changed rules or maps mean a new version: new records, with the old ones kept beside them. */
 export const rulesVersion = (game: ArcadeGame): number => (game === 'proofreader' ? 4 : 2);
-/** Shared controls and medals, not shared maps, rules, scores, or renderer. */
-export const isProofreader = (game: ArcadeGame): boolean =>
-  game === 'proofreader' || game === 'proofreader-classic';
 export const CAMPAIGNS: Record<ArcadeGame, readonly CampaignStage[]> = {
   // Preserved v2 campaign, before the true-3D rewrite (de01fa48).
   'proofreader-classic': [
@@ -112,50 +109,6 @@ export const CAMPAIGNS: Record<ArcadeGame, readonly CampaignStage[]> = {
       seed: 2106,
     },
   ],
-  snake: [
-    {
-      name: 'Starter Garden',
-      lesson: 'Collect eight bases. The walls are solid.',
-      goal: 8,
-      par: 45,
-      seed: 3101,
-    },
-    {
-      name: 'Pillar Field',
-      lesson: 'Plan around four islands; leave room for your tail.',
-      goal: 12,
-      par: 60,
-      seed: 3102,
-    },
-    {
-      name: 'Loop Circuit',
-      lesson: 'Edge arrows connect opposite sides of the arena.',
-      goal: 16,
-      par: 75,
-      seed: 3103,
-    },
-    {
-      name: 'Split Lab',
-      lesson: 'Connected lanes reward planning more than fast turns.',
-      goal: 20,
-      par: 90,
-      seed: 3104,
-    },
-    {
-      name: 'Switchback',
-      lesson: 'Read the corners and keep a return route open.',
-      goal: 24,
-      par: 105,
-      seed: 3105,
-    },
-    {
-      name: 'Master Garden',
-      lesson: 'Use wraparound lanes to manage a long strand.',
-      goal: 28,
-      par: 120,
-      seed: 3106,
-    },
-  ],
 };
 
 export function parseRunOptions(
@@ -167,10 +120,7 @@ export function parseRunOptions(
   unlocked = Number.isFinite(unlocked) ? Math.max(1, Math.min(6, Math.trunc(unlocked))) : 1;
   const params = new URLSearchParams(query);
   const rawMode = params.get('mode');
-  const modes: ArcadeMode[] =
-    game === 'snake'
-      ? ['campaign', 'classic', 'practice', 'motif']
-      : ['campaign', 'classic', 'practice'];
+  const modes: ArcadeMode[] = ['campaign', 'classic', 'practice'];
   const mode = modes.includes(rawMode as ArcadeMode)
     ? (rawMode as ArcadeMode)
     : params.has('seed')
@@ -241,6 +191,7 @@ export function decodeProgress(raw: string | null, version = 2): ArcadeProgress 
     const records: Record<string, RunRecord> = {};
     if (value.records && typeof value.records === 'object') {
       for (const [key, record] of Object.entries(value.records).slice(0, 80)) {
+        // `motif` is only in Snake's old saves, which are still read for its earlier best.
         if (!/^(campaign|classic|motif):[1-6]:(standard|expert):(assisted|standard)$/.test(key))
           continue;
         const r = record as RunRecord;

@@ -8,7 +8,6 @@ import {
   recordKey,
   recordResult,
   rulesVersion,
-  isProofreader,
   type RunOptions,
   type RunResult,
 } from './arcade';
@@ -32,18 +31,18 @@ describe('arcade campaigns and links', () => {
     }
   });
   it('preserves legacy seed links and validates invalid queries', () => {
-    expect(parseRunOptions('snake', '?seed=42').mode).toBe('classic');
-    expect(parseRunOptions('snake', '?seed=42').seed).toBe(42);
-    expect(parseRunOptions('snake', '?seed=-1', 1, 8).seed).toBe(8);
-    expect(parseRunOptions('snake', '?seed=4294967296', 1, 8).seed).toBe(8);
+    expect(parseRunOptions('proofreader-classic', '?seed=42').mode).toBe('classic');
+    expect(parseRunOptions('proofreader-classic', '?seed=42').seed).toBe(42);
+    expect(parseRunOptions('proofreader-classic', '?seed=-1', 1, 8).seed).toBe(8);
+    expect(parseRunOptions('proofreader-classic', '?seed=4294967296', 1, 8).seed).toBe(8);
     expect(parseRunOptions('proofreader-classic', '?mode=motif').mode).toBe('campaign');
-    expect(parseRunOptions('snake', '?mode=campaign&stage=6', 0).stage).toBe(1);
-    expect(parseRunOptions('snake', '?mode=campaign&stage=6', Infinity).stage).toBe(1);
+    expect(parseRunOptions('proofreader-classic', '?mode=campaign&stage=6', 0).stage).toBe(1);
+    expect(parseRunOptions('proofreader-classic', '?mode=campaign&stage=6', Infinity).stage).toBe(1);
   });
   it('campaign links cannot skip unlocks and practice can rehearse every stage', () => {
-    expect(parseRunOptions('snake', '?mode=campaign&stage=6', 2).stage).toBe(2);
-    expect(parseRunOptions('snake', '?mode=practice&stage=6', 1).stage).toBe(6);
-    expect(parseRunOptions('snake', '?mode=campaign&stage=2&seed=9', 2).seed).toBe(3102);
+    expect(parseRunOptions('proofreader-classic', '?mode=campaign&stage=6', 2).stage).toBe(2);
+    expect(parseRunOptions('proofreader-classic', '?mode=practice&stage=6', 1).stage).toBe(6);
+    expect(parseRunOptions('proofreader-classic', '?mode=campaign&stage=2&seed=9', 2).seed).toBe(2102);
   });
   it('round trips versioned seeded challenges', () => {
     const o: RunOptions = { ...options, mode: 'classic', difficulty: 'expert', seed: 0xffffffff };
@@ -54,9 +53,6 @@ describe('arcade campaigns and links', () => {
   it('keeps historical Classic campaign parameters separate from the 3D campaign', () => {
     expect(rulesVersion('proofreader-classic')).toBe(2);
     expect(rulesVersion('proofreader')).toBe(4);
-    expect(isProofreader('proofreader-classic')).toBe(true);
-    expect(isProofreader('proofreader')).toBe(true);
-    expect(isProofreader('snake')).toBe(false);
     expect(CAMPAIGNS['proofreader-classic'].map((s) => s.goal)).toEqual([4, 6, 7, 8, 15, 1]);
     expect(CAMPAIGNS['proofreader-classic'].map((s) => s.par)).toEqual([100, 120, 140, 160, 180, 210]);
     // The mission list counts the same consoles and packets the buildings hold.

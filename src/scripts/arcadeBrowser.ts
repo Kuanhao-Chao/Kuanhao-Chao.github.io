@@ -6,7 +6,6 @@ import {
   recordKey,
   recordResult,
   rulesVersion,
-  isProofreader,
   type ArcadeGame,
   type RunOptions,
   type RunResult,
@@ -121,7 +120,6 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   const q = <T extends HTMLElement = HTMLElement>(selector: string) =>
     root.querySelector<T>(selector);
   const version = rulesVersion(driver.game);
-  const proofreader = isProofreader(driver.game);
   const { progress: progressKey, settings: settingsKey } = arcadeStorageKeys(driver.game);
   const storageAvailable = (driver.game !== 'proofreader-classic' || copyClassicSaves(read, write)) && carrySaves(driver.game, read, write);
   let progress = decodeProgress(read(progressKey), version);
@@ -157,16 +155,14 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   const settings: ArcadeSettings = {
     sound:
       stored.sound === true ||
-      (stored.sound === undefined &&
-        proofreader &&
-        read('khc-proofreader-sound') === 'on'),
+      (stored.sound === undefined && read('khc-proofreader-sound') === 'on'),
     volume: clamp(stored.volume, 0.25, 0, 1),
     palette: Math.floor(clamp(stored.palette, 0, 0, 3)),
     speed: clamp(stored.speed, 1, 0.5, 1),
     assist:
       typeof stored.assist === 'boolean'
         ? stored.assist
-        : proofreader && matchMedia('(pointer: coarse)').matches,
+        : matchMedia('(pointer: coarse)').matches,
     toggle: stored.toggle === true,
     sensitivity: clamp(stored.sensitivity, 1, 0.5, 2),
     deadZone: clamp(stored.deadZone, 8, 4, 24),
@@ -203,7 +199,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   );
   const modeSelect = q<HTMLSelectElement>('[data-arcade-mode]')!;
   const linkVersion = new URLSearchParams(location.search).get('rules');
-  if (proofreader && linkVersion && linkVersion !== String(version))
+  if (linkVersion && linkVersion !== String(version))
     setLabel(q('[data-arcade-legacy]'), 'This challenge was set on an earlier version. The missions have changed since, so the scores do not compare.');
   const stageSelect = q<HTMLSelectElement>('[data-arcade-stage]')!;
   const difficultySelect = q<HTMLSelectElement>('[data-arcade-difficulty]')!;
@@ -222,7 +218,6 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
       magnet: 420,
       near: 900,
       bonus: 900,
-      motif: 880,
       relay: 780,
       won: 1040,
       over: 70,
@@ -318,7 +313,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
   function saveSettings() {
     if (!write(settingsKey, JSON.stringify(settings))) storageNotice();
     driver.settings?.(settings);
-    assisted ||= settings.speed < 1 || (proofreader && settings.assist);
+    assisted ||= settings.speed < 1 || settings.assist;
   }
   function controls() {
     modeSelect.value = options.mode;
@@ -347,9 +342,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
       q('[data-arcade-brief]'),
       staged
         ? CAMPAIGNS[driver.game][options.stage - 1].lesson
-        : options.mode === 'motif'
-          ? 'Follow the target sequence. A wrong base resets the motif streak, not the run.'
-          : 'Instant play. A seed link lets a friend replay the same challenge.'
+        : 'Instant play. A seed link lets a friend replay the same challenge.'
     );
   }
   function makeReady() {
@@ -358,7 +351,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     lastFrame = 0;
     recorded = false;
     message = '';
-    assisted = settings.speed < 1 || (proofreader && settings.assist);
+    assisted = settings.speed < 1 || settings.assist;
     driver.create(options);
     driver.settings?.(settings);
     controls();
@@ -487,9 +480,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
       status === 'ready'
         ? options.mode === 'campaign' || options.mode === 'practice'
           ? stage.name
-          : options.mode === 'motif'
-            ? 'Motif Hunt'
-            : 'Quick play'
+          : 'Quick play'
         : status === 'paused'
           ? 'Paused'
           : status === 'won'
@@ -529,7 +520,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
               .result()
               .medals.map(
                 (m, i) =>
-                  `${m ? '★' : '☆'} ${driver.game === 'snake' ? ['Clear', 'Par time', 'Bonus chip'][i] : driver.game === 'proofreader' ? ['Clear', '70% accuracy', 'Under 50 damage'][i] : proofreader ? ['Clear', '70% accuracy', 'No damage'][i] : ['Clear', 'Base quota', 'No shield lost'][i]}`
+                  `${m ? '★' : '☆'} ${['Clear', '70% accuracy', driver.game === 'proofreader' ? 'Under 50 damage' : 'No damage'][i]}`
               )
               .join(' · ')
         : ''

@@ -7,9 +7,8 @@ import { builtAuditOrigin, newAuditContext } from './lib/builtSiteBrowser.mjs';
 const baseURL = process.env.GAME_UI_AUDIT_BASE_URL ??
   (process.env.GAME_UI_AUDIT_OFFLINE === '1' ? builtAuditOrigin : 'http://127.0.0.1:4321');
 const engines = (process.env.ARCADE_TEST_BROWSERS ?? 'chromium').split(',');
-const games = (process.env.ARCADE_TEST_GAMES ?? 'snake').split(',');
+const games = (process.env.ARCADE_TEST_GAMES ?? 'proofreader-classic').split(',');
 const registry = {
-  snake: ['__snake', 'snake'],
   proofreader: ['__proofreader', 'proof'],
   'proofreader-classic': ['__proofreaderClassic', 'proofclassic'],
 };
@@ -39,28 +38,26 @@ for (const engine of engines) {
           'playing',
           `${engine}/${game}: one Resume click must resume`
         );
-        if (game === 'proofreader' || game === 'proofreader-classic') {
-          const surface = page.locator(`[data-${prefix}-canvas]`);
-          await surface.scrollIntoViewIfNeeded();
-          const box = await surface.boundingBox();
-          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-          await page.mouse.down();
-          const before = await page.evaluate((name) => window[name].state().shots, api);
-          await page.keyboard.down('w');
-          await page.evaluate((name) => window[name].tick(120), api);
-          const during = await page.evaluate((name) => window[name].state().shots, api);
-          assert.ok(during >= before + 2, 'movement cancelled held mouse fire');
-          await page.mouse.up();
-          await page.keyboard.up('w');
-          // The browser may render between the previous counter read and native release.
-          const released = await page.evaluate((name) => window[name].state().shots, api);
-          await page.evaluate((name) => window[name].tick(60), api);
-          assert.equal(
-            await page.evaluate((name) => window[name].state().shots, api),
-            released,
-            'mouse release left firing stuck'
-          );
-        }
+        const surface = page.locator(`[data-${prefix}-canvas]`);
+        await surface.scrollIntoViewIfNeeded();
+        const box = await surface.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        const before = await page.evaluate((name) => window[name].state().shots, api);
+        await page.keyboard.down('w');
+        await page.evaluate((name) => window[name].tick(120), api);
+        const during = await page.evaluate((name) => window[name].state().shots, api);
+        assert.ok(during >= before + 2, 'movement cancelled held mouse fire');
+        await page.mouse.up();
+        await page.keyboard.up('w');
+        // The browser may render between the previous counter read and native release.
+        const released = await page.evaluate((name) => window[name].state().shots, api);
+        await page.evaluate((name) => window[name].tick(60), api);
+        assert.equal(
+          await page.evaluate((name) => window[name].state().shots, api),
+          released,
+          'mouse release left firing stuck'
+        );
         await page.evaluate((name) => window[name].resume(), api);
         await page
           .locator('[data-arcade-bindings]')

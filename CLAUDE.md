@@ -3370,8 +3370,8 @@ One token, `cloudflareAnalyticsToken` in `src/data/site.ts`, and one inline scri
 
 Engine in `src/lib/`, controller in `src/scripts/`, page in `src/pages/games/`, and a `window.__…` hook
 that the audits drive. December 2026 gave Dino Run, Genome Jumper, CRISPR Commander, Phage Defense,
-Tetris, Jetpack Joyride and the three `ArcadeShell` games (both Proofreaders and Snake) one frame; the other games still use
-`PageLayout`.
+Tetris, Jetpack Joyride, Snake and the two `ArcadeShell` games (both Proofreaders) one frame; the other games still
+use `PageLayout`.
 
 - **The board comes first.** `GameLayout.astro` puts the title, then the board, then everything else, and
   `gameFrame.css` sizes the board from the window: `--game-ratio` is the picture's shape and
@@ -3379,9 +3379,10 @@ Tetris, Jetpack Joyride and the three `ArcadeShell` games (both Proofreaders and
   something above the board and `--game-chrome` has to grow with it, or the board slides off the bottom.
   The bar follows the *board's* width (a container query), because a tall board on a laptop is as narrow
   as a phone.
-- **The card follows the board's height.** `.game-overlay` is a size container: on a board under 19rem tall
-  the card drops its hint, and under 13rem its goals, so the button is never cut off. The published games
-  hid part of Start and Try again on an iPhone SE until the audit measured cards at 320×568 and 375×553.
+- **The card follows the board's height.** `.game-overlay` is a size container: under 20.5rem tall the
+  card gives up margins, under 19rem its hint, and under 13rem its goals, so the button is never cut off.
+  `audit:game-controls` measures six small windows and wants 6px to spare: a card that fits exactly here is
+  cut off by the slightly taller fonts of another computer.
 - **A result answers to Enter, Space or its own button, 0.6 s after the run ends, and to nothing else.**
   `restartsRun` in `gameInput.ts` is the rule and `holdAnswers` in `gameCard.ts` holds the buttons. Before
   it, the key a player was still pressing when they lost started the next run and the score was never seen.
@@ -3412,6 +3413,11 @@ Tetris, Jetpack Joyride and the three `ArcadeShell` games (both Proofreaders and
 - **Jetpack Joyride proves its course before you fly it** (`docs/jetpack-joyride.md`). Everything that moves
   is a function of the distance flown, so `passable` can fly each stretch in advance with the game's own
   physics. A stretch has to end where all its dangers are behind the flyer, or the next one starts blocked.
+- **Snake forgives one blocked step** (`docs/snake.md`), so a run ends on the second in a row, and a check that
+  steers into a wall has to step twice. Bases, gates and logs all keep clear of the snake by rule, not by luck:
+  change a garden's map and the tests say whether it can still be won.
+- **A browser can die in the middle of an audit.** Software 3D took Chromium down on GitHub's runner, and a wait
+  that swallowed every error read it as a game that did not start. Swallow only a `TimeoutError`.
 - **Proofreader (3D) mixes its colors with the same kit** and draws them flat. Its six buildings are data
   in `proofreaderLevels.ts`: a wall there is the wall you see and the wall you hit. `docs/proofreader-3d.md`
   has the rules and what went wrong once. It holds the mouse while you play, so a browser check that needs
