@@ -9,7 +9,7 @@ import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
 import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
 import { centerControl, waitForPageReady, clickControl } from './lib/gameAuditUi.mjs';
-import { checkDinoPauseResume, checkPhagePlacement, checkGenomeKeyboardSteering } from './lib/gameAuditActions.mjs';
+import { checkDinoPauseResume, checkPhagePlacement, checkGenomeKeyboardSteering, winFirstPhageMission } from './lib/gameAuditActions.mjs';
 
 const browserTypes = { chromium, webkit, firefox };
 const ci = process.argv.includes('--ci');
@@ -111,7 +111,7 @@ const games = [
     global: '__phageDefense',
     instances: '__phageDefenseInstances',
     canvas: '[data-phage-canvas]',
-    controls: '[data-phage-next-wave], [data-phage-pause], [data-phage-restart], [data-phage-sound]',
+    controls: '[data-phage-pause], [data-phage-restart], [data-phage-sound], [data-phage-tower]:not([hidden]), [data-phage-send], [data-phage-power]',
     drive: drivePhageDefense,
   },
   {
@@ -705,19 +705,25 @@ async function driveCrisprCommander(page, scope, profile) {
 async function drivePhageDefense(page, scope, profile) {
   await checkPhagePlacement(page, profile.touch);
 
-  // Trigger CRISPRi Stasis emergency ability
-  const crispriBtn = page.locator('[data-emergency-ability="crispri"]');
-  if (await crispriBtn.count()) {
-    await clickControl(crispriBtn);
-    await page.waitForFunction(() => window.__phageDefense.state().activeEmergencies.some(e => e.type === 'crispri'));
-  }
+  const state = () => page.evaluate(() => window.__phageDefense.state());
+  await clickControl(page.locator('[data-phage-send]'));
+  await expect(scope, async () => (await state()).wave === 1, 'Send wave did not send one');
+  await page.evaluate(() => window.__phageDefense.tick(90));
+  await clickControl(page.locator('[data-phage-speed]'));
+  await expect(scope, async () => (await state()).speed === 2, 'Double speed did not turn on');
+  await clickControl(page.locator('[data-phage-power="hold"]'));
+  await expect(scope, async () => (await state()).powers.hold > 0, 'Hold was not used');
 
-  // Pause / resume
-  const pauseBtn = page.locator('[data-phage-pause]');
-  await clickControl(pauseBtn);
-  await page.waitForFunction(() => window.__phageDefense.state().isPaused === true);
-  await clickControl(pauseBtn);
-  await page.waitForFunction(() => window.__phageDefense.state().isPaused === false);
+  const pause = page.locator('[data-phage-pause]');
+  await clickControl(pause);
+  await expect(scope, async () => (await state()).status === 'paused', 'Pause did not pause Phage Defense');
+  const { waveTime } = await state();
+  await page.waitForTimeout(200);
+  await expect(scope, async () => (await state()).waveTime === waveTime, 'the wave kept moving while paused');
+  await clickControl(pause);
+  await expect(scope, async () => (await state()).status === 'playing', 'Pause did not resume Phage Defense');
+
+  await winFirstPhageMission(page, profile.touch);
 }
 
 async function driveDinoRun(page, scope, profile) {
@@ -923,7 +929,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
   const actions = {
     '100-floor-descent': '[data-descent-primary]',
     'proofreader-classic': '[data-arcade-primary]',
-    'crispr-commander': '[data-game-again]', 'phage-defense': '[data-phage-next-wave]',
+    'crispr-commander': '[data-game-again]', 'phage-defense': '[data-game-again]',
     'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-game-again]',
     'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };

@@ -36,6 +36,8 @@ Regression requirements: wrong nuclease produces no ordinary cleavage reward; sw
 
 ## 2. Phage Defense
 
+The rules changed in December 2026. [phage-defense.md](phage-defense.md) describes the game as it is. CRISPRi, the injection scene and RNase E below belong to the earlier version.
+
 ### Bacterial setting and infection imagery
 
 T4 attaches at the bacterial envelope and translocates its genome into the host. Do not present the intact extracellular virion as literally following an intracellular road to the chromosome. A membrane attachment vignette followed by an injected-genome token on an **infection-progress lane** retains tower-defense readability. The lane is an abstraction, not a cytosolic transport map. [Hu et al. (2015)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4568249/).

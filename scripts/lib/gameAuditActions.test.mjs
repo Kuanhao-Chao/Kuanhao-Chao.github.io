@@ -69,7 +69,7 @@ test('Dino pause audit still exercises Pause after a legitimate blur auto-pause'
   }
 });
 
-test('Phage touch preview, confirmation, and inspection survive mobile layout changes', { timeout: 30000 }, async () => {
+test('Phage Defense keeps the chosen defense when a phone changes size', { timeout: 30000 }, async () => {
   const context = await newAuditContext(browser, { baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -78,20 +78,22 @@ test('Phage touch preview, confirmation, and inspection survive mobile layout ch
     await page.waitForFunction(() => Boolean(window.__phageDefense));
     await waitForPageReady(page);
     await checkPhagePlacement(page, true);
-    await page.setViewportSize({ width: 430, height: 740 });
-    await page.locator('[data-phage-tower-select]').selectOption('');
-    await checkTowerInspectionAfterResize(page);
+    const tapDefense = async () => {
+      const { x, y } = await page.evaluate(() => { document.querySelector('[data-phage-canvas]').scrollIntoView({ block: 'center', behavior: 'instant' }); return window.__phageDefense.where(6, 2); });
+      await page.touchscreen.tap(x, y);
+      await page.locator('[data-phage-recycle]').waitFor({ state: 'visible' });
+    };
+    await tapDefense();
+    // On its side the map lies down again, and the same defense is still the chosen one.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForFunction(() => window.__phageDefense.state().upright === false);
+    assert.equal(await page.locator('[data-phage-recycle]').isVisible(), true);
+    await clickControl(page.locator('[data-phage-close]'));
+    await tapDefense();
   } finally {
     await context.close();
   }
 });
-
-async function checkTowerInspectionAfterResize(page) {
-  // The accessible picker must select the same defense after its canvas resizes.
-  const id = await page.evaluate(() => window.__phageDefense.state().towers[0].id);
-  await page.locator('[data-phage-tower-select]').selectOption(id);
-  assert.equal(await page.locator('[data-selected-tower-panel]').isVisible(), true);
-}
 
 test('a real gameplay control is not activated during its ancestor content fade', { timeout: 20000 }, async () => {
   const context = await newAuditContext(browser, { baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

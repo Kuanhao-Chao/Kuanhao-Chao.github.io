@@ -437,7 +437,7 @@ game('genome-jumper', 'GenomeJumper', 'Endless jumper', 'Genome Jumper', 'Climb 
 game('jetpack-joyride', 'JetpackJoyride', 'Arcade', 'Jetpack Joyride', 'Fly through six pixel-art routes, dodge the hazards and collect bases.');
 game('100-floor-descent', 'FloorDescent', 'Platform game', '100-Floor Descent', 'Drop from platform to platform down a cave, in English or Traditional Chinese.');
 game('crispr-commander', 'CrisprCommander', 'Molecular arcade', 'CRISPR Commander', 'Read the letters at the ends of each strand, pick Cas9 or Cas12a, and cut the phage DNA.');
-game('phage-defense', 'PhageDefense', 'Tower defense', 'Phage Defense', 'Place molecular defenses, manage ATP, and protect a bacterium through fifteen waves.');
+game('phage-defense', 'PhageDefense', 'Tower defense', 'Phage Defense', 'Each phage is made differently. Read the next wave, then build what can stop it.');
 game('proofreader', 'Proofreader', '3D shooter', 'Proofreader', 'Six buildings, each with its own trick: bridges, launch pads, a sweeping beam and a guardian.');
 game('proofreader-classic', 'ProofreaderClassic', 'Pixel-art shooter', 'Proofreader Classic', 'The edition from before 3D: six sectors, or one endless run.');
 game('bay-route', 'BayRoute', 'Pathfinding lab', 'BayRoute', 'Compare Dijkstra, A*, BFS and other route-finding algorithms on worked examples and city roads.', 'Learning tool');

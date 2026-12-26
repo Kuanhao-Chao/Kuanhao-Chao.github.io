@@ -1,7 +1,11 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
-import PhageDefenseLogo from '../../components/games/PhageDefenseLogo.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
+import GameCard from '../../components/games/GameCard.astro';
 import GameTools from '../../components/games/GameTools.astro';
+import Icon from '../../components/Icon.astro';
+import PhageDefenseLogo from '../../components/games/PhageDefenseLogo.astro';
+import { MISSIONS, PHAGES, POWERS, TOWERS, WORKS, type PhageId, type TowerId } from '../../lib/phageDefense';
 import { site } from '../../data/site';
 import '../../styles/phageDefense.css';
 
@@ -10,7 +14,7 @@ const gameLd = {
   '@type': 'VideoGame',
   name: 'Phage Defense',
   description:
-    'An interactive microbial tower defense game where you deploy restriction enzymes, CRISPR arrays, and RNases to protect a bacterial cell from bacteriophage swarms.',
+    'A browser tower defense game about how bacteria stop phages: each phage is made differently, so each needs a different defense.',
   url: `${site.url}/games/phage-defense/`,
   author: { '@id': `${site.url}/#person` },
   applicationCategory: 'Game',
@@ -19,191 +23,181 @@ const gameLd = {
   inLanguage: 'en',
   isAccessibleForFree: true,
 };
+const towers = Object.keys(TOWERS) as TowerId[];
+const phages = Object.keys(PHAGES) as PhageId[];
+const does: Record<TowerId, string> = {
+  ecori: 'Cuts DNA at GAATTC. Cheap and fast.',
+  cas9: 'Cuts DNA. Reaches far, works slowly.',
+  cas13: 'Cuts RNA, all phages in reach at once, and slows every phage.',
+  gmrsd: 'Cuts only DNA that carries sugar.',
+  ligase: 'Speeds its neighbors and mends the cell during a wave.',
+};
+const powers = [
+  { id: 'hold', key: 'A', what: 'Every phage stands still for 5 seconds' },
+  { id: 'surge', key: 'S', what: 'Hurts every phage on the board' },
+  { id: 'rush', key: 'D', what: 'Every defense works twice as fast for 8 seconds' },
+] as const;
+const who: Record<PhageId, string> = {
+  lambda: 'DNA. Its genome has five GAATTC sites.',
+  t7: 'DNA with no GAATTC at all. The fastest one.',
+  ms2: 'RNA, and very small. It comes in crowds.',
+  t4: 'DNA with a sugar on every C. Slow and strong.',
+  phikz: 'DNA kept in a protein shell. Its RNA has to come out.',
+};
 ---
 
-<PageLayout
+<GameLayout
   title="Phage Defense"
-  eyebrow="Side project"
-  lead="A bacterial defense diorama. Place four complementary molecular defenses, manage ATP, and intercept schematic injected phage genomes across fifteen escalating waves."
+  lead="Phages are coming for the cell’s chromosome, and each is made differently. Read the next wave, then build what can stop it. Five short missions, then a full outbreak of fifteen waves."
   image="/og/games/phage-defense.jpg"
-  description="Phage Defense — an original microbial tower defense web game by Kuan-Hao Chao. Build molecular defenses, manage ATP, and protect the host nucleoid."
-  width="wide"
+  description="Phage Defense is a browser tower defense game by Kuan-Hao Chao. Each phage is made differently, so each needs its own defense: EcoRI, Cas9, Cas13a or GmrSD."
 >
+  <PhageDefenseLogo slot="logo" size={42} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
 
-  <section class="defense-game-container" data-game-root data-defense-game aria-label="Phage Defense game">
-    <GameTools />
-    <div class="defense-header-card">
-      <PhageDefenseLogo size={58} />
-      <div class="defense-header-info">
-        <h2 class="defense-header-title">Host Nucleoid Defense Complex</h2>
-        <p class="defense-header-subtitle">EcoRI · direct fire / Cas9 · long range / RNase · area suppression / Ligase · support</p>
+  <section class="phage" data-game-root data-defense-game aria-label="Phage Defense game">
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current run">
+          <div class="game-stat"><span>Energy</span><strong data-phage-energy>{MISSIONS[0].energy}</strong></div>
+          <div class="game-stat"><span>Cell</span><strong data-phage-health>100%</strong></div>
+          <div class="game-stat"><span>Wave</span><strong data-phage-wave>0/{MISSIONS[0].waves.length}</strong></div>
+          <div class="game-stat game-stat--extra"><span>Score</span><strong data-phage-score>0</strong></div>
+        </div>
+        <div class="game-bar-actions">
+          <GameBarButton icon="pause" activeIcon="play" label="Pause" data-phage-pause disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-phage-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-phage-restart />
+        </div>
       </div>
-    </div>
-
-    <div class="defense-hud">
-      <div class="defense-stats">
-        <div class="defense-stat">
-          <span class="defense-stat-label">Score</span>
-          <span class="defense-stat-value" data-phage-score>0</span>
+      <div class="phage-field">
+        <div class="game-stage">
+          <canvas
+            data-phage-canvas
+            data-game-board
+            tabindex="0"
+            role="img"
+            aria-label="Phage Defense board. Arrow keys choose a square, 1 to 5 build there, and Space sends the next wave."
+          ></canvas>
         </div>
-        <div class="defense-stat">
-          <span class="defense-stat-label">Best</span>
-          <span class="defense-stat-value" data-phage-best>0</span>
-        </div>
-        <div class="defense-stat">
-          <span class="defense-stat-label">ATP Pool</span>
-          <span class="defense-stat-value" data-phage-atp>350 ATP</span>
-        </div>
-        <div class="defense-stat">
-          <span class="defense-stat-label">Wave</span>
-          <span class="defense-stat-value" data-phage-wave>Wave 0 / 15</span>
-        </div>
-        <div class="defense-viability-container">
-          <span class="defense-stat-label">Nucleoid Health: <strong data-phage-viability-text>100%</strong></span>
-          <div class="defense-viability-bar">
-            <div class="defense-viability-fill" data-phage-viability-fill></div>
+        <div class="phage-panel" data-phage-panel data-picked="false" data-active="false">
+          <div class="phage-build" role="group" aria-label="Defenses">
+            {towers.map((kind, i) => (
+              <button type="button" class="phage-tower" data-phage-tower={kind} title={does[kind]} aria-pressed="false" aria-disabled="true" aria-keyshortcuts={String(i + 1)}>
+                <canvas class="phage-icon" data-phage-icon={kind} aria-hidden="true"></canvas>
+                <strong>{TOWERS[kind].name}</strong>
+                <span class="phage-cost">{TOWERS[kind].cost}</span>
+                <span class="phage-works">
+                  {kind === 'ligase' ? 'speeds its neighbors' : `works on ${phages.filter((phage) => WORKS[kind][phage] >= 0.5).map((phage) => PHAGES[phage].name).join(', ')}`}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div class="phage-picked" role="group" aria-label="Chosen defense">
+            <div class="phage-picked-head">
+              <canvas class="phage-icon" data-phage-icon="ecori" data-phage-picked-icon aria-hidden="true"></canvas>
+              <strong data-phage-picked-name>EcoRI</strong><span data-phage-picked-level>Level 1</span>
+            </div>
+            <p data-phage-picked-detail></p>
+            <button type="button" data-phage-upgrade aria-keyshortcuts="U"><strong>Upgrade</strong><span data-phage-upgrade-cost>70</span></button>
+            <button type="button" data-phage-aim aria-keyshortcuts="T"><strong>Aim</strong><span data-phage-aim-name>First</span></button>
+            <button type="button" data-phage-recycle aria-keyshortcuts="X"><strong>Recycle</strong><span data-phage-refund>+100</span></button>
+            <button type="button" class="phage-close" data-phage-close aria-label="Back to the defenses"><Icon name="close" size={18} /></button>
+          </div>
+          <div class="phage-next">
+            <h2 data-phage-next-title>Next: wave 1 of {MISSIONS[0].waves.length}</h2>
+            <ul data-phage-next aria-label="Phages in the next wave"></ul>
+            <p data-phage-after></p>
+          </div>
+          <button type="button" class="phage-send" data-phage-send disabled>Send wave</button>
+          <button type="button" class="phage-speed" data-phage-speed aria-pressed="false"><Icon name="fast" size={18} /><span>Double speed</span></button>
+          <div class="phage-powers" role="group" aria-label="Powers">
+            {powers.map(({ id, key, what }) => (
+              <button type="button" class="phage-power" data-phage-power={id} title={`${what} (${key})`} aria-keyshortcuts={key} aria-disabled="true">
+                <strong>{POWERS[id].name}</strong><span data-phage-power-note>{POWERS[id].cost}</span>
+              </button>
+            ))}
           </div>
         </div>
-      </div>
-
-      <div class="defense-controls">
-        <button type="button" class="defense-btn defense-btn--primary" data-phage-next-wave>Start Next Wave</button>
-        <button type="button" class="defense-btn" data-phage-pause>Pause</button>
-        <button type="button" class="defense-btn" data-phage-restart>Restart</button>
-        <button type="button" class="defense-btn" data-phage-speed>1× speed</button>
-        <button
-          type="button"
-          class="defense-btn"
-          data-phage-sound
-          aria-label="Toggle game sounds"
-          aria-pressed="false">Sound off</button
-        >
+        <GameCard title={`1. ${MISSIONS[0].name}`} detail={MISSIONS[0].idea} primary="Start">
+          <Fragment slot="keyboard">Click a square, then a defense. <kbd>Space</kbd> sends the wave.<br />Keys only: <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> choose · <kbd>1</kbd>–<kbd>5</kbd> build · <kbd>P</kbd> pauses</Fragment>
+          <Fragment slot="touch">Tap a square beside the route, then a defense. Send the wave when you are ready.</Fragment>
+          <button slot="actions" type="button" class="game-btn" data-phage-again hidden disabled>Play again</button>
+          <button slot="actions" type="button" class="game-btn" data-phage-share hidden disabled>Share</button>
+        </GameCard>
       </div>
     </div>
 
-    <div class="defense-placement">
-      <p data-phage-preview>Build your defenses, then start the first wave.</p>
-      <button type="button" class="defense-btn" data-phage-confirm hidden>Confirm placement</button>
-      <button type="button" class="defense-btn" data-phage-cancel hidden>Cancel</button>
-      <select data-phage-tower-select aria-label="Inspect a placed defense">
-        <option value="">Inspect a defense…</option>
+    <p class="game-status" data-phage-status role="status" aria-live="polite">Ready when you are.</p>
+    <p class="game-status" data-phage-earlier hidden></p>
+    <div class="game-actions">
+      <select data-phage-mission aria-label="Mission">
+        {MISSIONS.map(({ name }, i) => <option value={i + 1}>{`${i + 1}. ${name}`}</option>)}
       </select>
+      <GameTools />
     </div>
 
-    <div class="defense-board">
-      <canvas
-        data-phage-canvas
-        class="defense-canvas"
-        role="img"
-        aria-label="Phage Defense interactive microbial canvas"
-      ></canvas>
-    </div>
-
-    <div class="defense-dock">
-      <div class="defense-tower-cards">
-        <button type="button" class="defense-tower-card" data-tower-type="restriction_enzyme" aria-label="Deploy EcoRI Cleaver (100 ATP)">
-          <div class="defense-tower-header">
-            <span class="defense-tower-name">EcoRI Cleaver</span>
-            <span class="defense-tower-cost">100 ATP</span>
-          </div>
-          <span class="defense-tower-desc">Rapid restriction endonuclease firing palindromic cleavage bolts.</span>
-        </button>
-
-        <button type="button" class="defense-tower-card" data-tower-type="crispr_cas9" aria-label="Deploy CRISPR-Cas9 (175 ATP)">
-          <div class="defense-tower-header">
-            <span class="defense-tower-name">CRISPR-Cas9</span>
-            <span class="defense-tower-cost">175 ATP</span>
-          </div>
-          <span class="defense-tower-desc">Long-range sniper delivering devastating double-strand break beams.</span>
-        </button>
-
-        <button type="button" class="defense-tower-card" data-tower-type="rnase_interceptor" aria-label="Deploy RNase Jammer (125 ATP)">
-          <div class="defense-tower-header">
-            <span class="defense-tower-name">RNase Jammer</span>
-            <span class="defense-tower-cost">125 ATP</span>
-          </div>
-          <span class="defense-tower-desc">Area-of-effect suppression degrading viral mRNA and slowing phages by 50%.</span>
-        </button>
-
-        <button type="button" class="defense-tower-card" data-tower-type="ligase_drone" aria-label="Deploy DNA Ligase (150 ATP)">
-          <div class="defense-tower-header">
-            <span class="defense-tower-name">DNA Ligase</span>
-            <span class="defense-tower-cost">150 ATP</span>
-          </div>
-          <span class="defense-tower-desc">Support beacon repairing cell health and granting +35% turnover aura.</span>
-        </button>
+    <details class="game-help game-below">
+      <summary>How to play</summary>
+      <table class="phage-who">
+        <caption class="sr-only">Each phage, what it is made of, and which defenses work on it</caption>
+        <thead><tr><th scope="col">Phage</th><th scope="col">Made of</th><th scope="col">Use</th></tr></thead>
+        <tbody>
+          {phages.map((phage) => (
+            <tr>
+              <th scope="row"><canvas class="phage-icon" data-phage-icon={phage} aria-hidden="true"></canvas>{PHAGES[phage].name}</th>
+              <td>{who[phage]}</td>
+              <td>{towers.filter((kind) => WORKS[kind][phage] >= 0.5).map((kind) => TOWERS[kind].name).join(', ')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div class="help-grid muted">
+        <p>
+          <strong>Build:</strong> choose a free square, then a defense. Between waves you have all the time you want, and recycling something you have just built gives everything back. After a wave has started it gives 70%.
+        </p>
+        <p>
+          <strong>Next wave:</strong> the panel lists what is coming, by which door, and what works on it. It also says what comes after that.
+        </p>
+        <p>
+          <strong>Defenses:</strong> a chosen defense can be upgraded twice, and told to aim at the first, strongest or nearest phage. Cas13a strikes everything it reaches and slows every phage. Ligase does no harm by itself: it speeds its neighbors, and mends the cell while a wave is on.
+        </p>
+        <p>
+          <strong>Powers:</strong> each works once in a wave. Hold stops every phage for 5 seconds, Surge hurts them all, and Rush doubles your defenses for 8 seconds.
+        </p>
+        <p>
+          <strong>Keys:</strong> arrows choose a square, <code>1</code> to <code>5</code> build, <code>U</code> upgrades, <code>T</code> changes the aim, <code>X</code> recycles, <code>Space</code> sends the wave, <code>A</code> <code>S</code> <code>D</code> use the powers, <code>F</code> is double speed, <code>P</code> pauses.
+        </p>
+        <p>
+          <strong>What is real:</strong> EcoRI cuts DNA at GAATTC. λ’s genome has five of those sites and T7’s has none. MS2 is made of RNA, which EcoRI and Cas9 do not cut and Cas13a does. T4 puts a sugar on every C, which stops EcoRI. GmrSD cuts DNA that carries such sugars. The giant phage φKZ builds a protein shell around its DNA that keeps Cas9 and EcoRI out, but its RNA leaves the shell, where Cas13a can cut it.
+        </p>
+        <p>
+          <strong>What is less certain:</strong> how much T4’s sugar hinders Cas9. One study found much weaker cutting and another found no difference, so here it works a little.
+        </p>
+        <p>
+          <strong>What is made up:</strong> the walking routes, health, energy and powers. A phage injects its genome in seconds, and one cell would not hold all of these defenses. φKZ infects another bacterium than the other four. In the lab Cas13a can stop DNA phages as well, but here it only slows them, and some T4 carry a protein that blocks GmrSD. Ligase really does join DNA, but speeding up its neighbors is this game’s idea.
+        </p>
       </div>
-
-      <div class="defense-emergency-deck" aria-label="Tactical Emergency Protocols">
-        <span class="defense-emergency-label">Tactical Emergency Protocols:</span>
-        <div class="defense-emergency-grid">
-          <button type="button" class="defense-emergency-btn" data-emergency-ability="autophagy" aria-label="Trigger fictional Nuclease Surge (150 ATP)">
-            Nuclease Surge (150 ATP)
-          </button>
-          <button type="button" class="defense-emergency-btn" data-emergency-ability="crispri" aria-label="Trigger CRISPRi Stasis (80 ATP)">
-            CRISPRi Stasis (80 ATP)
-          </button>
-          <button type="button" class="defense-emergency-btn" data-emergency-ability="overcharge" aria-label="Trigger Plasmid Overcharge (100 ATP)">
-            Plasmid Overcharge (100 ATP)
-          </button>
-        </div>
-      </div>
-
-      <div class="defense-selected-panel" data-selected-tower-panel>
-        <div class="defense-selected-content">
-          <div>
-            <strong data-tower-info-name>EcoRI Cleaver</strong> · <span data-tower-info-lvl>Level 1</span>
-            <div class="muted" style="font-size: 0.78rem; margin-top: 2px;" data-tower-info-dps>Damage: 32</div>
-          </div>
-
-          <div class="defense-priority-group" aria-label="Targeting Priority Selection">
-            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--color-muted); margin-right: 4px;">Target:</span>
-            <button type="button" class="defense-priority-btn active" data-tower-priority="first">First</button>
-            <button type="button" class="defense-priority-btn" data-tower-priority="strongest">Strong</button>
-            <button type="button" class="defense-priority-btn" data-tower-priority="weakest">Weak</button>
-            <button type="button" class="defense-priority-btn" data-tower-priority="closest">Close</button>
-          </div>
-
-          <div style="display: flex; gap: 8px;">
-            <button type="button" class="defense-btn defense-btn--primary" data-tower-upgrade-btn>Upgrade (85 ATP)</button>
-            <button type="button" class="defense-btn defense-btn--danger" data-tower-sell-btn>Recycle (+70 ATP)</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <article class="defense-guide">
-      <h3>How to Play & Strategic Tactics</h3>
-      <ul>
-        <li><strong>Select & Deploy:</strong> Click a defense tower card above, then click anywhere on the cytosolic canvas (outside the path) to construct the molecular unit.</li>
-        <li><strong>Upgrade & Recycle:</strong> Click an existing tower on the battlefield to inspect its range, switch targeting priorities, upgrade its catalytic turnover rate (k<sub>cat</sub>), or recycle it for 70% ATP refund.</li>
-        <li><strong>Touch & keyboard:</strong> Select a defense, tap to preview its range, then Confirm placement. Arrow keys move the preview; Enter on the playfield confirms, Escape cancels. Desktop players can click directly to place.</li>
-        <li><strong>Emergency protocols:</strong> Fictional <em>Nuclease Surge</em> clears ordinary genomes and damages bosses. CRISPRi uses catalytically inactive Cas9 to repress transcription in biology; freezing movement here is a game abstraction. Overcharge doubles firing rate.</li>
-        <li><strong>Mix your defenses:</strong> Boss anti-Cas9 resistance only absorbs Cas9 shots. EcoRI and RNase bypass it. Damage statistics count landed health damage, not shots that miss or are absorbed.</li>
-        <li><strong>Biology versus play:</strong> Phages attach outside a bacterial envelope and inject a genome. The lane represents infection progression, not whole phages walking inside the cell. Bacteria have ribosomes and a nucleoid, not mitochondria or lysosomal autophagy. RNase slowing, ligase healing, towers and projectile ranges are strategic abstractions; real ligase seals DNA nicks.</li>
-      </ul>
-    </article>
+    </details>
   </section>
+</GameLayout>
 
-  <script>
-    import { initPhageDefense } from '../../scripts/phageDefense';
+<script>
+  import { initPhageDefense, type PhageDefenseController } from '../../scripts/phageDefense';
 
-    let cleanup: (() => void) | null = null;
+  let controller: PhageDefenseController | null = null;
 
-    function mount() {
-      if (cleanup) return;
-      const container = document.querySelector<HTMLElement>('[data-defense-game]');
-      if (container) cleanup = initPhageDefense(container) ?? null;
-    }
+  function mount() {
+    if (controller) return;
+    controller = initPhageDefense(document);
+  }
 
-    function unmount() {
-      cleanup?.();
-      cleanup = null;
-    }
+  function unmount() {
+    controller?.destroy();
+    controller = null;
+  }
 
-    document.addEventListener('astro:page-load', mount);
-    document.addEventListener('astro:before-swap', unmount);
-    mount();
-  </script>
-</PageLayout>
+  document.addEventListener('astro:page-load', mount);
+  document.addEventListener('astro:before-swap', unmount);
+  mount();
+</script>

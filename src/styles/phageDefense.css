@@ -1,416 +1,106 @@
-/**
- * Phage Defense Stylesheet
- * Fully harmonized with Calico design tokens for Light and Dark themes
- */
-
-.defense-game-container {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 880px;
-  width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
+/* Only what Phage Defense adds to the shared game frame: the panel beside the board. On a phone the map
+   stands up, the defenses become a column beside it, and the wave gets the row below. */
+.phage .game-frame {
+  --panel: 15.5rem;
+  --game-ratio: 1.5;
+  --game-chrome: 11.75rem;
+  width: min(100%, var(--game-max), calc((100svh - var(--game-chrome)) * var(--game-ratio) + var(--panel)));
 }
-.defense-controls { flex-wrap: wrap; }
-.defense-placement { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; background: var(--color-surface); border-left: 3px solid var(--color-accent); padding: .6rem .8rem; }
-.defense-placement p { flex: 1 1 250px; margin: 0; font-size: .82rem; }
-.defense-placement select { min-height: 44px; max-width: 100%; border: 1px solid var(--color-rule); border-radius: .5rem; background: var(--color-surface); color: var(--color-ink); }
+.phage-field { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); }
+.phage canvas[data-phage-canvas] { cursor: pointer; }
+.phage-field :is(canvas, button) { -webkit-tap-highlight-color: transparent; }
+.phage-panel { display: flex; flex-direction: column; gap: .55rem; min-width: 0; min-height: 0; padding: .55rem; box-sizing: border-box; border-left: 1px solid var(--color-rule); overflow-y: auto; }
+/* The panel is as tall as the board, never taller. */
+@media (min-width: 601px) { .phage-panel { position: absolute; inset: 0 0 0 auto; width: var(--panel); } }
+
+.phage-panel button { position: relative; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid var(--color-rule); border-radius: .55rem; background: var(--color-surface); color: var(--color-ink); font-family: var(--font-body); line-height: 1.2; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.phage-panel button:hover:not(:disabled) { border-color: var(--color-accent); }
+.phage-panel button[aria-disabled='true'] { cursor: default; color: var(--color-muted); }
+.phage-panel button[aria-disabled='true'] .phage-icon { opacity: .45; }
+.phage-panel button strong { font-size: .9rem; white-space: nowrap; }
+.phage-panel button span { font-size: .78rem; }
+.phage-panel [hidden] { display: none; }
+.phage-icon { flex: 0 0 auto; width: 2.1rem; height: 2.1rem; }
+
+.phage-build, .phage-picked { display: grid; gap: .35rem; }
+.phage-panel[data-picked='true'] .phage-build, .phage-panel[data-picked='false'] .phage-picked { display: none; }
+.phage-tower { display: grid; grid-template: 'icon name cost' auto 'icon works works' auto / 2.1rem minmax(0, 1fr) auto; align-items: center; column-gap: .55rem; padding: .2rem .55rem .2rem .35rem; text-align: left; }
+.phage-tower .phage-icon { grid-area: icon; }
+.phage-tower strong { grid-area: name; }
+.phage-tower .phage-cost { grid-area: cost; font: 700 .85rem var(--font-mono, monospace); }
+.phage-tower .phage-works { grid-area: works; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phage-panel .phage-tower[aria-pressed='true'] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)); }
+
+.phage-picked { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.phage-picked-head { display: flex; align-items: center; gap: .5rem; grid-column: 1 / 3; }
+.phage-picked-head span { font-size: .8rem; color: var(--color-muted); white-space: nowrap; }
+.phage-picked p { grid-column: 1 / -1; margin: 0; font-size: .82rem; line-height: 1.4; }
+.phage-picked button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .2rem; }
+.phage-picked button span { color: var(--color-muted); }
+.phage-picked .phage-close { grid-row: 1; grid-column: 3; justify-self: end; width: 44px; border-color: transparent; }
+
+.phage-next { margin-top: auto; }
+.phage-next h2 { margin: 0 0 .25rem; font-size: .85rem; line-height: 1.3; }
+.phage-next ul { display: grid; gap: .1rem; margin: 0; padding: 0; list-style: none; }
+.phage-next li { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .85rem; line-height: 1.2; }
+.phage-next .phage-icon { width: 1.7rem; height: 1.7rem; }
+.phage-door { display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; border: 1px solid var(--color-muted); border-radius: 50%; font-size: .72rem; font-weight: 700; }
+.phage-by { margin-left: auto; color: var(--color-muted); font-size: .78rem; text-align: right; }
+.phage-next p { margin: .3rem 0 0; color: var(--color-muted); font-size: .78rem; line-height: 1.35; }
+.phage-panel .phage-send { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent, #fff); font-size: .92rem; font-weight: 700; }
+.phage-panel .phage-send:hover:not(:disabled) { background: var(--color-accent-dark, var(--color-accent)); }
+.phage-panel .phage-send:disabled { border-color: var(--color-rule); background: none; color: var(--color-muted); cursor: default; }
+.phage-panel .phage-speed { display: flex; align-items: center; justify-content: center; gap: .45rem; font-weight: 600; }
+.phage-panel .phage-speed span { font-size: .9rem; }
+.phage-panel .phage-speed[aria-pressed='true'] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)); }
+.phage-panel[data-active='true'] .phage-send, .phage-panel[data-active='false'] .phage-speed { display: none; }
+.phage-powers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+.phage-power { display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+.phage-power > * { position: relative; }
+.phage-panel .phage-power[data-on='true'] { border-color: var(--color-accent); color: var(--color-ink); }
+.phage-power::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--color-accent) 24%, transparent); transform: scaleX(var(--left, 0)); transform-origin: left; }
+
+.phage-who { width: 100%; margin: .25rem 0 .75rem; font-size: .85rem; }
+.phage-who th[scope='row'] { white-space: nowrap; }
+.phage-who .phage-icon { width: 1.8rem; height: 1.8rem; margin-right: .4rem; vertical-align: middle; }
+
 @media (max-width: 600px) {
-  .defense-tower-cards { grid-template-columns: 1fr 1fr !important; }
-  .defense-tower-card { min-height: 70px; padding: .6rem !important; }
-  .defense-tower-desc { font-size: .7rem !important; }
-  .defense-tower-header { flex-direction: column; align-items: start !important; }
-  .defense-header-title { font-size: 1rem !important; }
-  .defense-board { aspect-ratio: 4 / 3 !important; }
-  .defense-emergency-abilities { flex-wrap: wrap; }
+  .phage .game-frame { --panel: 4.25rem; --game-ratio: .6667; --game-chrome: 15.5rem; }
+  .phage-field { grid-template-rows: auto auto; }
+  .phage-panel { display: contents; }
+  /* As tall as the map beside it, whatever is inside. */
+  .phage-build, .phage-picked { grid-area: 1 / 2; height: 0; min-height: 100%; box-sizing: border-box; align-content: start; gap: .3rem; padding: .3rem; border-left: 1px solid var(--color-rule); }
+  .phage-build { grid-template-rows: repeat(5, minmax(0, 5.6rem)); }
+  .phage-tower { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .15rem; text-align: center; }
+  .phage-panel .phage-tower strong, .phage-panel .phage-picked button strong { font-size: .75rem; }
+  .phage-tower .phage-cost { font-size: .75rem; }
+  .phage-tower .phage-works, .phage-picked-head .phage-icon, .phage-picked p { display: none; }
+  .phage-picked { grid-template-columns: minmax(0, 1fr); }
+  .phage-picked button { min-height: 3.4rem; }
+  .phage-picked-head { flex-direction: column; grid-column: 1; gap: 0; padding-block: .3rem; font-size: .8rem; }
+  .phage-picked-head span { font-size: .75rem; }
+  .phage-picked .phage-close { grid-row: auto; grid-column: 1; justify-self: stretch; width: auto; border-color: var(--color-rule); }
+  .phage-next, .phage-powers { grid-area: 2 / 1 / 3 / 3; min-height: 3.6rem; box-sizing: border-box; padding: .35rem; border-top: 1px solid var(--color-rule); }
+  .phage-next { display: flex; align-items: center; margin: 0; padding-right: 7.2rem; }
+  .phage-next h2, .phage-next p, .phage-by { display: none; }
+  .phage-next ul { display: flex; flex-wrap: wrap; gap: .1rem .6rem; }
+  .phage-next li { gap: .2rem; font-size: .8rem; }
+  .phage-next .phage-icon { width: 1.35rem; height: 1.35rem; }
+  .phage-send, .phage-speed { grid-area: 2 / 2; justify-self: end; align-self: center; margin-right: .35rem; }
+  .phage-send { width: 6.4rem; }
+  .phage-speed { width: 3.4rem; min-height: 2.9rem; }
+  .phage-panel .phage-speed span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .phage-powers { padding-right: 4.1rem; }
+  .phage-panel[data-active='true'] .phage-next, .phage-panel[data-active='false'] .phage-powers { display: none; }
 }
-
-.defense-header-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
+@media (max-height: 500px) {
+  .phage .game-frame { --panel: 13rem; --game-chrome: 5rem; }
+  .phage-panel { gap: .35rem; padding: .35rem; }
+  .phage-build { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .phage-tower { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .15rem; }
+  .phage-panel .phage-tower strong { font-size: .75rem; }
+  .phage-tower .phage-icon, .phage-tower .phage-works, .phage-next p, .phage-by { display: none; }
 }
-
-.defense-header-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.defense-header-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-ink);
-  margin: 0;
-}
-
-.defense-header-subtitle {
-  font-size: 0.82rem;
-  color: var(--color-muted);
-  margin: 0;
-}
-
-.defense-hud {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
-}
-
-.defense-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.defense-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.defense-stat-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted);
-}
-
-.defense-stat-value {
-  font-family: var(--font-mono, monospace);
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--color-ink);
-}
-
-.defense-viability-container {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 140px;
-}
-
-.defense-viability-bar {
-  height: 10px;
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 999px;
-  overflow: hidden;
-  border: 1px solid var(--color-rule);
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .defense-viability-bar {
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.defense-viability-fill {
-  height: 100%;
-  width: 100%;
-  background: #10b981;
-  transition: width 0.2s ease, background-color 0.2s ease;
-}
-
-.defense-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.defense-btn {
-  min-height: 44px;
-  padding: 0.45rem 0.95rem;
-  font-size: var(--fs-small, 0.85rem);
-  font-weight: 600;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-  box-sizing: border-box;
-}
-
-.defense-btn--primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent, #ffffff);
-  border-color: var(--color-accent);
-}
-
-.defense-btn--danger {
-  background: rgba(244, 63, 94, 0.12);
-  color: #e11d48;
-  border-color: #e11d48;
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .defense-btn--danger {
-  background: rgba(244, 63, 94, 0.2);
-  color: #f43f5e;
-  border-color: #f43f5e;
-}
-
-.defense-btn:hover:not(:disabled) {
-  border-color: var(--color-accent);
-}
-
-.defense-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.defense-board {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  max-width: 880px;
-  max-height: 550px;
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-lg, 12px);
-  overflow: hidden;
-  background: var(--color-surface);
-  user-select: none;
-  box-sizing: border-box;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-}
-
-.defense-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.defense-dock {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.defense-tower-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-3);
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.defense-tower-card {
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  box-sizing: border-box;
-}
-
-.defense-tower-card.selected {
-  border-color: var(--color-accent);
-  background: rgba(var(--rgb-accent), 0.12);
-  box-shadow: 0 0 10px rgba(var(--rgb-accent), 0.2);
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .defense-tower-card.selected {
-  background: rgba(var(--rgb-accent), 0.18);
-  box-shadow: 0 0 12px rgba(var(--rgb-accent), 0.25);
-}
-
-.defense-tower-card:hover:not(:disabled) {
-  border-color: var(--color-accent);
-}
-
-.defense-tower-card:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.defense-tower-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.defense-tower-name {
-  font-weight: 700;
-  font-size: 0.88rem;
-  color: var(--color-ink);
-}
-
-.defense-tower-cost {
-  font-family: var(--font-mono, monospace);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #d97706;
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .defense-tower-cost {
-  color: #f59e0b;
-}
-
-.defense-tower-desc {
-  font-size: 0.76rem;
-  color: var(--color-muted);
-  line-height: 1.35;
-}
-
-.defense-selected-panel {
-  display: none;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
-}
-
-.defense-selected-content {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.defense-priority-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.defense-priority-btn {
-  min-height: 44px;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.75rem;
-  font-family: var(--font-mono, monospace);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-bg);
-  color: var(--color-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.defense-priority-btn.active {
-  border-color: var(--color-accent);
-  color: var(--color-ink);
-  background: rgba(var(--rgb-accent), 0.12);
-  font-weight: 700;
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .defense-priority-btn.active {
-  background: rgba(var(--rgb-accent), 0.2);
-  color: #f8fafc;
-}
-
-.defense-emergency-deck {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
-}
-
-.defense-emergency-label {
-  font-size: 0.76rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--color-muted);
-}
-
-.defense-emergency-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2);
-}
-
-.defense-emergency-btn {
-  min-height: 44px;
-  padding: 0.45rem 0.85rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  font-family: var(--font-mono, monospace);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--color-bg);
-  color: var(--color-ink);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-  box-sizing: border-box;
-}
-
-.defense-emergency-btn:hover:not(:disabled) {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.12);
-}
-
-.defense-emergency-btn.active {
-  border-color: var(--color-accent);
-  background: rgba(var(--rgb-accent), 0.15);
-  box-shadow: 0 0 10px rgba(var(--rgb-accent), 0.25);
-}
-
-:root:not([data-theme='light']):not([data-theme='parchment']) .defense-emergency-btn.active {
-  background: rgba(var(--rgb-accent), 0.25);
-  box-shadow: 0 0 12px rgba(var(--rgb-accent), 0.35);
-}
-
-.defense-emergency-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.defense-guide {
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md, 8px);
-  box-sizing: border-box;
-}
-
-.defense-guide h3 {
-  font-size: 1.05rem;
-  margin-bottom: var(--space-2);
-  color: var(--color-ink);
-}
-
-.defense-guide p,
-.defense-guide li {
-  font-size: 0.88rem;
-  color: var(--color-muted);
-  line-height: 1.5;
-}
-
-.defense-guide strong {
-  color: var(--color-ink);
-}
+.phage.game-focus-view > .game-frame { --game-chrome: 8.75rem; }
+@media (max-width: 600px) { .phage.game-focus-view > .game-frame { --game-chrome: 13.25rem; } }
+@media (max-height: 500px) { .phage.game-focus-view > .game-frame { --game-chrome: 5.5rem; } }

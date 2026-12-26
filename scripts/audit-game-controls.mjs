@@ -26,6 +26,7 @@ const games = [
   { slug: 'snake', api: '__snake', canvas: '[data-snake-canvas]', start: 'ArrowUp', move: ['ArrowUp', 'w'], restart: '[data-snake-restart]', frame: true },
   { slug: 'jetpack-joyride', api: '__jetpackJoyride', canvas: '[data-jetpack-canvas]', start: ' ', move: ['ArrowUp', 'w'], restart: '[data-jetpack-restart]', frame: true },
   { slug: 'crispr-commander', api: '__crisprCommander', canvas: '[data-crispr-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowRight', 'e'], restart: '[data-crispr-restart]', frame: true, goals: 3 },
+  { slug: 'phage-defense', api: '__phageDefense', canvas: '[data-phage-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowUp', '1', 'a'], restart: '[data-phage-restart]', frame: true, goals: 3 },
   { slug: '2048', api: '__game2048', canvas: '[data-2048-grid]', start: 'ArrowLeft', turnBased: true },
 ];
 const desktops = [[1440, 900], [1280, 720]];

@@ -1,352 +1,360 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createInitialDefenseState,
-  generateWaveQueue,
-  startNextWave,
-  canPlaceTower,
-  placeTower,
-  upgradeTower,
-  sellTower,
-  setTowerPriority,
-  selectPhageTarget,
-  activateEmergencyAbility,
-  updateDefenseGame,
-  getDefaultWaypoints,
-  VIRTUAL_WIDTH,
-  VIRTUAL_HEIGHT,
-  TOWER_DEFINITIONS,
-  type ActiveTower,
-  type ActivePhage,
+  COLS, MISSIONS, OUTBREAK, PHAGES, POWERS, ROWS, TOWERS, WORKS,
+  aimTower, build, buildable, createGame, nextWave, phageAt, place, recycle, refundOf, routeCells, routeLength, sendWave, startGame, step, upgrade, upgradeCost, usePower,
+  type GameEvent, type GameState, type PhageId, type TowerId,
 } from './phageDefense';
+import { playMission } from '../../scripts/lib/phageDefenseAgent.mjs';
 
-describe('Phage Defense Logic Engine', () => {
-  it('refunds 70 percent of the actual rounded ATP investment', () => {
-    const initial = createInitialDefenseState(); initial.atp = 2000;
-    const placed = placeTower(initial, 'ligase_drone', 200, 380).state;
-    const upgraded = upgradeTower(placed, placed.towers[0].id).state;
-    expect(upgraded.atp).toBe(1722);
-    expect(sellTower(upgraded, placed.towers[0].id).refundAtp).toBe(195);
+const FRAME = 1 / 60;
+const ready = (mission = 1, energy?: number): GameState => {
+  const game = createGame(mission);
+  startGame(game);
+  if (energy !== undefined) game.energy = energy;
+  return game;
+};
+const run = (game: GameState, seconds: number, each?: (events: GameEvent[]) => void) => {
+  for (let i = 0; i < Math.round(seconds / FRAME); i++) { const events = step(game, FRAME); each?.(events); }
+};
+const freeCells = (game: GameState) =>
+  Array.from({ length: COLS * ROWS }, (_, i) => [i % COLS, Math.floor(i / COLS)] as const).filter(([c, r]) => buildable(game, c, r));
+/** A phage standing in the middle of a route, with nothing else going on. */
+const only = (game: GameState, id: PhageId, along = 5) => {
+  sendWave(game);
+  game.coming = [];
+  game.phages = [phageAt(game, id, 0, along)];
+  return game.phages[0];
+};
+/** A free cell next to where a phage stands. */
+const beside = (game: GameState, along = 5) => {
+  const { x, y } = phageAt(game, 'lambda', 0, along);
+  return [...freeCells(game)].sort((a, b) => Math.hypot(a[0] + 0.5 - x, a[1] + 0.5 - y) - Math.hypot(b[0] + 0.5 - x, b[1] + 0.5 - y))[0];
+};
+
+describe('which defense works on which phage', () => {
+  it('follows what each phage is made of', () => {
+    // λ carries 5 GAATTC sites, T7 none, MS2 is RNA, T4 hides its letters under sugar, φKZ its DNA in a shell.
+    expect(WORKS.ecori).toEqual({ lambda: 1, t7: 0, ms2: 0, t4: 0, phikz: 0 });
+    expect(WORKS.cas9.ms2).toBe(0);
+    expect(WORKS.cas9.phikz).toBe(0);
+    expect(WORKS.cas9.t4).toBeGreaterThan(0);
+    expect(WORKS.cas9.t4).toBeLessThan(1);
+    expect(WORKS.gmrsd).toEqual({ lambda: 0, t7: 0, ms2: 0, t4: 1, phikz: 0 });
+    expect(WORKS.cas13.ms2).toBe(1);
+    expect(WORKS.cas13.phikz).toBe(1);
+    // Cas13a slows every phage, and stops only the two whose RNA it can reach.
+    expect([WORKS.cas13.lambda, WORKS.cas13.t7, WORKS.cas13.t4]).toEqual([0, 0, 0]);
   });
-  it('credits landed damage, not fired damage, and restricts anti-Cas9 resistance to Cas9', () => {
-    const state = placeTower(createInitialDefenseState(), 'restriction_enzyme', 200, 380).state;
-    state.phages = [{ id: 'boss', type: 'giant_megaphage', x: 50, y: 100, health: 100, maxHealth: 100, shieldHealth: 250, maxShieldHealth: 250, speed: 35, baseSpeed: 35, slowTimerSec: 0, waypointIndex: 0, progressRatio: 0, atpReward: 80, radius: 28, color: '#fff' }];
-    state.projectiles = [{ id: 'bolt', sourceTowerId: state.towers[0].id, targetPhageId: 'boss', x: 50, y: 100, targetX: 50, targetY: 100, damage: 32, speed: 450, color: '#fff' }];
-    const next = updateDefenseGame(state, 0).state;
-    expect(next.phages[0].health).toBe(68);
-    expect(next.phages[0].shieldHealth).toBe(250);
-    expect(next.towers[0].totalDamage).toBe(32);
-    expect(state.phages[0].health).toBe(100);
+  it('gives every phage a defense that works on it fully', () => {
+    for (const phage of Object.keys(PHAGES) as PhageId[]) expect(Math.max(...(Object.keys(WORKS) as TowerId[]).map((tower) => WORKS[tower][phage])), phage).toBe(1);
   });
-  it('replays identical wave states and IDs without wall-clock randomness', () => {
-    const run = () => {
-      let state = placeTower(createInitialDefenseState(), 'restriction_enzyme', 200, 380).state;
-      state = startNextWave(state);
-      for (let i = 0; i < 120; i++) state = updateDefenseGame(state, 1 / 60).state;
-      return state;
-    };
-    expect(run()).toEqual(run());
-  });
-  it('carries movement through a bend and measures progress within each segment', () => {
-    const state = startNextWave(createInitialDefenseState());
-    state.waypoints = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 100 }];
-    state.phages = [{ id: 'p', type: 'lambda_phage', x: 0, y: 0, health: 55, maxHealth: 55, shieldHealth: 0, maxShieldHealth: 0, speed: 85, baseSpeed: 85, slowTimerSec: 0, waypointIndex: 0, progressRatio: 0, atpReward: 15, radius: 13, color: '#fff' }];
-    const result = updateDefenseGame(state, .2).state.phages[0];
-    expect(result.x).toBe(10);
-    expect(result.y).toBeCloseTo(7);
-    expect(result.progressRatio).toBeCloseTo(17 / 110);
-  });
-  it('initializes with default clean state, 800x500 virtual waypoints, and 350 ATP', () => {
-    const state = createInitialDefenseState(1200);
-    expect(state.atp).toBe(350);
-    expect(state.highScore).toBe(1200);
-    expect(state.cellViability).toBe(100);
-    expect(state.currentWave).toBe(0);
-    expect(state.isWaveActive).toBe(false);
-    expect(state.waypoints.length).toBeGreaterThan(4);
-    expect(state.waypoints[0].x).toBe(0);
-    expect(state.waypoints[state.waypoints.length - 1].x).toBe(400);
-  });
-
-  describe('generateWaveQueue & startNextWave', () => {
-    it('generates appropriate phage types for early and late waves', () => {
-      const w1 = generateWaveQueue(1);
-      expect(w1.length).toBeGreaterThan(5);
-      expect(w1.every((t) => t === 'lambda_phage')).toBe(true);
-
-      const w12 = generateWaveQueue(12);
-      expect(w12.some((t) => t === 'giant_megaphage')).toBe(true);
-    });
-
-    it('transitions state to active wave on startNextWave', () => {
-      const state = createInitialDefenseState(0);
-      const next = startNextWave(state);
-      expect(next.currentWave).toBe(1);
-      expect(next.isWaveActive).toBe(true);
-      expect(next.waveSpawnQueue.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('Tower Placement, Upgrades, Priority & Sell', () => {
-    it('validates tower placement distance from path waypoints and boundary', () => {
-      const waypoints = getDefaultWaypoints();
-      // On the path
-      expect(canPlaceTower([], 0, 100, waypoints)).toBe(false);
-      // Outside boundary
-      expect(canPlaceTower([], 10, 10, waypoints)).toBe(false);
-      // Valid cytoplasm space
-      expect(canPlaceTower([], 200, 380, waypoints)).toBe(true);
-    });
-
-    it('places tower and deducts ATP successfully', () => {
-      const state = createInitialDefenseState(0);
-      const initialAtp = state.atp;
-      const { state: next, success } = placeTower(state, 'restriction_enzyme', 200, 380);
-
-      expect(success).toBe(true);
-      expect(next.towers).toHaveLength(1);
-      expect(next.atp).toBe(initialAtp - TOWER_DEFINITIONS.restriction_enzyme.cost);
-    });
-
-    it('upgrades tower level and stats', () => {
-      let state = createInitialDefenseState(0);
-      state.atp = 500;
-      const { state: placedState } = placeTower(state, 'crispr_cas9', 200, 380);
-      const towerId = placedState.towers[0].id;
-
-      const { state: upgradedState, success } = upgradeTower(placedState, towerId);
-      expect(success).toBe(true);
-      expect(upgradedState.towers[0].level).toBe(2);
-    });
-
-    it('sells tower and returns 70% refund ATP', () => {
-      let state = createInitialDefenseState(0);
-      state.atp = 300;
-      const { state: placedState } = placeTower(state, 'restriction_enzyme', 200, 380); // 100 ATP cost
-      expect(placedState.atp).toBe(200);
-
-      const { state: soldState, refundAtp } = sellTower(placedState, placedState.towers[0].id);
-      expect(soldState.towers).toHaveLength(0);
-      expect(refundAtp).toBe(70); // 70% of 100
-      expect(soldState.atp).toBe(270);
-    });
-
-    it('selects targets based on target priority', () => {
-      const tower: ActiveTower = {
-        id: 'tower-1',
-        type: 'crispr_cas9',
-        x: 100,
-        y: 100,
-        level: 1,
-        cooldownSec: 0,
-        targetId: null,
-        targetPriority: 'strongest',
-        kills: 0,
-        totalDamage: 0,
-      };
-
-      const phages: ActivePhage[] = [
-        {
-          id: 'p1',
-          type: 'lambda_phage',
-          x: 120,
-          y: 100,
-          health: 50,
-          maxHealth: 50,
-          shieldHealth: 0,
-          maxShieldHealth: 0,
-          speed: 80,
-          baseSpeed: 80,
-          slowTimerSec: 0,
-          waypointIndex: 2,
-          progressRatio: 0.5,
-          atpReward: 15,
-          radius: 13,
-          color: '#38bdf8',
-        },
-        {
-          id: 'p2',
-          type: 't4_myoviridae',
-          x: 130,
-          y: 100,
-          health: 140,
-          maxHealth: 140,
-          shieldHealth: 0,
-          maxShieldHealth: 0,
-          speed: 55,
-          baseSpeed: 55,
-          slowTimerSec: 0,
-          waypointIndex: 1,
-          progressRatio: 0.2,
-          atpReward: 25,
-          radius: 17,
-          color: '#f43f5e',
-        },
-      ];
-
-      // Strongest target should be p2 (140 HP vs 50 HP)
-      const target = selectPhageTarget(tower, phages, 200);
-      expect(target?.id).toBe('p2');
-
-      // Set to first progress -> should select p1 (progress 0.5 vs 0.2)
-      tower.targetPriority = 'first';
-      const targetFirst = selectPhageTarget(tower, phages, 200);
-      expect(targetFirst?.id).toBe('p1');
-    });
-  });
-
-  describe('Projectile Flight Physics & Real-Time Hit Damage (Bug Fix)', () => {
-    it('persists in-flight projectiles across frame ticks until impact and deals damage', () => {
-      let state = createInitialDefenseState(0);
-      state.isWaveActive = true;
-
-      // Deploy CRISPR-Cas9 at (200, 100)
-      const { state: placedState } = placeTower(state, 'crispr_cas9', 200, 180);
-      state = placedState;
-
-      // Place a target phage at distance 80px (200, 100)
-      const initialHealth = 150;
-      const testPhage: ActivePhage = {
-        id: 'test-phage-1',
-        type: 't4_myoviridae',
-        x: 200,
-        y: 100,
-        health: initialHealth,
-        maxHealth: initialHealth,
-        shieldHealth: 0,
-        maxShieldHealth: 0,
-        speed: 0,
-        baseSpeed: 0,
-        slowTimerSec: 0,
-        waypointIndex: 0,
-        progressRatio: 0.1,
-        atpReward: 25,
-        radius: 17,
-        color: '#f43f5e',
-      };
-      state.phages = [testPhage];
-
-      // Frame 1: Tower targets phage and fires a projectile
-      const dt = 0.016; // ~60fps
-      const step1 = updateDefenseGame(state, dt);
-      expect(step1.state.projectiles.length).toBe(1);
-      expect(step1.state.projectiles[0].targetPhageId).toBe('test-phage-1');
-      const step1Y = step1.state.projectiles[0].y;
-
-      // Frame 2: Projectile advances in flight towards target (NOT discarded!)
-      const step2 = updateDefenseGame(step1.state, dt);
-      expect(step2.state.projectiles.length).toBe(1);
-      expect(step2.state.projectiles[0].y).toBeLessThan(step1Y);
-
-      // Simulate enough frame ticks for projectile to reach target
-      let simState = step2.state;
-      let totalDt = 0;
-      while (simState.projectiles.length > 0 && totalDt < 1.0) {
-        const step = updateDefenseGame(simState, 0.05);
-        simState = step.state;
-        totalDt += 0.05;
+  it('never fires at what it cannot cut', () => {
+    for (const tower of ['ecori', 'cas9', 'gmrsd'] as const)
+      for (const phage of Object.keys(PHAGES) as PhageId[]) {
+        const game = ready(OUTBREAK, 999);
+        build(game, tower, ...beside(game));
+        const target = only(game, phage);
+        const before = target.health;
+        let shots = 0;
+        run(game, 1.5, (events) => { shots += events.filter((e) => e.type === 'shot').length; });
+        if (WORKS[tower][phage]) expect(target.health, `${tower} on ${phage}`).toBeLessThan(before);
+        else { expect(target.health, `${tower} on ${phage}`).toBe(before); expect(shots).toBe(0); }
       }
+  });
+  it('slows what Cas13a reaches, and only while it reaches it', () => {
+    const game = ready(OUTBREAK, 999);
+    build(game, 'cas13', ...beside(game));
+    const near = only(game, 't4');
+    run(game, 1);
+    const free = ready(OUTBREAK);
+    const other = only(free, 't4');
+    run(free, 1);
+    expect(near.along).toBeLessThan(other.along - 0.1);
+    game.towers = [];
+    run(game, 3);
+    const at = near.along;
+    run(game, 1);
+    expect(near.along - at).toBeCloseTo(PHAGES.t4.speed, 1);
+  });
+});
 
-      // Projectile should have hit, dealt damage, and cleared out
-      expect(simState.projectiles).toHaveLength(0);
-      expect(simState.phages[0].health).toBeLessThan(initialHealth);
-    });
+describe('the map', () => {
+  it('has routes that run cell by cell from the cell wall to the chromosome', () => {
+    for (const { name, routes, core } of MISSIONS)
+      for (const route of routes) {
+        const cells = routeCells(route);
+        for (let i = 1; i < cells.length; i++) expect(Math.abs(cells[i][0] - cells[i - 1][0]) + Math.abs(cells[i][1] - cells[i - 1][1]), name).toBe(1);
+        const [c, r] = cells[0];
+        expect(c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1, name).toBe(true);
+        const [ec, er] = cells.at(-1)!;
+        const dx = Math.max(core.c - ec, 0, ec - (core.c + core.w - 1));
+        const dy = Math.max(core.r - er, 0, er - (core.r + core.h - 1));
+        expect(dx + dy, `${name} ends beside the chromosome`).toBe(1);
+        expect(new Set(cells.map(String)).size, name).toBe(cells.length);
+        expect(routeLength(route), name).toBeGreaterThan(9);
+      }
+  });
+  it('is different in every mission', () => {
+    expect(new Set(MISSIONS.map(({ routes }) => JSON.stringify(routes))).size).toBe(MISSIONS.length);
+  });
+  it('leaves enough room to build, and never on a route, the chromosome or another defense', () => {
+    for (let mission = 1; mission <= MISSIONS.length; mission++) {
+      const game = ready(mission, 9999);
+      const cells = freeCells(game);
+      expect(cells.length).toBeGreaterThan(30);
+      const onRoute = new Set(MISSIONS[mission - 1].routes.flatMap((route) => routeCells(route).map(String)));
+      for (const cell of cells) expect(onRoute.has(String(cell))).toBe(false);
+      const [c, r] = cells[0];
+      const tower = MISSIONS[mission - 1].towers[0];
+      expect(build(game, tower, c, r)).toBeTruthy();
+      expect(buildable(game, c, r)).toBe(false);
+      expect(build(game, tower, c, r)).toBeNull();
+      expect(buildable(game, -1, 0)).toBe(false);
+      expect(buildable(game, COLS, 0)).toBe(false);
+    }
+  });
+  it('turns upright without changing the rules: every place keeps its neighbors', () => {
+    expect(place(0, 0, false)).toEqual({ x: 0, y: 0 });
+    expect(place(COLS, ROWS, false)).toEqual({ x: COLS, y: ROWS });
+    expect(place(COLS, ROWS, true)).toEqual({ x: ROWS, y: COLS });
+    const [a, b] = [place(2, 3, true), place(5, 7, true)];
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(5);
+  });
+});
 
-    it('kills enemy phages and awards ATP & score when health reaches 0', () => {
-      let state = createInitialDefenseState(0);
-      state.atp = 100;
-      state.score = 0;
+describe('building', () => {
+  it('costs energy, and only the defenses of the mission can be built', () => {
+    const game = ready(1, TOWERS.ecori.cost);
+    const [first, second] = freeCells(game);
+    expect(build(game, 'cas9', ...first)).toBeNull();
+    expect(build(game, 'ecori', ...first)).toBeTruthy();
+    expect(game.energy).toBe(0);
+    expect(build(game, 'ecori', ...second)).toBeNull();
+  });
+  it('gives everything back until the next wave, then 70%', () => {
+    const game = ready(1, 500);
+    const tower = build(game, 'ecori', ...freeCells(game)[0])!;
+    upgrade(game, tower.id);
+    const paid = 500 - game.energy;
+    expect(refundOf(tower)).toBe(paid);
+    sendWave(game);
+    expect(refundOf(tower)).toBe(Math.round(paid * 0.7));
+    expect(recycle(game, tower.id)).toBe(Math.round(paid * 0.7));
+    expect(game.towers).toHaveLength(0);
+  });
+  it('gets stronger twice, never more', () => {
+    const game = ready(1, 5000);
+    const tower = build(game, 'ecori', ...freeCells(game)[0])!;
+    const costs = [upgradeCost(tower)];
+    expect(upgrade(game, tower.id)).toBe(true);
+    costs.push(upgradeCost(tower));
+    expect(upgrade(game, tower.id)).toBe(true);
+    expect(upgradeCost(tower)).toBeNull();
+    expect(upgrade(game, tower.id)).toBe(false);
+    expect(costs[1]!).toBeGreaterThan(costs[0]!);
+  });
+  it('aims where it is told: first in line, strongest, or nearest', () => {
+    const aimed = (aim: 'first' | 'strong' | 'near') => {
+      const game = ready(OUTBREAK, 999);
+      const spot = beside(game, 5);
+      const tower = build(game, 'cas9', ...spot)!;
+      aimTower(game, tower.id, aim);
+      sendWave(game);
+      game.coming = [];
+      game.phages = [phageAt(game, 'lambda', 0, 5), phageAt(game, 't7', 0, 6.5), phageAt(game, 't4', 0, 3.6)];
+      const kinds = new Map(game.phages.map(({ id, kind }) => [id, kind]));
+      let hit = '';
+      for (let i = 0; i < 120 && !hit; i++) for (const e of step(game, FRAME)) if (e.type === 'shot') hit = kinds.get(e.hits[0])!;
+      return hit;
+    };
+    expect([aimed('first'), aimed('strong'), aimed('near')]).toEqual(['t7', 't4', 'lambda']);
+  });
+  it('is sped up by one ligase at most', () => {
+    const shots = (ligases: number) => {
+      const game = ready(OUTBREAK, 9999);
+      const spot = beside(game, 5);
+      build(game, 'ecori', ...spot);
+      freeCells(game).sort((a, b) => Math.hypot(a[0] - spot[0], a[1] - spot[1]) - Math.hypot(b[0] - spot[0], b[1] - spot[1])).slice(0, ligases).forEach((cell) => build(game, 'ligase', ...cell));
+      const target = only(game, 'lambda');
+      let count = 0;
+      for (let i = 0; i < 600; i++) { target.health = 1e6; target.along = 5; count += step(game, FRAME).filter((e) => e.type === 'shot').length; }
+      return count;
+    };
+    const [none, one, two] = [0, 1, 2].map(shots);
+    expect(one).toBeGreaterThan(none * 1.15);
+    expect(two).toBe(one);
+  });
+});
 
-      const weakPhage: ActivePhage = {
-        id: 'weak-p1',
-        type: 'lambda_phage',
-        x: 100,
-        y: 100,
-        health: 5,
-        maxHealth: 50,
-        shieldHealth: 0,
-        maxShieldHealth: 0,
-        speed: 0,
-        baseSpeed: 0,
-        slowTimerSec: 0,
-        waypointIndex: 0,
-        progressRatio: 0.1,
-        atpReward: 15,
-        radius: 13,
-        color: '#38bdf8',
-      };
-      state.phages = [weakPhage];
+describe('waves', () => {
+  it('arrive evenly, whatever the frame rate', () => {
+    const arrivals = (dt: number) => {
+      const game = ready(1);
+      sendWave(game);
+      const at: number[] = [];
+      for (let t = 0; t < 8; t += dt) if (step(game, dt).some((e) => e.type === 'arrive')) at.push(t);
+      return at;
+    };
+    const slow = arrivals(1 / 30);
+    const fast = arrivals(1 / 120);
+    expect(slow.length).toBe(fast.length);
+    slow.forEach((t, i) => expect(Math.abs(t - fast[i])).toBeLessThan(0.05));
+  });
+  it('stay spaced after a freeze: nothing piles up behind it', () => {
+    const arrivals = (freeze: boolean) => {
+      const game = ready(OUTBREAK, 999);
+      sendWave(game);
+      run(game, 2);
+      if (freeze) expect(usePower(game, 'hold')).toBe(true);
+      const at: number[] = [];
+      let t = 0;
+      // One entry for every phage, so two in one frame are a gap of nothing.
+      run(game, 14, (events) => { t += FRAME; for (const { type } of events) if (type === 'arrive') at.push(t); });
+      return at;
+    };
+    const [plain, frozen] = [arrivals(false), arrivals(true)];
+    expect(plain.length).toBeGreaterThan(2);
+    expect(frozen).toHaveLength(plain.length);
+    frozen.forEach((time, i) => expect(time - plain[i]).toBeCloseTo(POWERS.hold.seconds, 1));
+  });
+  it('hold still during a freeze, and move again after it', () => {
+    const game = ready(OUTBREAK, 999);
+    const phage = only(game, 'lambda');
+    usePower(game, 'hold');
+    run(game, POWERS.hold.seconds - 0.1);
+    expect(phage.along).toBe(5);
+    run(game, 1);
+    expect(phage.along).toBeGreaterThan(5.5);
+  });
+  it('shows what comes next', () => {
+    const game = ready(OUTBREAK);
+    const list = nextWave(game)!;
+    expect(list.map(({ phage }) => phage)).toEqual(['lambda']);
+    sendWave(game);
+    expect(game.coming).toHaveLength(list.reduce((n, { count }) => n + count, 0));
+  });
+  it('cannot be sent twice, or while one is on the board', () => {
+    const game = ready(1);
+    expect(sendWave(game)).toBe(true);
+    expect(sendWave(game)).toBe(false);
+    expect(game.wave).toBe(1);
+  });
+  it('damage the cell when a phage gets through, and end the game at zero', () => {
+    const game = ready(1);
+    only(game, 'lambda', routeLength(MISSIONS[0].routes[0]) - 0.1);
+    run(game, 1);
+    expect(game.health).toBe(100 - PHAGES.lambda.breach);
+    const lost = ready(1);
+    lost.health = 5;
+    only(lost, 'lambda', routeLength(MISSIONS[0].routes[0]) - 0.1);
+    run(lost, 1);
+    expect(lost.status).toBe('lost');
+    expect(step(lost, FRAME)).toEqual([]);
+  });
+});
 
-      // Existing projectile right on top of the weak phage
-      state.projectiles = [
-        {
-          id: 'proj-1',
-          sourceTowerId: 't1',
-          targetPhageId: 'weak-p1',
-          x: 100,
-          y: 100,
-          targetX: 100,
-          targetY: 100,
-          damage: 30,
-          speed: 400,
-          color: '#38bdf8',
-        },
-      ];
+describe('healing and powers', () => {
+  it('heals only while a wave is on, so waiting is worth nothing', () => {
+    const game = ready(OUTBREAK, 999);
+    game.health = 50;
+    build(game, 'ligase', ...freeCells(game)[0]);
+    run(game, 30);
+    expect(game.health).toBe(50);
+    only(game, 'phikz', 0.5);
+    run(game, 5);
+    expect(game.health).toBeGreaterThan(50);
+  });
+  it('never heals twice as fast with two ligases', () => {
+    const healed = (count: number) => {
+      const game = ready(OUTBREAK, 9999);
+      game.health = 50;
+      freeCells(game).slice(0, count).forEach((cell) => build(game, 'ligase', ...cell));
+      only(game, 'phikz', 0.5);
+      run(game, 5);
+      return game.health;
+    };
+    expect(healed(3)).toBeCloseTo(healed(1), 5);
+  });
+  it('allows each power once a wave, and only in a wave', () => {
+    const game = ready(OUTBREAK, 9999);
+    expect(usePower(game, 'surge')).toBe(false);
+    only(game, 'phikz', 1);
+    expect(usePower(game, 'surge')).toBe(true);
+    expect(usePower(game, 'surge')).toBe(false);
+    expect(usePower(game, 'rush')).toBe(true);
+    game.phages = [];
+    run(game, 0.1);
+    only(game, 'phikz', 1);
+    expect(usePower(game, 'surge')).toBe(true);
+  });
+  it('changes nothing while paused', () => {
+    const game = ready(OUTBREAK, 999);
+    const phage = only(game, 'lambda');
+    game.paused = true;
+    run(game, 3);
+    expect(phage.along).toBe(5);
+    expect(game.time).toBe(0);
+  });
+});
 
-      const { state: next, defeatedPhages } = updateDefenseGame(state, 0.016);
-      expect(defeatedPhages).toHaveLength(1);
-      expect(next.phages).toHaveLength(0);
-      expect(next.atp).toBe(100 + 15); // +15 ATP
-      expect(next.score).toBe(150); // +150 score
+describe('the missions', () => {
+  const order: TowerId[][] = [['ecori'], ['ecori', 'cas9'], ['ecori', 'cas9', 'cas13'], ['ecori', 'cas9', 'cas13', 'gmrsd'], ['ecori', 'cas9', 'cas13', 'gmrsd', 'ligase']];
+  it('add one defense and one phage at a time, then everything', () => {
+    order.forEach((towers, i) => expect(MISSIONS[i].towers).toEqual(towers));
+    expect(MISSIONS[OUTBREAK - 1].towers).toHaveLength(5);
+    expect(MISSIONS[OUTBREAK - 1].waves).toHaveLength(15);
+    const seen = new Set<PhageId>();
+    MISSIONS.slice(0, -1).forEach(({ waves }, i) => {
+      const before = seen.size;
+      waves.flat().forEach(({ phage }) => seen.add(phage));
+      expect(seen.size - before, `mission ${i + 1}`).toBe(1);
     });
   });
-
-  describe('Tactical Emergency Abilities', () => {
-    it('executes Autophagy Purge to incinerate all basic phages on screen', () => {
-      let state = createInitialDefenseState(0);
-      state.atp = 200;
-      state.phages = [
-        {
-          id: 'p1',
-          type: 'lambda_phage',
-          x: 100,
-          y: 100,
-          health: 50,
-          maxHealth: 50,
-          shieldHealth: 0,
-          maxShieldHealth: 0,
-          speed: 80,
-          baseSpeed: 80,
-          slowTimerSec: 0,
-          waypointIndex: 0,
-          progressRatio: 0,
-          atpReward: 15,
-          radius: 13,
-          color: '#38bdf8',
-        },
-      ];
-
-      const { state: next, success } = activateEmergencyAbility(state, 'autophagy');
-      expect(success).toBe(true);
-      expect(next.phages).toHaveLength(0);
-      expect(next.atp).toBe(200 - 150 + 8); // cost 150, 50% reward of 15 (~8)
+  it('can each be won by a careful player, with the cell nearly whole', () => {
+    MISSIONS.forEach((mission, i) => {
+      const { game } = playMission(createGame(i + 1), mission.towers);
+      expect(game.status, mission.name).toBe('won');
+      expect(game.health, mission.name).toBeGreaterThanOrEqual(mission.aim.health);
     });
-
-    it('activates CRISPRi stasis to freeze phage movement and spawn queue', () => {
-      let state = createInitialDefenseState(0);
-      state.atp = 100;
-      const { state: next, success } = activateEmergencyAbility(state, 'crispri');
-
-      expect(success).toBe(true);
-      expect(next.activeEmergencies.some((e) => e.type === 'crispri')).toBe(true);
+  });
+  it('cannot be won by doing nothing', () => {
+    MISSIONS.forEach((mission, i) => expect(playMission(createGame(i + 1), []).game.status, mission.name).toBe('lost'));
+  });
+  it('need the defense they introduce', () => {
+    for (let i = 1; i < 4; i++) {
+      const without = MISSIONS[i].towers.filter((tower) => tower !== order[i].at(-1));
+      expect(playMission(createGame(i + 1), without).game.status, MISSIONS[i].name).toBe('lost');
+    }
+    expect(playMission(createGame(5), ['ecori', 'cas9', 'gmrsd', 'ligase']).game.status).toBe('lost');
+  });
+  it('let every goal be met', () => {
+    MISSIONS.forEach((mission, i) => {
+      const { game } = playMission(createGame(i + 1), mission.towers);
+      expect((game as GameState).goals.filter(({ met }) => !met), mission.name).toEqual([]);
     });
+  });
+});
 
-    it('activates Plasmid Overcharge for 2x tower fire rate', () => {
-      let state = createInitialDefenseState(0);
-      state.atp = 150;
-      const { state: next, success } = activateEmergencyAbility(state, 'overcharge');
-
-      expect(success).toBe(true);
-      expect(next.activeEmergencies.some((e) => e.type === 'overcharge')).toBe(true);
-    });
+describe('the full outbreak', () => {
+  it('is never won with one kind of defense, even with a ligase beside it', () => {
+    for (const tower of ['ecori', 'cas9', 'cas13', 'gmrsd'] as const) {
+      expect(playMission(createGame(OUTBREAK), [tower]).game.status, tower).toBe('lost');
+      expect(playMission(createGame(OUTBREAK), [tower, 'ligase']).game.status, `${tower} + ligase`).toBe('lost');
+    }
+  });
+  it('is won by at least three different mixes', () => {
+    const mixes: TowerId[][] = [['cas9', 'cas13'], ['ecori', 'cas9', 'cas13'], ['cas9', 'cas13', 'gmrsd'], ['ecori', 'cas9', 'cas13', 'gmrsd'], ['ecori', 'cas9', 'cas13', 'gmrsd', 'ligase'], ['cas9', 'cas13', 'gmrsd', 'ligase']];
+    const won = mixes.filter((mix) => playMission(createGame(OUTBREAK), mix).game.status === 'won');
+    expect(won.length, JSON.stringify(won)).toBeGreaterThanOrEqual(3);
+  });
+  it('gets harder: later waves bring more to get through', () => {
+    const weight = MISSIONS[OUTBREAK - 1].waves.map((wave) => wave.reduce((sum, { phage, count }) => sum + PHAGES[phage].health * count, 0));
+    for (let i = 3; i < weight.length; i++) expect(weight[i], `wave ${i + 1}`).toBeGreaterThan(weight[i - 3]);
+  });
+  it('pays more for a healthier cell, and the same play gives the same score', () => {
+    const all = MISSIONS[OUTBREAK - 1].towers;
+    const [a, b] = [playMission(createGame(OUTBREAK), all).game, playMission(createGame(OUTBREAK), all).game];
+    expect(a.score).toBe(b.score);
+    expect(a.score).toBeGreaterThan(0);
   });
 });

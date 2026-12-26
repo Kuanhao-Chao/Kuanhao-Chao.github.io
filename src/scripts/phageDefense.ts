@@ -1,1120 +1,714 @@
 /**
- * Phage Defense — Canvas 2D Renderer & Game Loop
- * Features dynamic Light/Dark theme palette synchronization and biological viral morphology
+ * Phage Defense controller: input, the fixed-step loop, the page's own text, and what gets remembered.
+ * The rules live in `src/lib/phageDefense.ts` and the drawing in `phageDefenseArt.ts`.
  */
-
 import {
-  createInitialDefenseState,
-  startNextWave,
-  placeTower,
-  upgradeTower,
-  sellTower,
-  getTowerUpgradeCost,
-  getTowerRefund,
-  setTowerPriority,
-  activateEmergencyAbility,
-  canPlaceTower,
-  updateDefenseGame,
-  TOWER_DEFINITIONS,
-  EMERGENCY_ABILITIES,
-  generateWaveQueue,
-  VIRTUAL_WIDTH,
-  VIRTUAL_HEIGHT,
-  type DefenseGameState,
-  type TowerType,
-  type ActiveTower,
-  type TargetPriority,
-  type EmergencyAbilityType,
+  COLS, MISSIONS, OUTBREAK, PHAGES, POWERS, ROWS, TOWERS, WORKS,
+  aimTower, build, buildable, createGame, damageOf, helpOf, nextWave, recycle, refundOf, sendWave, slowOf, startGame, step, upgrade, upgradeCost, usePower,
+  type Aim, type Cell, type GameEvent, type GameState, type Group, type PhageId, type PowerId, type Tower, type TowerId,
 } from '../lib/phageDefense';
-import { isDarkTheme } from '../lib/theme';
+import { setButtonLabel, setLabel } from '../lib/domLabel';
 import { createGameClock } from '../lib/gameClock';
-import { setLabel } from '../lib/domLabel';
+import { restartsRun } from '../lib/gameInput';
+import { createGameCard, type CardView } from './gameCard';
+import { PUFF_SECONDS, SHOT_SECONDS, createDefenseArt, type Note, type Puff, type Shot } from './phageDefenseArt';
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  alpha: number;
-  life: number;
-  maxLife: number;
-  text?: string;
+/** The state as the page and its checks see it: an ended run is over, won or not. */
+type PublicState = Omit<GameState, 'status'> & { status: 'ready' | 'playing' | 'paused' | 'over'; won: boolean; speed: number; spot: Cell | null; upright: boolean };
+
+interface PhageDefenseTestApi {
+  state: () => PublicState;
+  start: () => void;
+  restart: () => void;
+  load: (mission: number) => void;
+  tick: (frames?: number) => void;
+  build: (kind: TowerId, c: number, r: number) => boolean;
+  upgrade: (id: number) => boolean;
+  send: () => boolean;
+  power: (power: PowerId) => boolean;
+  /** Where a square is in the window, for a check that clicks it. */
+  where: (c: number, r: number) => { x: number; y: number };
+  pause: () => void;
+  resume: () => void;
+  endRun: () => void;
+  share: () => Promise<void>;
 }
 
-interface FloatingText {
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-  alpha: number;
-  life: number;
-  maxLife: number;
-}
-
-interface Organelle {
-  x: number;
-  y: number;
-  radius: number;
-  vx: number;
-  vy: number;
-  type: 'ribosome' | 'protein';
-  color: string;
-}
-
-const STORAGE_KEY = 'khc_phage_defense_highscore';
-
-interface DefenseThemePalette {
-  isDark: boolean;
-  bg: string;
-  membrane: string;
-  pathTrack: string;
-  pathLine: string;
-  nucleoidFill: string;
-  nucleoidStroke: string;
-  nucleoidText: string;
-  towerBody: string;
-  ink: string;
-  muted: string;
-  overlayBg: string;
-}
-
-function getDefenseThemePalette(): DefenseThemePalette {
-  const isDark = isDarkTheme();
-
-  if (isDark) {
-    return {
-      isDark: true,
-      bg: '#050811',
-      membrane: 'rgba(56, 189, 248, 0.25)',
-      pathTrack: 'rgba(56, 189, 248, 0.12)',
-      pathLine: 'rgba(56, 189, 248, 0.45)',
-      nucleoidFill: 'rgba(16, 185, 129, 0.18)',
-      nucleoidStroke: '#10b981',
-      nucleoidText: '#10b981',
-      towerBody: '#1e293b',
-      ink: '#f8fafc',
-      muted: '#94a3b8',
-      overlayBg: 'rgba(5, 8, 17, 0.90)',
-    };
-  }
-
-  return {
-    isDark: false,
-    bg: '#f8fafc',
-    membrane: 'rgba(2, 132, 199, 0.25)',
-    pathTrack: 'rgba(226, 232, 240, 0.85)',
-    pathLine: 'rgba(2, 132, 199, 0.65)',
-    nucleoidFill: 'rgba(16, 185, 129, 0.12)',
-    nucleoidStroke: '#059669',
-    nucleoidText: '#047857',
-    towerBody: '#ffffff',
-    ink: '#0f172a',
-    muted: '#64748b',
-    overlayBg: 'rgba(248, 250, 252, 0.92)',
-  };
-}
-
-class DefenseSoundController {
-  private ctx: AudioContext | null = null;
-  public enabled = false;
-  destroy() { void this.ctx?.close().catch(() => {}); this.ctx = null; }
-
-  private init() {
-    if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
-  }
-
-  playShoot(type: TowerType) {
-    if (!this.enabled) return;
-    this.init();
-    if (!this.ctx) return;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const now = this.ctx.currentTime;
-
-    if (type === 'crispr_cas9') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(420, now);
-      osc.frequency.exponentialRampToValueAtTime(70, now + 0.18);
-      gain.gain.setValueAtTime(0.18, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.18);
-    } else {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(580, now);
-      osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
-      gain.gain.setValueAtTime(0.1, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.08);
-    }
-  }
-
-  playDefeat() {
-    if (!this.enabled) return;
-    this.init();
-    if (!this.ctx) return;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const now = this.ctx.currentTime;
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.exponentialRampToValueAtTime(480, now + 0.1);
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.11);
-  }
-
-  playWaveStart() {
-    if (!this.enabled) return;
-    this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    [261.63, 329.63, 392.0, 523.25].forEach((freq, i) => {
-      const osc = this.ctx!.createOscillator();
-      const gain = this.ctx!.createGain();
-      const startTime = now + i * 0.06;
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, startTime);
-      gain.gain.setValueAtTime(0.15, startTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.12);
-
-      osc.connect(gain);
-      gain.connect(this.ctx!.destination);
-      osc.start(startTime);
-      osc.stop(startTime + 0.12);
-    });
-  }
-
-  playAbility() {
-    if (!this.enabled) return;
-    this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    [349.23, 440.0, 554.37, 659.25, 880.0].forEach((freq, i) => {
-      const osc = this.ctx!.createOscillator();
-      const gain = this.ctx!.createGain();
-      const startTime = now + i * 0.04;
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, startTime);
-      gain.gain.setValueAtTime(0.12, startTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.12);
-
-      osc.connect(gain);
-      gain.connect(this.ctx!.destination);
-      osc.start(startTime);
-      osc.stop(startTime + 0.12);
-    });
-  }
-
-  playBreach() {
-    if (!this.enabled) return;
-    this.init();
-    if (!this.ctx) return;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const now = this.ctx.currentTime;
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(90, now);
-    osc.frequency.linearRampToValueAtTime(40, now + 0.3);
-    gain.gain.setValueAtTime(0.25, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.35);
-  }
-}
-
-export function initPhageDefense(containerEl: HTMLElement) {
-  // Global instance tracking for single-instance SPA safety
-  const win = window as unknown as {
-    __phageDefense?: { state: () => DefenseGameState; restart: () => void; destroy: () => void };
+declare global {
+  interface Window {
+    __phageDefense?: PhageDefenseTestApi;
     __phageDefenseInstances?: number;
-  };
-  win.__phageDefenseInstances = (win.__phageDefenseInstances || 0) + 1;
+  }
+}
 
-  const canvas = containerEl.querySelector<HTMLCanvasElement>('[data-phage-canvas]');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+export interface PhageDefenseController {
+  destroy: () => void;
+}
 
-  const scoreEl = containerEl.querySelector('[data-phage-score]');
-  const bestEl = containerEl.querySelector('[data-phage-best]');
-  const atpEl = containerEl.querySelector('[data-phage-atp]');
-  const waveEl = containerEl.querySelector('[data-phage-wave]');
-  const viabilityBar = containerEl.querySelector<HTMLElement>('[data-phage-viability-fill]');
-  const viabilityText = containerEl.querySelector('[data-phage-viability-text]');
-  const nextWaveBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-next-wave]');
-  const pauseBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-pause]');
-  const restartBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-restart]');
-  const soundBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-sound]');
-  const towerBuildCards = containerEl.querySelectorAll<HTMLButtonElement>('[data-tower-type]');
-  const emergencyBtns = containerEl.querySelectorAll<HTMLButtonElement>('[data-emergency-ability]');
-  const selectedTowerPanel = containerEl.querySelector<HTMLElement>('[data-selected-tower-panel]');
-  const upgradeBtn = containerEl.querySelector<HTMLButtonElement>('[data-tower-upgrade-btn]');
-  const sellBtn = containerEl.querySelector<HTMLButtonElement>('[data-tower-sell-btn]');
-  const priorityBtns = containerEl.querySelectorAll<HTMLButtonElement>('[data-tower-priority]');
+/** The rules changed in version 2, so the outbreak has a new best. The older one is kept, and shown. */
+const BEST_KEY = 'khc_phage_defense_highscore_v2';
+const OLDER_BEST_KEY = 'khc_phage_defense_highscore';
+const PROGRESS_KEY = 'khc-phage-defense-progress';
+const SOUND_KEY = 'khc_phage_sound';
+/** A moment between the last phage and the result. */
+const END_MS = 700;
 
-  const sound = new DefenseSoundController();
-  try { sound.enabled = localStorage.getItem('khc_phage_sound') === 'true'; } catch {}
+const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* Nothing is remembered without storage. */ } };
+
+const isInteractive = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && !!target.closest('a[href], button, input, select, textarea, [contenteditable="true"]');
+
+const KINDS = Object.keys(TOWERS) as TowerId[];
+const AIMS: readonly Aim[] = ['first', 'strong', 'near'];
+const AIM_NAMES: Record<Aim, string> = { first: 'First', strong: 'Strongest', near: 'Nearest' };
+const DOORS = ['A', 'B'];
+/** Said once for each phage, as the first of its kind comes in. */
+const MEET: Record<PhageId, string> = {
+  lambda: 'λ: DNA with five GAATTC sites. EcoRI and Cas9 both cut it.',
+  t7: 'T7: DNA with no GAATTC, and fast. Use Cas9.',
+  ms2: 'MS2: made of RNA. Only Cas13a cuts it.',
+  t4: 'T4: DNA with sugar on every C. GmrSD cuts it, and Cas9 only a little.',
+  phikz: 'φKZ: its DNA stays in a shell, but its RNA comes out. Use Cas13a.',
+};
+const LOST_TIPS: readonly string[] = [
+  'A defense beside a bend reaches the route twice.',
+  'EcoRI does nothing to T7. Keep enough energy for Cas9.',
+  'MS2 comes in crowds. Put Cas13a where the route passes it more than once.',
+  'T4 is slow and strong. Two or three GmrSD along one stretch bring it down.',
+  'Only Cas13a hurts the giant. Give it an upgrade and a ligase beside it.',
+  'The panel shows the next wave and the one after. Buy for both.',
+];
+
+const list = (words: readonly string[], join = 'and') => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} ${join} ${words[words.length - 1]}`);
+
+export function initPhageDefense(root: ParentNode = document): PhageDefenseController | null {
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-phage-canvas]')!;
+  if (!canvas || canvas.dataset.phageReady === 'true') return null;
+  const ctx = canvas.getContext('2d')!;
+  if (!ctx) return null;
+  canvas.dataset.phageReady = 'true';
+
+  const q = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-phage-${name}]`);
+  const statusEl = q('status');
+  const panel = q('panel');
+  const pauseBtn = q<HTMLButtonElement>('pause');
+  const speedBtn = q<HTMLButtonElement>('speed');
+  const soundBtn = q<HTMLButtonElement>('sound');
+  const sendBtn = q<HTMLButtonElement>('send');
+  const upgradeBtn = q<HTMLButtonElement>('upgrade');
+  const aimBtn = q<HTMLButtonElement>('aim');
+  const recycleBtn = q<HTMLButtonElement>('recycle');
+  const shareBtn = q<HTMLButtonElement>('share');
+  const againBtn = q<HTMLButtonElement>('again');
+  const missionSelect = q<HTMLSelectElement>('mission');
+  const towerBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-phage-tower]')];
+  const powerBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-phage-power]')];
+
   const abort = new AbortController();
   const { signal } = abort;
+  const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  let still = motionQuery.matches;
+
+  // -------------------------------------------------------------- remembered
+
+  /** For each mission, the goals ever met: bit 0, 1 and 2, with bit 3 for a win. */
+  const progress: number[] = (() => {
+    try { const saved: unknown = JSON.parse(read(PROGRESS_KEY) ?? '[]'); return MISSIONS.map((_, i) => (Array.isArray(saved) ? Number(saved[i]) & 15 || 0 : 0)); } catch { return MISSIONS.map(() => 0); }
+  })();
+  let best = Math.max(0, Number(read(BEST_KEY)) || 0);
+  let bestBefore = best;
+  let improved = false;
+
+  const params = new URLSearchParams(location.search);
+  const asked = Number(params.get('mission'));
+  const firstOpen = () => { const at = progress.findIndex((bits) => !(bits & 8)); return at < 0 ? OUTBREAK : at + 1; };
+  let mission = asked >= 1 && asked <= MISSIONS.length ? Math.floor(asked) : firstOpen();
+  let game = createGame(mission);
+  let message = '';
+
+  // ---------------------------------------------------------------- picture
+
+  const art = createDefenseArt(ctx);
   const clock = createGameClock();
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previewEl = containerEl.querySelector<HTMLElement>('[data-phage-preview]');
-  const confirmBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-confirm]');
-  const cancelBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-cancel]');
-  const speedBtn = containerEl.querySelector<HTMLButtonElement>('[data-phage-speed]');
-  const towerSelect = containerEl.querySelector<HTMLSelectElement>('[data-phage-tower-select]');
-  let towerList = '';
+  const shots: Shot[] = [];
+  const puffs: Puff[] = [];
+  const notes: Note[] = [];
+  const met = new Set<PhageId>();
+  /** The chosen square, and a defense picked up before a square was. */
+  let spot: Cell | null = null;
+  let plan: TowerId | null = null;
+  let peek: TowerId | null = null;
+  let raf = 0;
+  let last = 0;
+  let time = 0;
   let speed = 1;
-  let touchPlacement = false;
-  let savedHigh = 0;
-  try {
-    savedHigh = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
-  } catch {}
+  let upright = false;
+  let sinceBreach = 9;
+  let endedAt = 0;
+  let dirty = true;
+  let keys = false;
 
-  let state: DefenseGameState = createInitialDefenseState(savedHigh);
-  let palette: DefenseThemePalette = getDefenseThemePalette();
-  let particles: Particle[] = [];
-  let floatingTexts: FloatingText[] = [];
-  let organelles: Organelle[] = [];
-  let selectedBuildType: TowerType | null = null;
-  let selectedTower: ActiveTower | null = null;
-  let mousePos = { x: 0, y: 0 };
-  let isMouseInside = false;
-  let animTick = 0;
-  let lastTimestamp = 0;
-  let animationFrameId = 0;
+  const over = () => game.status === 'won' || game.status === 'lost';
+  const live = () => game.status === 'playing' && !game.paused;
+  const chosen = (): Tower | undefined => (spot ? game.towers.find((tower) => tower.c === spot![0] && tower.r === spot![1]) : undefined);
+  const free = () => !!spot && buildable(game, spot[0], spot[1]);
+  const current = () => MISSIONS[mission - 1];
 
-  // Initialize decorative cytoplasmic organelles
-  for (let i = 0; i < 18; i++) {
-    organelles.push({
-      x: Math.random() * VIRTUAL_WIDTH,
-      y: Math.random() * VIRTUAL_HEIGHT,
-      radius: 4 + Math.random() * 8,
-      vx: (Math.random() - 0.5) * 6,
-      vy: (Math.random() - 0.5) * 6,
-      type: i % 3 === 0 ? 'protein' : 'ribosome',
-      color:
-        i % 3 === 0
-          ? 'rgba(56, 189, 248, 0.08)'
-          : i % 3 === 1
-            ? 'rgba(168, 85, 247, 0.08)'
-            : 'rgba(16, 185, 129, 0.08)',
-    });
-  }
-
-  function resizeCanvas() {
-    if (!canvas || !ctx) return;
-    const rect = canvas.getBoundingClientRect();
+  let size = { w: 1, h: 1 };
+  function resize() {
+    const bounds = canvas.getBoundingClientRect();
+    size = { w: Math.max(1, bounds.width), h: Math.max(1, bounds.height) };
+    // On a tall board the map stands up, so that its squares stay large enough to tap.
+    upright = size.h > size.w;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
-
-    // Transform virtual 800x500 space to device pixels
-    const scaleX = (rect.width * dpr) / VIRTUAL_WIDTH;
-    const scaleY = (rect.height * dpr) / VIRTUAL_HEIGHT;
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    canvas.width = Math.round(size.w * dpr);
+    canvas.height = Math.round(size.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+    drawIcons();
+  }
+  function render() {
+    dirty = false;
+    art.draw({ game, width: size.w, height: size.h, upright, still, clock: time, spot, plan: spot && free() ? (plan ?? peek) : null, shots, puffs, notes, sinceBreach });
+  }
+  function drawIcons() {
+    for (const icon of root.querySelectorAll<HTMLCanvasElement>('[data-phage-icon]')) art.icon(icon, icon.dataset.phageIcon as PhageId | TowerId);
+  }
+  function say(text: string, x: number, y: number, bad = false) {
+    if (notes.length > 1) notes.shift();
+    notes.push({ text, x, y, life: bad ? 1.6 : 1.1, max: bad ? 1.6 : 1.1, bad });
   }
 
-  function getCanvasPos(e: MouseEvent | Touch): { x: number; y: number } {
-    const rect = canvas!.getBoundingClientRect();
-    const clientX = e.clientX - rect.left;
-    const clientY = e.clientY - rect.top;
+  // ------------------------------------------------------------------ sound
+
+  let soundOn = read(SOUND_KEY) === 'true';
+  let audio: AudioContext | null = null;
+  let quietUntil = 0;
+  function tone(from: number, to: number, seconds: number, type: OscillatorType = 'sine', volume = 0.05) {
+    if (!soundOn) return;
+    audio ??= new AudioContext();
+    void audio.resume().catch(() => {});
+    const now = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, now);
+    oscillator.frequency.exponentialRampToValueAtTime(to, now + seconds);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + seconds + 0.02);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(now + seconds + 0.03);
+  }
+  /** Twenty defenses at work are one sound, not twenty. */
+  function tick(from: number, to: number, seconds: number, volume: number) {
+    const now = performance.now();
+    if (now < quietUntil) return;
+    quietUntil = now + 90;
+    tone(from, to, seconds, 'triangle', volume);
+  }
+
+  // ------------------------------------------------------------------- loop
+
+  function react(event: GameEvent) {
+    if (event.type === 'arrive') {
+      const { kind } = event.phage;
+      if (!met.has(kind)) { met.add(kind); message = MEET[kind]; }
+    } else if (event.type === 'shot') {
+      shots.push({ tower: event.tower, to: event.at, age: 0 });
+      tick(event.tower.kind === 'cas9' ? 620 : 480, 380, 0.05, 0.018);
+    } else if (event.type === 'gone') {
+      const { kind, x, y } = event.phage;
+      if (!still) puffs.push({ kind, x, y, age: 0 });
+      if (event.pays >= 13) say(`+${event.pays}`, x, y);
+      tick(700, 1050, 0.07, 0.035);
+    } else if (event.type === 'breach') {
+      const { kind } = event.phage;
+      const { core } = current();
+      sinceBreach = 0;
+      message = `${PHAGES[kind].name} got in: ${PHAGES[kind].breach}% lost. ${works(kind)} would stop it.`;
+      say(`−${PHAGES[kind].breach}%`, core.c + core.w / 2, core.r + core.h / 2, true);
+      tone(200, 70, 0.3, 'triangle', 0.07);
+    } else if (event.type === 'clear') {
+      message = nextWave(game) ? `Wave ${event.wave} cleared. ${describeNext()}` : '';
+      tone(520, 1040, 0.22, 'triangle');
+    } else finish(event.type === 'won');
+  }
+
+  function finish(won: boolean) {
+    endedAt = performance.now();
+    if (mission === OUTBREAK) {
+      improved = game.score > best;
+      if (improved) { best = game.score; write(BEST_KEY, String(best)); }
+    }
+    progress[mission - 1] |= game.goals.reduce((bits, goal, i) => bits | (goal.met ? 1 << i : 0), won ? 8 : 0);
+    write(PROGRESS_KEY, JSON.stringify(progress));
+    labelMissions();
+    message = '';
+    spot = plan = null;
+    if (won) { tone(523, 1046, 0.3, 'triangle'); tone(659, 1318, 0.42, 'triangle', 0.03); } else tone(260, 80, 0.4, 'triangle');
+  }
+
+  function tickOnce(dt = 1 / 60) {
+    for (const event of step(game, dt)) react(event);
+  }
+  function moveEffects(dt: number) {
+    for (const effect of [...shots, ...puffs]) effect.age += dt;
+    for (const note of notes) note.life -= dt;
+    sinceBreach += dt;
+    const keep = <T>(all: T[], alive: (one: T) => boolean) => { for (let i = all.length - 1; i >= 0; i--) if (!alive(all[i])) all.splice(i, 1); };
+    keep(shots, (shot) => shot.age < SHOT_SECONDS);
+    keep(puffs, (puff) => puff.age < PUFF_SECONDS);
+    keep(notes, (note) => note.life > 0);
+  }
+  const busy = () => shots.length > 0 || puffs.length > 0 || notes.length > 0 || sinceBreach < 0.6;
+
+  const showsResult = () => over() && performance.now() - endedAt >= (still ? 0 : END_MS);
+
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    const passed = last ? Math.min(0.1, Math.max(0, (now - last) / 1000)) : 0;
+    last = now;
+    const moving = live() && game.active;
+    if (moving) { time += passed * speed; clock.advance(passed * speed, (dt) => { if (live()) tickOnce(dt); }); }
+    // A picture that is not changing is not drawn again.
+    const effects = busy() && !game.paused;
+    if (effects) moveEffects(passed);
+    if (moving || effects || dirty) render();
+    updatePage();
+  }
+
+  // ------------------------------------------------------------------- page
+
+  const number = (value: number) => value.toLocaleString('en-US');
+  const titleOf = (one: number) => `${one}. ${MISSIONS[one - 1].name}`;
+  /** The defenses of this mission that work on a phage, best first. */
+  const works = (kind: PhageId) => list(current().towers.filter((tower) => WORKS[tower][kind] >= 0.5).map((tower) => TOWERS[tower].name), 'or');
+  const totals = (wave: readonly Group[]) => {
+    const kinds = [...new Set(wave.map(({ phage }) => phage))];
+    return kinds.map((kind) => ({ kind, count: wave.reduce((sum, group) => sum + (group.phage === kind ? group.count : 0), 0) }));
+  };
+  function describeNext(): string {
+    const wave = nextWave(game);
+    return wave ? `Next: ${list(totals(wave).map(({ kind, count }) => `${count} ${PHAGES[kind].name} (${works(kind)})`))}.` : '';
+  }
+
+  function cardView(): CardView | null {
+    if (game.status === 'ready') return { state: 'ready', title: titleOf(mission), detail: current().idea, primary: 'Start', goals: game.goals.map((goal) => ({ ...goal, note: '' })) };
+    if (game.paused) return { state: 'paused', title: 'Paused', detail: `${titleOf(mission)}. ${current().idea}`, primary: 'Resume' };
+    if (!showsResult()) return null;
+    const won = game.status === 'won';
+    const cleared = game.wave - (won ? 0 : 1);
+    const facts: [string, string][] = [['Score', number(game.score)], ['Waves', `${cleared} / ${current().waves.length}`], mission === OUTBREAK ? ['Best', number(best)] : ['Cell', `${Math.round(game.health)}%`]];
     return {
-      x: (clientX / rect.width) * VIRTUAL_WIDTH,
-      y: (clientY / rect.height) * VIRTUAL_HEIGHT,
+      state: 'over',
+      title: won ? 'The cell is safe' : mission === OUTBREAK && improved && bestBefore ? 'New best!' : 'The phages got in',
+      detail: won ? `${titleOf(mission)} done.` : `You cleared ${cleared} of ${current().waves.length} waves.`,
+      primary: won && mission < OUTBREAK ? 'Next mission' : won ? 'Play again' : 'Try again',
+      facts,
+      goals: game.goals,
+      tip: won ? undefined : LOST_TIPS[mission - 1],
     };
   }
 
-  function createExplosion(x: number, y: number, color: string, isBoss = false) {
-    if (reducedMotion) return;
-    const count = isBoss ? 45 : 20;
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.2 + Math.random() * (isBoss ? 6.5 : 4.2);
-      particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: 2 + Math.random() * (isBoss ? 6 : 4),
-        color,
-        alpha: 1,
-        life: 0,
-        maxLife: 25 + Math.random() * 18,
-      });
-    }
-    particles = particles.slice(-180);
+  const card = createGameCard(root, onPrimary);
+  let announced = '';
+  function statusText(): string {
+    if (message) return message;
+    if (game.status === 'ready') return 'Ready when you are.';
+    if (game.paused) return 'Paused';
+    if (over()) return `${game.status === 'won' ? 'Mission done' : 'Run over'} · ${number(game.score)} points`;
+    if (plan) return `${TOWERS[plan].name}: choose a free square.`;
+    return game.active ? `Wave ${game.wave} of ${current().waves.length} is on.` : describeNext();
   }
-
-  function addFloatingText(x: number, y: number, text: string, color = '#38bdf8') {
-    floatingTexts.push({
-      x,
-      y,
-      text,
-      color,
-      alpha: 1.0,
-      life: 0,
-      maxLife: 35,
-    });
-    floatingTexts = floatingTexts.slice(-16);
-  }
-
-  function render() {
-    if (!canvas || !ctx) return;
-    const w = VIRTUAL_WIDTH;
-    const h = VIRTUAL_HEIGHT;
-
-    ctx.clearRect(0, 0, w, h);
-
-    // 1. Draw Cellular Cytoplasm Map Background
-    ctx.fillStyle = palette.bg;
-    ctx.fillRect(0, 0, w, h);
-    const cytoplasm = ctx.createRadialGradient(400, 220, 40, 400, 220, 430);
-    cytoplasm.addColorStop(0, palette.isDark ? '#142c29' : '#e7f3e8');
-    cytoplasm.addColorStop(1, palette.bg);
-    ctx.fillStyle = cytoplasm; ctx.fillRect(0, 0, w, h);
-
-    // Drifting cellular organelles
-    for (const org of organelles) {
-      ctx.fillStyle = org.color;
-      ctx.beginPath();
-      ctx.ellipse(org.x, org.y, org.radius * 1.2, org.radius * .65, .4, 0, Math.PI * 2);
-      ctx.fill();
-      if (org.type === 'ribosome') { ctx.beginPath(); ctx.ellipse(org.x + 3, org.y + 5, org.radius * .8, org.radius * .55, .4, 0, Math.PI * 2); ctx.fill(); }
-    }
-
-    // Membrane outer lipid bilayer
-    ctx.strokeStyle = palette.membrane;
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.roundRect(22, 8, w - 32, h - 16, 64); ctx.stroke();
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(30, 16, w - 48, h - 32, 60); ctx.stroke();
-    // An attached outside capsid injects DNA; moving units inside are genomes, not walking phages.
-    ctx.strokeStyle = palette.ink; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(10, 100); ctx.lineTo(42, 100); ctx.stroke();
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const x = 10 + Math.cos(a) * 14; const y = 76 + Math.sin(a) * 14; if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.closePath(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(10, 90); ctx.lineTo(10, 100); ctx.stroke();
-    ctx.font = '10px monospace'; ctx.fillStyle = palette.ink; ctx.textAlign = 'left'; ctx.fillText('DNA injection → schematic infection lane', 45, 78);
-
-    // 2. Draw Waypoint Cytosolic Pathway
-    ctx.strokeStyle = palette.pathTrack;
-    ctx.lineWidth = 36;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(state.waypoints[0].x, state.waypoints[0].y);
-    for (let i = 1; i < state.waypoints.length; i++) {
-      ctx.lineTo(state.waypoints[i].x, state.waypoints[i].y);
-    }
-    ctx.stroke();
-
-    // Central dashed path track with animated flow offset
-    ctx.strokeStyle = palette.pathLine;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 8]);
-    ctx.lineDashOffset = -animTick * 18;
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 3. Draw Destination Nucleoid Core (Circular Genome Plasmid)
-    const dest = state.waypoints[state.waypoints.length - 1];
-    ctx.shadowColor = palette.nucleoidStroke;
-    ctx.shadowBlur = palette.isDark ? 18 : 8;
-    ctx.fillStyle = palette.nucleoidFill;
-    ctx.beginPath();
-    ctx.arc(dest.x, dest.y, 44, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = palette.nucleoidStroke;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(dest.x, dest.y, 38, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = palette.nucleoidStroke; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let i = 0; i <= 80; i++) { const a = i / 80 * Math.PI * 2; const r = 25 + Math.sin(a * 7) * 6; const x = dest.x + Math.cos(a) * r; const y = dest.y + Math.sin(a) * r; if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-
-    ctx.fillStyle = palette.nucleoidText;
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('NUCLEOID', dest.x, dest.y - 6);
-    ctx.fillText('CORE', dest.x, dest.y + 7);
-
-    // 4. Draw Towers with active rotation animations
-    for (const t of state.towers) {
-      const def = TOWER_DEFINITIONS[t.type];
-      const isSelected = selectedTower?.id === t.id;
-
-      if (isSelected) {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        const range = def.range * (1 + (t.level - 1) * 0.15);
-        ctx.arc(t.x, t.y, range, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Base circle
-      ctx.shadowColor = def.color;
-      ctx.shadowBlur = palette.isDark ? 12 : 6;
-      ctx.fillStyle = palette.towerBody;
-      ctx.strokeStyle = def.color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, 19, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Rotating catalytic active site scissors
-      ctx.save();
-      ctx.translate(t.x, t.y);
-      ctx.rotate(reducedMotion ? 0 : Math.sin(animTick * .5) * .1);
-      ctx.strokeStyle = def.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      if (t.type === 'restriction_enzyme') {
-        ctx.moveTo(-12, -11); ctx.lineTo(12, 11); ctx.moveTo(-12, 11); ctx.lineTo(12, -11);
-        ctx.moveTo(-7, -7); ctx.arc(-10, -10, 5, 0, Math.PI * 2); ctx.moveTo(-7, 13); ctx.arc(-10, 10, 5, 0, Math.PI * 2);
-      } else if (t.type === 'crispr_cas9') {
-        ctx.roundRect(-13, -10, 16, 20, 6); ctx.roundRect(-1, -8, 13, 16, 5);
-        ctx.moveTo(-15, 0); ctx.lineTo(15, 0);
-      } else if (t.type === 'rnase_interceptor') {
-        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const x = Math.cos(a) * 13; const y = Math.sin(a) * 13; if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-        ctx.closePath(); ctx.moveTo(-8, 0); ctx.lineTo(-4, -5); ctx.lineTo(0, 5); ctx.lineTo(4, -5); ctx.lineTo(8, 0);
-      } else { ctx.arc(-6, 0, 7, -.8, Math.PI * 1.7); ctx.moveTo(12, 0); ctx.arc(6, 0, 7, 0, Math.PI * 2); }
-      ctx.stroke();
-      if (t.level >= 2) {
-        ctx.rotate(Math.PI / 4);
-        ctx.strokeStyle = palette.isDark ? '#ffffff' : '#0f172a';
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Level text
-      ctx.fillStyle = palette.isDark ? '#ffffff' : '#0f172a';
-      ctx.font = 'bold 10px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${({ restriction_enzyme: 'ECO', crispr_cas9: 'CAS', rnase_interceptor: 'RNA', ligase_drone: 'LIG' })[t.type]} · ${t.level}`, t.x, t.y + 30);
-
-      // Targeting laser beam line for CRISPR Cas9
-      if (t.targetId && t.type === 'crispr_cas9') {
-        const target = state.phages.find((p) => p.id === t.targetId);
-        if (target) {
-          ctx.strokeStyle = 'rgba(168, 85, 247, 0.8)';
-          ctx.lineWidth = 3;
-          ctx.shadowColor = '#a855f7';
-          ctx.shadowBlur = 10;
-          ctx.beginPath();
-          ctx.moveTo(t.x, t.y);
-          ctx.lineTo(target.x, target.y);
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        }
-      }
-
-      // RNase pulse wave expanding circle
-      if (t.type === 'rnase_interceptor' && t.targetId) {
-        const pulseR = 20 + ((animTick * 35) % 70);
-        ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, pulseR, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    // 5. Draw Projectiles in flight
-    for (const proj of state.projectiles) {
-      ctx.save();
-      ctx.shadowColor = proj.color;
-      ctx.shadowBlur = palette.isDark ? 14 : 6;
-      ctx.fillStyle = proj.color;
-
-      // Draw projectile sphere with glowing energy core
-      ctx.beginPath();
-      ctx.arc(proj.x, proj.y, proj.speed > 500 ? 5 : 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Motion streak tail
-      const dx = proj.targetX - proj.x;
-      const dy = proj.targetY - proj.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 1) {
-        ctx.strokeStyle = proj.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(proj.x, proj.y);
-        ctx.lineTo(proj.x - (dx / dist) * 12, proj.y - (dy / dist) * 12);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 6. Draw Phages with authentic morphology & crawling animations
-    for (const p of state.phages) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = palette.isDark ? 14 : 6;
-
-      if (p.x >= 30 || p.waypointIndex > 0) {
-        ctx.strokeStyle = p.color; ctx.lineWidth = 2.5;
-        const half = p.radius;
-        for (const sign of p.type === 'm13_filamentous' ? [1] : [-1, 1]) {
-          ctx.beginPath();
-          for (let i = 0; i <= 18; i++) { const x = -half + i / 18 * half * 2; const y = Math.sin(i / 18 * Math.PI * 3 + (reducedMotion ? 0 : animTick)) * 7 * sign; if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-          ctx.stroke();
-        }
-        if (p.type !== 'm13_filamentous') for (let i = 1; i < 8; i++) { const x = -half + i / 8 * half * 2; const y = Math.sin(i / 8 * Math.PI * 3 + (reducedMotion ? 0 : animTick)) * 7; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, -y); ctx.stroke(); }
-        if (p.shieldHealth > 0) { ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(0, 0, p.radius + 8, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-      } else if (p.type === 't4_myoviridae') {
-        // Icosahedral head
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.moveTo(0, -p.radius);
-        ctx.lineTo(p.radius * 0.8, -p.radius * 0.4);
-        ctx.lineTo(p.radius * 0.8, p.radius * 0.4);
-        ctx.lineTo(0, p.radius);
-        ctx.lineTo(-p.radius * 0.8, p.radius * 0.4);
-        ctx.lineTo(-p.radius * 0.8, -p.radius * 0.4);
-        ctx.closePath();
-        ctx.fill();
-
-        // Contractile tail sheath & articulated walking fibers
-        const legSwing = Math.sin(animTick * 6) * 4;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-6, p.radius * 0.6);
-        ctx.lineTo(-12 + legSwing, p.radius * 1.3);
-        ctx.moveTo(6, p.radius * 0.6);
-        ctx.lineTo(12 - legSwing, p.radius * 1.3);
-        ctx.stroke();
-      } else if (p.type === 'm13_filamentous') {
-        // Helical rod filament
-        const wave = Math.sin(animTick * 5) * 3;
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.ellipse(wave, 0, p.radius * 1.5, p.radius * 0.6, 0.2, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.type === 'giant_megaphage') {
-        // Boss megaphage with anti-CRISPR hex shield
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (p.shieldHealth > 0) {
-          ctx.strokeStyle = 'rgba(236, 72, 153, 0.8)';
-          ctx.lineWidth = 3;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.arc(0, 0, p.radius + 6, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-      } else {
-        // Lambda Siphophage
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Wavy tail
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, p.radius);
-        ctx.quadraticCurveTo(Math.sin(animTick * 5) * 6, p.radius + 8, 0, p.radius + 14);
-        ctx.stroke();
-      }
-
-      ctx.shadowBlur = 0;
-      ctx.restore();
-
-      // Health & Shield bar above phage
-      const barW = p.radius * 2 + 6;
-      const barH = 4;
-      const barX = p.x - barW / 2;
-      const barY = p.y - p.radius - 9;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillRect(barX, barY, barW, barH);
-      ctx.fillStyle = p.shieldHealth > 0 ? '#ec4899' : '#10b981';
-      const fillW = Math.max(0, (p.health / p.maxHealth) * barW);
-      ctx.fillRect(barX, barY, fillW, barH);
-    }
-
-    // 7. Draw Tower Build Placement Preview
-    if (selectedBuildType && isMouseInside) {
-      const def = TOWER_DEFINITIONS[selectedBuildType];
-      const valid =
-        canPlaceTower(state.towers, mousePos.x, mousePos.y, state.waypoints) &&
-        state.atp >= def.cost;
-
-      ctx.strokeStyle = valid ? 'rgba(16, 185, 129, 0.7)' : 'rgba(244, 63, 94, 0.7)';
-      ctx.fillStyle = valid ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.12)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(mousePos.x, mousePos.y, def.range, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = valid ? def.color : '#f43f5e';
-      ctx.beginPath();
-      ctx.arc(mousePos.x, mousePos.y, 19, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 8. Update & Draw Particles
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-
-      ctx.save();
-      ctx.globalAlpha = p.alpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-    }
-
-    // 9. Update & Draw Floating Tactical Texts
-    for (let i = floatingTexts.length - 1; i >= 0; i--) {
-      const ft = floatingTexts[i];
-
-      ctx.save();
-      ctx.globalAlpha = ft.alpha;
-      ctx.fillStyle = ft.color;
-      ctx.font = 'bold 12px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(ft.text, ft.x, ft.y);
-      ctx.restore();
-
-    }
-
-    // 10. Active Emergency Ability Overlays
-    const isCrispri = state.activeEmergencies.some((e) => e.type === 'crispri');
-    const isOvercharge = state.activeEmergencies.some((e) => e.type === 'overcharge');
-
-    if (isCrispri) {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(3, 3, w - 6, h - 6);
-    }
-    if (isOvercharge) {
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(3, 3, w - 6, h - 6);
-    }
-
-    // 11. Game Over / Victory / Pause Overlays
-    if (state.isGameOver) {
-      ctx.fillStyle = palette.overlayBg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#f43f5e';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('CELL LYSIS — NUCLEOID DESTROYED', w / 2, h / 2 - 25);
-      ctx.fillStyle = palette.ink;
-      ctx.font = '16px monospace';
-      ctx.fillText(
-        `Final Score: ${state.score}  ·  Waves Survived: ${state.currentWave}`,
-        w / 2,
-        h / 2 + 15
-      );
-    } else if (state.isVictory) {
-      ctx.fillStyle = palette.overlayBg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#10b981';
-      ctx.font = 'bold 32px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('CELL SURVIVAL VICTORY!', w / 2, h / 2 - 25);
-      ctx.fillStyle = palette.ink;
-      ctx.font = '16px monospace';
-      ctx.fillText(`All 15 Phage Waves Repelled! Score: ${state.score}`, w / 2, h / 2 + 15);
-    } else if (state.isPaused) {
-      ctx.fillStyle = palette.overlayBg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = palette.nucleoidStroke;
-      ctx.font = 'bold 28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('PAUSED', w / 2, h / 2);
+  function labelMissions() {
+    for (const option of missionSelect?.options ?? []) {
+      const at = Number(option.value);
+      const bits = progress[at - 1];
+      const done = [0, 1, 2].filter((bit) => bits & (1 << bit)).length;
+      setLabel(option, `${titleOf(at)}${bits & 8 ? ` · done, ${done} of 3 goals` : ''}`);
     }
   }
 
-  function updateHUD() {
-    const list = state.towers.map((tower) => `${tower.id}:${tower.level}`).join(',');
-    if (towerSelect && list !== towerList) {
-      towerList = list;
-      towerSelect.replaceChildren(new Option('Inspect a defense…', ''), ...state.towers.map((tower, index) => new Option(`${index + 1}. ${TOWER_DEFINITIONS[tower.type].name} · L${tower.level}`, tower.id)));
-    }
-    if (towerSelect) towerSelect.value = selectedTower?.id ?? '';
-    if (soundBtn) { setLabel(soundBtn, sound.enabled ? 'Sound on' : 'Sound off'); soundBtn.setAttribute('aria-pressed', String(sound.enabled)); }
-    if (previewEl) {
-      const queue = generateWaveQueue(Math.min(15, state.currentWave + 1));
-      const preview = selectedBuildType ? `${TOWER_DEFINITIONS[selectedBuildType].name} · ${TOWER_DEFINITIONS[selectedBuildType].cost} ATP · range ${TOWER_DEFINITIONS[selectedBuildType].range} · ${TOWER_DEFINITIONS[selectedBuildType].damage} damage · ${TOWER_DEFINITIONS[selectedBuildType].fireRate}/s. Tap to preview; Confirm to place. Green = valid, red = blocked.` : state.isWaveActive ? `Wave ${state.currentWave}: ${state.phages.length} active, ${state.waveSpawnQueue.length} incoming. ${state.currentWave >= 12 ? 'Boss resistance blocks Cas9 only — mix your defenses.' : 'Inspect a tower to upgrade or change priority.'}` : `Next wave ${Math.min(15, state.currentWave + 1)} · ${queue.length} genomes${queue.includes('giant_megaphage') ? ' · boss warning: anti-Cas9 resistance' : ''}. Build defenses before starting.`;
-      if (previewEl.textContent !== preview) previewEl.textContent = preview;
-    }
-    if (confirmBtn) { confirmBtn.hidden = !selectedBuildType; confirmBtn.disabled = !selectedBuildType || !canPlaceTower(state.towers, mousePos.x, mousePos.y, state.waypoints); }
-    if (cancelBtn) cancelBtn.hidden = !selectedBuildType;
-    if (scoreEl) scoreEl.textContent = state.score.toLocaleString();
-    if (bestEl) bestEl.textContent = state.highScore.toLocaleString();
-    if (atpEl) atpEl.textContent = `${state.atp} ATP`;
-    if (waveEl) waveEl.textContent = `Wave ${state.currentWave} / ${state.totalWaves}`;
+  const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => { const made = document.createElement(tag); if (className) made.className = className; if (text) made.textContent = text; return made; };
+  function waveRow({ phage, count, route }: Group) {
+    const row = element('li');
+    const icon = element('canvas', 'phage-icon');
+    icon.dataset.phageIcon = phage;
+    icon.setAttribute('aria-hidden', 'true');
+    const two = current().routes.length > 1;
+    const name = element('span', 'phage-count');
+    name.append(element('strong', '', String(count)), element('span', '', ` ${PHAGES[phage].name}`));
+    row.append(icon, name);
+    if (two) { const door = element('span', 'phage-door', DOORS[route]); door.title = `By route ${DOORS[route]}`; row.append(door); }
+    row.append(element('span', 'phage-by', works(phage)));
+    return row;
+  }
+  /** The lists are rebuilt only when the wave or the mission is another one. */
+  let listed = '';
+  function showWaves() {
+    const key = `${mission}/${game.wave}`;
+    if (key === listed) return;
+    listed = key;
+    const { waves } = current();
+    q('next')?.replaceChildren(...(waves[game.wave] ?? []).map(waveRow));
+    const after = waves[game.wave + 1];
+    setLabel(q('after'), after ? `Then ${list(totals(after).map(({ kind, count }) => `${count} ${PHAGES[kind].name}`))}` : waves[game.wave] ? 'Then it is over' : '');
+    setLabel(q('next-title'), waves[game.wave] ? `Next: wave ${game.wave + 1} of ${waves.length}` : 'No more waves');
+    drawIcons();
+  }
 
-    if (viabilityBar) {
-      const pct = Math.max(0, (state.cellViability / state.maxViability) * 100);
-      viabilityBar.style.width = `${pct}%`;
-      viabilityBar.style.backgroundColor = pct > 50 ? '#10b981' : pct > 25 ? '#f59e0b' : '#f43f5e';
-    }
-    if (viabilityText) viabilityText.textContent = `${Math.round(state.cellViability)}%`;
+  const detailOf = ({ kind, level }: Tower) =>
+    kind === 'ligase' ? `Neighbors work ${Math.round((helpOf(level) - 1) * 100)}% faster, and the cell mends during a wave.`
+      : `${damageOf(kind, level)} damage, ${TOWERS[kind].rate} a second${kind === 'cas13' ? `. All phages in reach walk ${Math.round((1 - slowOf(level)) * 100)}% slower` : ''}.`;
+  let shape = '';
+  function updatePage() {
+    const tower = chosen();
+    setLabel(q('energy'), String(game.energy));
+    setLabel(q('health'), `${Math.ceil(game.health)}%`);
+    setLabel(q('wave'), `${game.wave}/${current().waves.length}`);
+    setLabel(q('score'), number(game.score));
+    const view = cardView();
+    card.show(view);
+    if (panel) panel.inert = !!view;
+    const text = statusText();
+    if (statusEl && text !== announced) { announced = text; statusEl.textContent = text; }
 
-    if (nextWaveBtn) {
-      nextWaveBtn.disabled = state.isWaveActive || state.isGameOver || state.isVictory;
-      setLabel(nextWaveBtn, state.isWaveActive ? 'Wave in Progress…' : 'Start Next Wave');
+    if (panel) { panel.dataset.active = String(game.active); panel.dataset.picked = String(!!tower); }
+    const now = `${game.active}/${tower?.id ?? 0}/${mission}`;
+    for (const button of towerBtns) {
+      const kind = button.dataset.phageTower as TowerId;
+      button.hidden = !current().towers.includes(kind);
+      button.setAttribute('aria-pressed', String(plan === kind));
+      button.setAttribute('aria-disabled', String(game.energy < TOWERS[kind].cost));
     }
+    if (tower) {
+      const cost = upgradeCost(tower);
+      setLabel(q('picked-name'), TOWERS[tower.kind].name);
+      setLabel(q('picked-level'), `Level ${tower.level}`);
+      setLabel(q('picked-detail'), detailOf(tower));
+      setLabel(q('upgrade-cost'), cost === null ? 'Top level' : String(cost));
+      upgradeBtn?.setAttribute('aria-disabled', String(cost === null || game.energy < cost));
+      setLabel(q('aim-name'), AIM_NAMES[tower.aim]);
+      if (aimBtn) aimBtn.hidden = tower.kind === 'cas13' || tower.kind === 'ligase';
+      setLabel(q('refund'), `+${refundOf(tower)}`);
+      const icon = q<HTMLCanvasElement>('picked-icon');
+      if (icon) icon.dataset.phageIcon = tower.kind;
+    }
+    for (const button of powerBtns) {
+      const power = button.dataset.phagePower as PowerId;
+      const left = power === 'surge' ? 0 : game.powers[power];
+      button.setAttribute('aria-disabled', String(!live() || !game.active || (!left && (game.energy < POWERS[power].cost || game.used.includes(power)))));
+      button.dataset.on = String(left > 0);
+      button.style.setProperty('--left', String(POWERS[power].seconds ? left / POWERS[power].seconds : 0));
+      setLabel(button.querySelector('[data-phage-power-note]'), game.used.includes(power) && !left ? 'Used' : String(POWERS[power].cost));
+    }
+    if (sendBtn) {
+      sendBtn.disabled = !live() || game.active || !nextWave(game);
+    }
+    showWaves();
+    if (now !== shape) { shape = now; drawIcons(); }
 
+    if (soundBtn) { setButtonLabel(soundBtn, soundOn ? 'Sound on' : 'Sound off'); soundBtn.setAttribute('aria-pressed', String(soundOn)); }
+    speedBtn?.setAttribute('aria-pressed', String(speed === 2));
     if (pauseBtn) {
-      setLabel(pauseBtn, state.isPaused ? 'Resume' : 'Pause');
-      pauseBtn.disabled = state.isGameOver || state.isVictory;
+      pauseBtn.disabled = game.status !== 'playing';
+      pauseBtn.dataset.active = String(game.paused);
+      setButtonLabel(pauseBtn, game.paused ? 'Resume' : 'Pause');
     }
+    const shows = showsResult();
+    if (shareBtn) shareBtn.hidden = shareBtn.disabled = !shows;
+    if (againBtn) againBtn.hidden = againBtn.disabled = !shows || game.status !== 'won' || mission === OUTBREAK;
+  }
+  const refresh = () => { render(); updatePage(); };
 
-    towerBuildCards.forEach((card) => {
-      const type = card.getAttribute('data-tower-type') as TowerType;
-      const def = TOWER_DEFINITIONS[type];
-      card.disabled = state.atp < def.cost || state.isGameOver;
-      if (selectedBuildType === type) card.classList.add('selected');
-      else card.classList.remove('selected');
-    });
+  // ------------------------------------------------------------------ input
 
-    emergencyBtns.forEach((btn) => {
-      const type = btn.getAttribute('data-emergency-ability') as EmergencyAbilityType;
-      const def = EMERGENCY_ABILITIES[type];
-      const active = state.activeEmergencies.find((e) => e.type === type);
-      btn.disabled = state.atp < def.cost || state.isGameOver || Boolean(active);
-      if (active) {
-        btn.classList.add('active');
-        setLabel(btn, `${def.name} (${Math.ceil(active.timerSec)}s)`);
-      } else {
-        btn.classList.remove('active');
-        setLabel(btn, `${def.name} (${def.cost} ATP)`);
-      }
-    });
-
-    if (selectedTowerPanel) {
-      if (selectedTower) {
-        selectedTowerPanel.style.display = 'block';
-        const def = TOWER_DEFINITIONS[selectedTower.type];
-        const cost = getTowerUpgradeCost(selectedTower);
-        const refund = getTowerRefund(selectedTower);
-
-        const nameEl = selectedTowerPanel.querySelector('[data-tower-info-name]');
-        const lvlEl = selectedTowerPanel.querySelector('[data-tower-info-lvl]');
-        const dpsEl = selectedTowerPanel.querySelector('[data-tower-info-dps]');
-        if (nameEl) nameEl.textContent = def.name;
-        if (lvlEl) lvlEl.textContent = `Level ${selectedTower.level}`;
-        if (dpsEl)
-          dpsEl.textContent = `Hit: ${Math.round(def.damage * (1 + (selectedTower.level - 1) * 0.45))} · Base rate: ${(def.fireRate * (1 + (selectedTower.level - 1) * .2)).toFixed(2)}/s · Range: ${Math.round(def.range * (1 + (selectedTower.level - 1) * .15))} · Landed: ${Math.round(selectedTower.totalDamage)} · Kills: ${selectedTower.kills}`;
-
-        if (upgradeBtn) {
-          upgradeBtn.disabled = selectedTower.level >= 3 || state.atp < cost;
-          setLabel(upgradeBtn, selectedTower.level >= 3 ? 'Max Level' : `Upgrade (${cost} ATP)`);
-        }
-        if (sellBtn) {
-          setLabel(sellBtn, `Recycle (+${refund} ATP)`);
-        }
-
-        priorityBtns.forEach((btn) => {
-          const prio = btn.getAttribute('data-tower-priority') as TargetPriority;
-          if (prio === selectedTower?.targetPriority) btn.classList.add('active');
-          else btn.classList.remove('active');
-        });
-      } else {
-        selectedTowerPanel.style.display = 'none';
-      }
-    }
+  function begin() {
+    if (game.status === 'ready') startGame(game);
+    else if (game.paused) game.paused = false;
+    else return;
+    message = '';
+    clock.reset();
+    canvas.focus({ preventScroll: true });
+    refresh();
+  }
+  /** Puts a mission on the board, waiting for Start. */
+  function load(next: number) {
+    mission = next;
+    game = createGame(next);
+    message = '';
+    shots.length = puffs.length = notes.length = 0;
+    met.clear();
+    spot = plan = peek = null;
+    bestBefore = best;
+    improved = false;
+    sinceBreach = 9;
+    time = 0;
+    if (missionSelect) missionSelect.value = String(next);
+    refresh();
+  }
+  function restart() { load(mission); begin(); }
+  function setPaused(next: boolean) {
+    if (!next) { if (game.paused) begin(); return; }
+    if (!live()) return;
+    game.paused = true;
+    refresh();
+  }
+  function onPrimary() {
+    if (game.status === 'won' && mission < OUTBREAK) { load(mission + 1); canvas.focus({ preventScroll: true }); }
+    else if (over()) restart();
+    else begin();
   }
 
-  function gameLoop(timestamp: number) {
-    if (!lastTimestamp) lastTimestamp = timestamp;
-    const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
-    lastTimestamp = timestamp;
-
-    clock.advance(!state.isPaused && !state.isGameOver && !state.isVictory ? dt * speed : 0, simulate);
-    render(); updateHUD();
-    animationFrameId = requestAnimationFrame(gameLoop);
+  function tryBuild(kind: TowerId, [c, r]: Cell): boolean {
+    const { cost, name } = TOWERS[kind];
+    if (!buildable(game, c, r)) return false;
+    if (!build(game, kind, c, r)) {
+      message = `${name} costs ${cost}, and you have ${game.energy}. Every phage stopped pays some.`;
+      say(`Needs ${cost}`, c + 0.5, r + 0.5, true);
+      tone(190, 120, 0.16, 'square', 0.03);
+      dirty = true;
+      return false;
+    }
+    const wave = nextWave(game);
+    const idle = kind !== 'ligase' && !game.active && wave && !wave.some(({ phage }) => WORKS[kind][phage] > 0);
+    message = idle ? `${name} does nothing to the next wave: ${describeNext()}` : '';
+    plan = peek = null;
+    if (!keys) spot = null;
+    tone(330, 560, 0.12, 'triangle');
+    dirty = true;
+    return true;
   }
-  function simulate(dt: number) {
-    if (!reducedMotion) {
-      animTick += dt * 2.4;
-      for (const org of organelles) { org.x = (org.x + org.vx * dt + VIRTUAL_WIDTH) % VIRTUAL_WIDTH; org.y = (org.y + org.vy * dt + VIRTUAL_HEIGHT) % VIRTUAL_HEIGHT; }
-    }
-    for (const p of particles) { p.x += p.vx * dt * 60; p.y += p.vy * dt * 60; p.life += dt * 60; p.alpha = Math.max(0, 1 - p.life / p.maxLife); }
-    particles = particles.filter((p) => p.life < p.maxLife);
-    for (const ft of floatingTexts) { ft.y -= dt * 66; ft.life += dt * 60; ft.alpha = Math.max(0, 1 - ft.life / ft.maxLife); }
-    floatingTexts = floatingTexts.filter((ft) => ft.life < ft.maxLife);
-    const { state: nextState, defeatedPhages, breachedPhages } = updateDefenseGame(state, dt);
-
-    if (defeatedPhages.length > 0) {
-      defeatedPhages.forEach((p) => {
-        sound.playDefeat();
-        createExplosion(p.x, p.y, p.color, p.type === 'giant_megaphage');
-        addFloatingText(p.x, p.y, `+${p.atpReward} ATP`, '#f59e0b');
-      });
-    }
-
-    if (breachedPhages.length > 0) {
-      sound.playBreach();
-      breachedPhages.forEach((b) => {
-        addFloatingText(b.x, b.y, `-${b.type === 'giant_megaphage' ? 40 : 10}%`, '#f43f5e');
-      });
-    }
-
-    if ((nextState.isGameOver && !state.isGameOver) || (nextState.isVictory && !state.isVictory)) {
-      try {
-        localStorage.setItem(STORAGE_KEY, String(nextState.highScore));
-      } catch {}
-    }
-
-    state = nextState;
-    if (selectedTower) selectedTower = state.towers.find((t) => t.id === selectedTower!.id) ?? null;
+  function pressTower(kind: TowerId) {
+    message = '';
+    if (spot && free()) { tryBuild(kind, spot); return; }
+    plan = plan === kind ? null : kind;
+    if (!keys) spot = null;
+    dirty = true;
   }
-
-  function onThemeChange() {
-    palette = getDefenseThemePalette();
-    render();
-    updateHUD();
+  function choose(cell: Cell | null) {
+    message = '';
+    spot = cell;
+    if (cell && plan && free()) tryBuild(plan, cell);
+    dirty = true;
   }
-
-  // Click & Interaction handlers
-  canvas.addEventListener('pointermove', (e) => {
-    isMouseInside = true;
-    mousePos = getCanvasPos(e);
-  }, { signal });
-  canvas.addEventListener('pointerdown', (e) => { touchPlacement = e.pointerType === 'touch'; mousePos = getCanvasPos(e); isMouseInside = true; }, { signal });
-  canvas.addEventListener('pointercancel', () => { selectedBuildType = null; isMouseInside = false; updateHUD(); }, { signal });
-  canvas.addEventListener('mouseleave', () => {
-    isMouseInside = false;
-  }, { signal });
-
-  function deploy() {
-    if (!selectedBuildType) return;
-    const { state: nextState, success } = placeTower(state, selectedBuildType, mousePos.x, mousePos.y);
-    if (success) {
-      state = nextState; sound.playShoot(selectedBuildType);
-      addFloatingText(mousePos.x, mousePos.y, 'DEPLOYED', '#10b981');
-      selectedBuildType = null;
-    } else addFloatingText(mousePos.x, mousePos.y, 'BLOCKED · CHOOSE GREEN SPACE', '#f43f5e');
-    updateHUD();
+  const withTower = (run: (tower: Tower) => void) => { const tower = chosen(); if (tower && !over()) { message = ''; run(tower); dirty = true; } };
+  const doUpgrade = () => withTower((tower) => {
+    const cost = upgradeCost(tower);
+    if (upgrade(game, tower.id)) tone(440, 880, 0.16, 'triangle');
+    else message = cost === null ? `${TOWERS[tower.kind].name} is at its top level.` : `The upgrade costs ${cost}, and you have ${game.energy}.`;
+  });
+  const doAim = () => withTower((tower) => { if (tower.kind !== 'cas13' && tower.kind !== 'ligase') { aimTower(game, tower.id, AIMS[(AIMS.indexOf(tower.aim) + 1) % AIMS.length]); message = `Aims at the ${AIM_NAMES[tower.aim].toLowerCase()} phage.`; } });
+  const doRecycle = () => withTower((tower) => { const back = recycle(game, tower.id); message = `${TOWERS[tower.kind].name} recycled: ${back} energy back.`; if (!keys) spot = null; tone(420, 260, 0.14, 'triangle'); });
+  function doSend(): boolean {
+    if (!sendWave(game)) return false;
+    message = '';
+    if (!keys) spot = null;
+    plan = null;
+    clock.reset();
+    tone(300, 600, 0.2, 'triangle');
+    refresh();
+    return true;
+  }
+  function spend(power: PowerId): boolean {
+    const { name, cost } = POWERS[power];
+    if (usePower(game, power)) {
+      message = power === 'hold' ? 'Hold: every phage stands still.' : power === 'surge' ? 'Surge: every phage on the board is hurt.' : 'Rush: every defense works twice as fast.';
+      tone(440, 880, 0.18, 'triangle');
+      return true;
+    }
+    if (live() && !game.powers[power as 'hold']) message = !game.active ? `${name} works only during a wave.` : game.used.includes(power) ? `${name} was used in this wave.` : `${name} needs ${cost} energy, and you have ${game.energy}.`;
+    return false;
   }
 
-  canvas.addEventListener('click', (e) => {
-    const pos = getCanvasPos(e);
-    mousePos = pos;
+  function moveSpot(dx: number, dy: number) {
+    const shown = keys && spot;
+    keys = true;
+    if (!shown) { spot ??= [current().routes[0][0][0] === 0 ? 2 : 5, 3]; dirty = true; return; }
+    const [c, r] = spot!;
+    const [dc, dr] = upright ? [dy, dx] : [dx, dy];
+    spot = [Math.max(0, Math.min(COLS - 1, c + dc)), Math.max(0, Math.min(ROWS - 1, r + dr))];
+    message = '';
+    dirty = true;
+  }
 
-    if (selectedBuildType) {
-      if (!touchPlacement) deploy();
-      else updateHUD();
+  const POWER_KEYS: Record<string, PowerId> = { a: 'hold', s: 'surge', d: 'rush' };
+  const ARROWS: Record<string, readonly [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+  const TOWER_KEYS: Record<string, () => void> = { u: doUpgrade, t: doAim, x: doRecycle, backspace: doRecycle };
+  function onKeyDown(event: KeyboardEvent) {
+    if (isInteractive(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (over()) {
+      if (key !== 'enter' && key !== ' ') return;
+      event.preventDefault();
+      if (restartsRun(event, card.age(event.timeStamp))) onPrimary();
       return;
     }
+    const kind = KINDS[Number(key) - 1];
+    const used = key in ARROWS || key in POWER_KEYS || key in TOWER_KEYS || kind || [' ', 'enter', 'p', 'escape', 'f'].includes(key);
+    if (!used || (key === 'escape' && game.status === 'ready')) return;
+    event.preventDefault();
+    if (event.repeat && !(key in ARROWS)) return;
+    if (!live()) { begin(); return; }
+    if (key === 'escape' && (spot || plan)) { spot = plan = null; message = ''; dirty = true; }
+    else if (key === 'p' || key === 'escape') setPaused(true);
+    else if (key in ARROWS) moveSpot(...ARROWS[key]);
+    else if (key in POWER_KEYS) spend(POWER_KEYS[key]);
+    else if (key in TOWER_KEYS) TOWER_KEYS[key]();
+    else if (key === 'f') speed = speed === 2 ? 1 : 2;
+    else if (kind) { if (current().towers.includes(kind)) pressTower(kind); }
+    else doSend();
+    updatePage();
+  }
 
-    let clickedTower: ActiveTower | null = null;
-    for (const t of state.towers) {
-      if (Math.hypot(t.x - pos.x, t.y - pos.y) <= 24) {
-        clickedTower = t;
-        break;
-      }
+  /** The square under a pointer. A finger gets the nearest one that can be used. */
+  function squareAt(event: PointerEvent): Cell | null {
+    const bounds = canvas.getBoundingClientRect();
+    const u = bounds.width / (upright ? ROWS : COLS);
+    const [px, py] = [(event.clientX - bounds.left) / u, (event.clientY - bounds.top) / u];
+    const [x, y] = upright ? [py, px] : [px, py];
+    const usable = (c: number, r: number) => buildable(game, c, r) || game.towers.some((tower) => tower.c === c && tower.r === r);
+    const [c, r] = [Math.floor(x), Math.floor(y)];
+    if (usable(c, r)) return [c, r];
+    if (event.pointerType === 'mouse') return null;
+    let near: Cell | null = null;
+    let least = 0.95;
+    for (let i = c - 1; i <= c + 1; i++) for (let j = r - 1; j <= r + 1; j++) {
+      const far = Math.hypot(i + 0.5 - x, j + 0.5 - y);
+      if (usable(i, j) && far < least) { least = far; near = [i, j]; }
     }
-    selectedTower = clickedTower;
-    updateHUD();
-  }, { signal });
-  confirmBtn?.addEventListener('click', deploy, { signal });
-  cancelBtn?.addEventListener('click', () => { selectedBuildType = null; updateHUD(); }, { signal });
-  speedBtn?.addEventListener('click', () => { speed = speed === 1 ? 2 : 1; speedBtn.textContent = `${speed}× speed`; clock.reset(); }, { signal });
-  towerSelect?.addEventListener('change', () => { selectedTower = state.towers.find((tower) => tower.id === towerSelect.value) ?? null; selectedBuildType = null; updateHUD(); }, { signal });
-  containerEl.addEventListener('keydown', (e) => {
-    if (e.target instanceof Element && e.target.closest('input,select,textarea')) return;
-    if (selectedBuildType && /^Arrow/.test(e.key)) {
-      e.preventDefault(); isMouseInside = true;
-      mousePos.x = Math.max(30, Math.min(770, mousePos.x + (e.key === 'ArrowLeft' ? -20 : e.key === 'ArrowRight' ? 20 : 0)));
-      mousePos.y = Math.max(30, Math.min(470, mousePos.y + (e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0)));
-      updateHUD();
-    } else if (e.key === 'Enter' && e.target === containerEl) deploy();
-    else if (e.key === 'Escape') { selectedBuildType = null; updateHUD(); }
-  }, { signal });
-
-  towerBuildCards.forEach((card) => {
-    card.addEventListener('click', () => {
-      const type = card.getAttribute('data-tower-type') as TowerType;
-      if (selectedBuildType === type) {
-        selectedBuildType = null;
-      } else {
-        selectedBuildType = type;
-        selectedTower = null;
-        mousePos = { x: 200, y: 380 }; isMouseInside = true;
-      }
-      updateHUD();
-    }, { signal });
-  });
-
-  emergencyBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const type = btn.getAttribute('data-emergency-ability') as EmergencyAbilityType;
-      if (type) {
-        const { state: nextState, success } = activateEmergencyAbility(state, type);
-        if (success) {
-          state = nextState;
-          sound.playAbility();
-          addFloatingText(VIRTUAL_WIDTH / 2, VIRTUAL_HEIGHT / 2, type.toUpperCase(), '#38bdf8');
-          updateHUD();
-        }
-      }
-    }, { signal });
-  });
-
-  if (upgradeBtn) {
-    upgradeBtn.addEventListener('click', () => {
-      if (!selectedTower) return;
-      const { state: nextState, success } = upgradeTower(state, selectedTower.id);
-      if (success) {
-        state = nextState;
-        selectedTower = state.towers.find((t) => t.id === selectedTower!.id) || null;
-        addFloatingText(selectedTower?.x || 100, selectedTower?.y || 100, 'UPGRADED', '#38bdf8');
-        updateHUD();
-      }
-    }, { signal });
+    return near;
+  }
+  function onPointerDown(event: PointerEvent) {
+    if (event.button !== 0 || !live()) return;
+    canvas.focus({ preventScroll: true });
+    keys = false;
+    choose(squareAt(event));
+    updatePage();
+  }
+  /** With a defense in hand, a mouse shows where it would stand and what it would reach. */
+  function onPointerMove(event: PointerEvent) {
+    if (event.pointerType !== 'mouse' || !plan || !live()) return;
+    const cell = squareAt(event);
+    if (cell?.[0] === spot?.[0] && cell?.[1] === spot?.[1]) return;
+    keys = false;
+    spot = cell && buildable(game, cell[0], cell[1]) ? cell : null;
+    dirty = true;
   }
 
-  if (sellBtn) {
-    sellBtn.addEventListener('click', () => {
-      if (!selectedTower) return;
-      const { state: nextState, refundAtp } = sellTower(state, selectedTower.id);
-      addFloatingText(selectedTower.x, selectedTower.y, `+${refundAtp} ATP`, '#f59e0b');
-      state = nextState;
-      selectedTower = null;
-      updateHUD();
-    }, { signal });
+  async function shareResult() {
+    if (!over()) return;
+    const url = new URL(`/games/phage-defense/?mission=${mission}`, location.origin).href;
+    const cleared = game.wave - (game.status === 'won' ? 0 : 1);
+    const text = mission === OUTBREAK
+      ? `I cleared ${cleared} of ${current().waves.length} waves with ${number(game.score)} points in Phage Defense.`
+      : `I ${game.status === 'won' ? `finished mission ${mission} with the cell at ${Math.round(game.health)}%` : `cleared ${cleared} waves of mission ${mission}`} in Phage Defense.`;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Phage Defense', text, url }); message = 'Result shared: the same waves, for a friend.'; }
+      else { await navigator.clipboard.writeText(`${text} ${url}`); message = 'Result copied: the same waves, for a friend.'; }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      message = `Challenge link: ${url}`;
+    }
+    if (canvas.isConnected) updatePage();
   }
 
-  priorityBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!selectedTower) return;
-      const priority = btn.getAttribute('data-tower-priority') as TargetPriority;
-      if (priority) {
-        state = setTowerPriority(state, selectedTower.id, priority);
-        selectedTower = state.towers.find((t) => t.id === selectedTower!.id) || null;
-        updateHUD();
-      }
-    }, { signal });
-  });
-
-  if (nextWaveBtn) {
-    nextWaveBtn.addEventListener('click', () => {
-      state = startNextWave(state);
-      sound.playWaveStart();
-      updateHUD();
-    }, { signal });
+  const on = <K extends keyof HTMLElementEventMap>(name: string, type: K, run: (event: HTMLElementEventMap[K]) => void) =>
+    q(name)?.addEventListener(type, run, { signal });
+  const click = (name: string, run: () => void) => on(name, 'click', () => { run(); updatePage(); });
+  const keySurface: EventTarget = canvas.closest('[data-game-root]') ?? window;
+  keySurface.addEventListener('keydown', onKeyDown as EventListener, { signal });
+  canvas.addEventListener('pointerdown', onPointerDown, { signal });
+  canvas.addEventListener('pointermove', onPointerMove, { signal });
+  for (const button of towerBtns) {
+    const kind = button.dataset.phageTower as TowerId;
+    button.addEventListener('click', (event) => { if (event.detail) keys = false; pressTower(kind); updatePage(); }, { signal });
+    // What it would reach from the chosen square, before it is bought.
+    for (const type of ['pointerenter', 'focus'] as const) button.addEventListener(type, () => { if (free()) { peek = kind; dirty = true; } }, { signal });
+    for (const type of ['pointerleave', 'blur'] as const) button.addEventListener(type, () => { if (peek) { peek = null; dirty = true; } }, { signal });
   }
+  for (const button of powerBtns) button.addEventListener('click', () => { spend(button.dataset.phagePower as PowerId); updatePage(); }, { signal });
+  // The button leaves with the wave, so the board takes the keyboard.
+  click('send', () => { if (doSend()) canvas.focus({ preventScroll: true }); });
+  click('upgrade', doUpgrade);
+  click('aim', doAim);
+  click('recycle', doRecycle);
+  click('close', () => { spot = null; message = ''; dirty = true; });
+  click('pause', () => setPaused(!game.paused));
+  click('speed', () => { speed = speed === 2 ? 1 : 2; });
+  click('restart', restart);
+  click('again', restart);
+  click('sound', () => { soundOn = !soundOn; write(SOUND_KEY, String(soundOn)); });
+  on('mission', 'change', () => load(Number(missionSelect!.value)));
+  on('share', 'click', () => void shareResult());
+  motionQuery.addEventListener('change', () => { still = motionQuery.matches; if (still) puffs.length = 0; dirty = true; }, { signal });
+  // Between waves nothing moves, so there is nothing to pause.
+  const leave = () => { if (game.active) setPaused(true); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); }, { signal });
+  window.addEventListener('blur', leave, { signal });
+  document.addEventListener('khc:theme-change', () => { art.refresh(); render(); drawIcons(); }, { signal });
+  void document.fonts?.ready.then(() => { dirty = true; });
 
-  if (restartBtn) {
-    restartBtn.addEventListener('click', () => {
-      state = createInitialDefenseState(state.highScore);
-      selectedBuildType = null;
-      selectedTower = null;
-      particles = [];
-      floatingTexts = [];
-      clock.reset();
-      updateHUD();
-    }, { signal });
-  }
+  const earlier = Number(read(OLDER_BEST_KEY)) || 0;
+  const earlierEl = q('earlier');
+  if (earlierEl && earlier) { earlierEl.hidden = false; setLabel(earlierEl, `Your best in the earlier version: ${number(earlier)}.`); }
 
-  if (pauseBtn) {
-    pauseBtn.addEventListener('click', () => {
-      state = state.isPaused ? { ...state, isPaused: false } : { ...state, isPaused: true };
-      clock.reset();
-      updateHUD();
-    }, { signal });
-  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  labelMissions();
+  if (missionSelect) missionSelect.value = String(mission);
+  updatePage();
+  resize();
+  raf = requestAnimationFrame(frame);
 
-  if (soundBtn) {
-    soundBtn.addEventListener('click', () => {
-      sound.enabled = !sound.enabled;
-      try { localStorage.setItem('khc_phage_sound', String(sound.enabled)); } catch {}
-      soundBtn.setAttribute('aria-pressed', String(sound.enabled));
-      setLabel(soundBtn, sound.enabled ? 'Sound on' : 'Sound off');
-    }, { signal });
-  }
-  function suspend() { state = { ...state, isPaused: true }; clock.reset(); updateHUD(); }
-  window.addEventListener('blur', suspend, { signal });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); }, { signal });
-
-  window.addEventListener('resize', resizeCanvas);
-  document.addEventListener('khc:theme-change', onThemeChange);
-  resizeCanvas();
-  updateHUD();
-
-  animationFrameId = requestAnimationFrame(gameLoop);
-
-  const controller = {
-    state: () => state,
-    restart: () => {
-      state = createInitialDefenseState(state.highScore);
+  window.__phageDefenseInstances = (window.__phageDefenseInstances ?? 0) + 1;
+  window.__phageDefense = {
+    state: () => ({ ...game, status: over() ? 'over' : game.paused ? 'paused' : (game.status as 'ready' | 'playing'), won: game.status === 'won', speed, spot, upright }),
+    start: begin,
+    restart,
+    load,
+    tick: (frames = 1) => {
+      for (let i = 0; i < frames && live(); i++) { tickOnce(); moveEffects(1 / 60); }
+      // Stepped by hand there is no last moment to wait for.
+      if (over()) endedAt = performance.now() - END_MS;
+      refresh();
     },
-    destroy: () => {
-      cancelAnimationFrame(animationFrameId);
-      abort.abort(); sound.destroy();
-      window.removeEventListener('resize', resizeCanvas);
-      document.removeEventListener('khc:theme-change', onThemeChange);
-      if (win.__phageDefense === controller) {
-        delete win.__phageDefense;
-      }
-      win.__phageDefenseInstances = Math.max(0, (win.__phageDefenseInstances || 1) - 1);
+    build: (kind, c, r) => { const built = tryBuild(kind, [c, r]); refresh(); return built; },
+    upgrade: (id) => { const done = upgrade(game, id); refresh(); return done; },
+    send: doSend,
+    power: (power) => { const done = spend(power); refresh(); return done; },
+    where: (c, r) => {
+      const bounds = canvas.getBoundingClientRect();
+      const u = bounds.width / (upright ? ROWS : COLS);
+      return upright ? { x: bounds.left + (r + 0.5) * u, y: bounds.top + (c + 0.5) * u } : { x: bounds.left + (c + 0.5) * u, y: bounds.top + (r + 0.5) * u };
     },
+    pause: () => setPaused(true),
+    resume: begin,
+    endRun: () => {
+      begin();
+      sendWave(game);
+      game.health = 0;
+      tickOnce();
+      endedAt = performance.now() - END_MS;
+      refresh();
+    },
+    share: shareResult,
   };
 
-  win.__phageDefense = controller;
-  return controller.destroy;
+  return {
+    destroy() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      abort.abort();
+      observer.disconnect();
+      card.destroy();
+      void audio?.close().catch(() => {});
+      delete canvas.dataset.phageReady;
+      window.__phageDefenseInstances = Math.max(0, (window.__phageDefenseInstances ?? 1) - 1);
+      if (window.__phageDefenseInstances === 0) delete window.__phageDefense;
+    },
+  };
 }

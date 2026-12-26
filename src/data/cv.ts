@@ -417,7 +417,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Phage Defense',
     detail:
-      'Tower-defense diorama set inside a bacterial cell: preview restriction-enzyme ranges, upgrade defenses, and block injected phage genomes across 15 waves.',
+      'Tower defense about how bacteria stop phages: each phage is made differently, so EcoRI, Cas9, Cas13a and GmrSD each stop only some of them, across five missions and a 15-wave outbreak.',
     url: '/games/phage-defense/',
   },
   {
