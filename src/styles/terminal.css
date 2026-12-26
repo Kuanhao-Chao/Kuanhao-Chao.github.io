@@ -807,6 +807,7 @@ a.term-dot:focus-visible {
   .term-bar {
     gap: 0;
     padding-block: 0;
+    padding-left: env(safe-area-inset-left);
   }
   .term-dot,
   .term-theme {

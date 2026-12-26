@@ -200,6 +200,20 @@ async function opening(browser, engine) {
     }
     return notes.join('; ');
   });
+  await check(`${engine}: the homepage genome browser stays inside its card`, async () => {
+    // It loads when it is approached, and its label is longer then than in the page's own HTML.
+    await page.locator('.home-gb-controls').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('[data-gb-level-out]').textContent.trim(), null, { timeout: 15000 });
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 740 });
+      const out = await page.evaluate(() => {
+        const row = document.querySelector('.home-gb-controls');
+        const edge = row.getBoundingClientRect().right;
+        return [...row.querySelectorAll('*')].map((el) => [el.className || el.localName, Math.round(el.getBoundingClientRect().right - edge)]).filter(([, over]) => over > 0);
+      });
+      assert.deepEqual(out, [], `past the edge at ${width}px`);
+    }
+  });
   await context.close();
 }
 
