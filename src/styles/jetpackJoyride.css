@@ -1,0 +1,17 @@
+/* Only what Jetpack Joyride adds to the shared game frame: the Fly button under the board on a touch
+   screen, so that a thumb does not cover what is coming. */
+.jetpack .game-frame { --game-ratio: 1.86; }
+.jetpack canvas { cursor: pointer; }
+.jetpack-thrust { display: none; width: 100%; min-height: 5.25rem; box-sizing: border-box; border: 0; border-top: 1px solid var(--color-rule); background: var(--color-surface); color: var(--color-ink); font: 700 1.05rem var(--font-body); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.jetpack-thrust[data-on='true'] { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .jetpack-thrust { display: block; }
+  .jetpack .game-frame { --game-chrome: 18rem; }
+}
+@media (max-width: 600px) { .jetpack .game-frame { --game-ratio: 1.09; --game-chrome: 17.25rem; } }
+@media (max-height: 500px) {
+  .jetpack .game-frame { --game-ratio: 1.86; --game-chrome: 5rem; }
+  /* On its side a phone is held in two hands: the whole board is the button. */
+  .jetpack-thrust { display: none; }
+}

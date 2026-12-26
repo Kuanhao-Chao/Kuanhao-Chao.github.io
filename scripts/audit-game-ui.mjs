@@ -8,6 +8,7 @@ import { newAuditContext } from './lib/builtSiteBrowser.mjs';
 import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
 import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
+import { checkJetpack } from './lib/jetpackPage.mjs';
 import { checkTetris } from './lib/tetrisPage.mjs';
 import { centerControl, waitForPageReady, clickControl } from './lib/gameAuditUi.mjs';
 import { checkDinoPauseResume, checkPhagePlacement, checkGenomeKeyboardSteering, winFirstPhageMission } from './lib/gameAuditActions.mjs';
@@ -90,7 +91,7 @@ const games = [
     global: '__jetpackJoyride',
     instances: '__jetpackJoyrideInstances',
     canvas: '[data-jetpack-canvas]',
-    controls: '[data-jetpack-thrust], [data-jetpack-pause], [data-jetpack-restart]',
+    controls: '[data-jetpack-thrust], [data-jetpack-pause], [data-jetpack-restart], [data-jetpack-sound], [data-jetpack-practice], [data-jetpack-tap]',
     drive: driveJetpackJoyride,
   },
   {
@@ -157,7 +158,7 @@ function selectedGames() {
     .split(',')
     .map((slug) => slug.trim().toLowerCase())
     .filter(Boolean);
-  if (filter.length === 0) return ci ? games.filter((game) => !['snake', 'jetpack-joyride'].includes(game.slug)) : games;
+  if (filter.length === 0) return ci ? games.filter((game) => game.slug !== 'snake') : games;
   const unknown = filter.filter((slug) => !games.some((game) => game.slug === slug));
   if (unknown.length) throw new Error(`Unknown GAME_UI_AUDIT_GAMES: ${unknown.join(',')}`);
   const chosen = games.filter((game) => filter.includes(game.slug));
@@ -560,111 +561,7 @@ async function driveProofreaderClassicUI(page, scope, profile) {
 }
 
 async function driveJetpackJoyride(page, scope, profile) {
-  const canvas = page.locator('[data-jetpack-canvas]');
-
-  if (profile.touch) {
-    // Hold anywhere on the board to fire the jetpack.
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('Canvas has no bounding box');
-    const y0 = await page.evaluate(() => window.__jetpackJoyride?.state().flyer.y ?? 0);
-    await canvas.dispatchEvent('pointerdown', {
-      pointerId: 9,
-      pointerType: 'touch',
-      clientX: box.x + box.width * 0.4,
-      clientY: box.y + box.height * 0.5,
-      isPrimary: true,
-    });
-    await page.evaluate(() => window.__jetpackJoyride?.tick(12));
-    await canvas.dispatchEvent('pointerup', {
-      pointerId: 9,
-      pointerType: 'touch',
-      clientX: box.x + box.width * 0.4,
-      clientY: box.y + box.height * 0.5,
-      isPrimary: true,
-    });
-    await expect(
-      scope,
-      () => page.evaluate((y) => (window.__jetpackJoyride?.state().flyer.y ?? 1e9) < y, y0),
-      'touch hold did not lift the flyer'
-    );
-  } else {
-    const y0 = await page.evaluate(() => {
-      window.__jetpackJoyride?.start();
-      return window.__jetpackJoyride?.state().flyer.y ?? 0;
-    });
-    await page.evaluate(() => {
-      window.__jetpackJoyride?.setThrust(true);
-      window.__jetpackJoyride?.tick(12);
-      window.__jetpackJoyride?.setThrust(false);
-    });
-    await expect(
-      scope,
-      () => page.evaluate((y) => (window.__jetpackJoyride?.state().flyer.y ?? 1e9) < y, y0),
-      'thrust did not lift the flyer'
-    );
-  }
-
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__jetpackJoyride?.state().status === 'playing'),
-    'game did not enter playing state'
-  );
-
-  // A base coin on the flyer is collected.
-  await page.evaluate(() => {
-    window.__jetpackJoyride?.spawnCoin('A');
-    window.__jetpackJoyride?.tick(1);
-  });
-  await expect(
-    scope,
-    () => page.evaluate(() => (window.__jetpackJoyride?.coins() ?? 0) >= 1),
-    'coin pickup did not register'
-  );
-
-  // A shield absorbs one otherwise-fatal hazard.
-  await page.evaluate(() => {
-    window.__jetpackJoyride?.spawnShield();
-    window.__jetpackJoyride?.tick(1);
-    window.__jetpackJoyride?.spawnHazard('zapper');
-    window.__jetpackJoyride?.tick(1);
-  });
-  await expect(
-    scope,
-    () =>
-      page.evaluate(
-        () =>
-          window.__jetpackJoyride?.state().status === 'playing' &&
-          window.__jetpackJoyride?.state().flyer.shielded === false
-      ),
-    'shield did not absorb the hazard'
-  );
-
-  // Pause / resume via the control button.
-  await page.locator('[data-jetpack-pause]').click();
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__jetpackJoyride?.isRunning() === false),
-    'Pause control did not stop the loop'
-  );
-  await page.locator('[data-jetpack-pause]').click();
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__jetpackJoyride?.state().status === 'playing'),
-    'Pause control did not resume'
-  );
-
-  // Forced fatal hazard → game over + best persisted.
-  await page.evaluate(() => window.__jetpackJoyride?.endRun());
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__jetpackJoyride?.state().status === 'over'),
-    'forced run end did not reach game-over state'
-  );
-  await expect(
-    scope,
-    () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('khc-arcade-jetpack-v2') || '{}').records || {}).some(record => record.score > 0)),
-    'best score was not persisted'
-  );
+  await checkJetpack(page, (check, message) => expect(scope, check, message), profile.touch);
 }
 
 async function driveCrisprCommander(page, scope, profile) {
@@ -896,7 +793,7 @@ async function auditRestrictedBrowser(browser, browserName, baseURL, selected) {
     '100-floor-descent': '[data-descent-primary]',
     'proofreader-classic': '[data-arcade-primary]',
     'crispr-commander': '[data-game-again]', 'phage-defense': '[data-game-again]',
-    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-arcade-primary]', 'dino-run': '[data-game-again]',
+    'genome-jumper': '[data-game-again]', proofreader: '[data-arcade-primary]', snake: '[data-arcade-primary]', 'jetpack-joyride': '[data-game-again]', 'dino-run': '[data-game-again]',
     'chinese-chess': '[data-cc-hint]', 'bay-route': '[data-br-run]', minesweeper: '[data-mine-face]', '2048': '[data-2048-restart]',
   };
   for (const game of selected.filter(game => actions[game.slug])) {

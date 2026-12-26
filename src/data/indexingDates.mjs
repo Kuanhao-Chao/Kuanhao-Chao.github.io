@@ -135,7 +135,7 @@ export const pageLastModified = new Map([
   ['/games/crispr-commander/', '2026-12-25'],
   ['/games/dino-run/', '2026-12-24'],
   ['/games/genome-jumper/', '2026-12-24'],
-  ['/games/jetpack-joyride/', '2026-12-23'],
+  ['/games/jetpack-joyride/', '2026-12-26'],
   ['/games/little-light-below/', '2026-12-03'],
   ['/games/little-light-below/privacy/', '2026-12-09'],
   ['/games/little-light-below/support/', '2026-10-28'],

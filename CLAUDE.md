@@ -3368,7 +3368,7 @@ One token, `cloudflareAnalyticsToken` in `src/data/site.ts`, and one inline scri
 
 Engine in `src/lib/`, controller in `src/scripts/`, page in `src/pages/games/`, and a `window.__…` hook
 that the audits drive. December 2026 gave Dino Run, Genome Jumper, CRISPR Commander, Phage Defense,
-Tetris and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyride) one frame; the other games still use
+Tetris, Jetpack Joyride and the three `ArcadeShell` games (both Proofreaders and Snake) one frame; the other games still use
 `PageLayout`.
 
 - **The board comes first.** `GameLayout.astro` puts the title, then the board, then everything else, and
@@ -3407,6 +3407,9 @@ Tetris and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyri
 - **Tetris has three canvases, and the board is not the first** (`docs/tetris.md`). Shared code that hands keys
   to the board has to look for `[data-game-board]` before it falls back to the first canvas. Its puzzles are
   solved by a search in the tests, so a changed board or piece list fails there if it can no longer be won.
+- **Jetpack Joyride proves its course before you fly it** (`docs/jetpack-joyride.md`). Everything that moves
+  is a function of the distance flown, so `passable` can fly each stretch in advance with the game's own
+  physics. A stretch has to end where all its dangers are behind the flyer, or the next one starts blocked.
 - **Proofreader (3D) mixes its colors with the same kit** and draws them flat. Its six buildings are data
   in `proofreaderLevels.ts`: a wall there is the wall you see and the wall you hit. `docs/proofreader-3d.md`
   has the rules and what went wrong once. It holds the mouse while you play, so a browser check that needs

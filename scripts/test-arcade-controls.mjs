@@ -12,7 +12,6 @@ const registry = {
   snake: ['__snake', 'snake'],
   proofreader: ['__proofreader', 'proof'],
   'proofreader-classic': ['__proofreaderClassic', 'proofclassic'],
-  'jetpack-joyride': ['__jetpackJoyride', 'jetpack'],
 };
 for (const engine of engines) {
   const browser = await { chromium, webkit }[engine].launch({ headless: true });
@@ -61,23 +60,6 @@ for (const engine of engines) {
             released,
             'mouse release left firing stuck'
           );
-        }
-        if (game === 'jetpack-joyride') {
-          const thrust = page.locator('[data-jetpack-thrust]');
-          await thrust.focus();
-          await page.keyboard.down(' ');
-          assert.equal(
-            await page.evaluate(() => window.__jetpackJoyride.state().flyer.thrusting),
-            true
-          );
-          await page.keyboard.up(' ');
-          assert.equal(
-            await page.evaluate(() => window.__jetpackJoyride.state().flyer.thrusting),
-            false,
-            'focus change stranded keyboard button thrust'
-          );
-          await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-          assert.equal(await page.evaluate(() => window.__jetpackJoyride.state().status), 'paused');
         }
         await page.evaluate((name) => window[name].resume(), api);
         await page

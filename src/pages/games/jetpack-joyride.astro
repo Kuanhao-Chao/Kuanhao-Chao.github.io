@@ -1,76 +1,130 @@
 ---
-import ArcadeShell from '../../components/games/ArcadeShell.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
+import GameCard from '../../components/games/GameCard.astro';
+import GameTools from '../../components/games/GameTools.astro';
 import JetpackJoyrideLogo from '../../components/games/JetpackJoyrideLogo.astro';
+import { FLIGHTS } from '../../lib/jetpackJoyride';
+import { site } from '../../data/site';
+import '../../styles/jetpackJoyride.css';
+
+const gameLd = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoGame',
+  name: 'Jetpack Joyride',
+  description:
+    'A one-button browser flying game: hold to rise, let go to fall, and fly through six places in a cell, from the membrane to the nucleus.',
+  url: `${site.url}/games/jetpack-joyride/`,
+  author: { '@id': `${site.url}/#person` },
+  applicationCategory: 'Game',
+  gamePlatform: ['Web browser', 'Mobile web browser'],
+  genre: ['Action', 'Arcade', 'Science Game'],
+  inLanguage: 'en',
+  isAccessibleForFree: true,
+};
 ---
 
-<ArcadeShell
-  game="jetpack"
+<GameLayout
   title="Jetpack Joyride"
-  lead="An original molecular-themed pixel flight arcade. Master six authored routes, read the warning patterns, and collect bases—or chase an endless personal best."
-  goal="Fly through the gaps. Collect bases on the way."
-  controls="Hold Space / ↑ / W, the playfield, or Thrust to rise; release to fall · P pauses. A toggle-thrust option is available in controls."
+  lead="Hold to rise, let go to fall. Six short flights take you from the cell’s membrane to its nucleus, and each one adds a new danger. After that, fly as far as you can."
+  image="/og/games/jetpack-joyride.jpg"
+  description="Jetpack Joyride is a one-button browser flying game by Kuan-Hao Chao. Hold to rise, let go to fall, and fly from a cell’s membrane to its nucleus."
 >
   <JetpackJoyrideLogo slot="logo" size={42} />
-  <Fragment slot="hud">
-    <div class="game-stat"><span>Score</span><strong data-jetpack-score>0</strong></div>
-    <div class="game-stat"><span>Distance</span><strong data-jetpack-bases>0</strong></div>
-    <div class="game-stat"><span>Bases</span><strong data-jetpack-coins>0</strong></div>
-    <div class="game-stat game-stat--extra"><span>Gear</span><strong data-jetpack-gear>—</strong></div>
-    <div class="game-stat game-stat--extra"><span>Best</span><strong data-jetpack-best>0</strong></div>
-  </Fragment>
-  <button
-    slot="actions"
-    type="button"
-    class="arcade-primary"
-    data-jetpack-thrust
-    aria-label="Thrust — hold to fly"
-    aria-pressed="false">↑ Thrust</button
-  >
-  <Fragment slot="keyboard">Hold <kbd>Space</kbd> to rise, let go to fall · <kbd>P</kbd> pauses</Fragment>
-  <Fragment slot="touch">Hold the board to rise, let go to fall.</Fragment>
-  <Fragment slot="guide">
-    <p>
-      <strong>Fly deliberately.</strong> Hold to accelerate upward, release to fall. Ceiling and floor
-      contact stop vertical motion instead of ending the run. Hazard contact ends a normal run unless
-      a shield absorbs it.
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
+
+  <section class="jetpack" data-game-root data-jetpack-game aria-label="Jetpack Joyride game">
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current flight">
+          <div class="game-stat"><span>Score</span><strong data-jetpack-score>0</strong></div>
+          <div class="game-stat"><span>Bases</span><strong data-jetpack-bases>0</strong></div>
+          <div class="game-stat"><span data-jetpack-gear-name>Shield</span><strong data-jetpack-gear>On</strong></div>
+          <div class="game-stat game-stat--extra"><span>Bonus</span><strong data-jetpack-times>×1</strong></div>
+        </div>
+        <div class="game-bar-actions">
+          <GameBarButton icon="pause" activeIcon="play" label="Pause" data-jetpack-pause disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-jetpack-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-jetpack-restart />
+        </div>
+      </div>
+      <div class="game-stage">
+        <canvas
+          data-jetpack-canvas
+          data-game-board
+          tabindex="0"
+          role="img"
+          aria-label="Jetpack Joyride board. Hold Space to rise and let go to fall."
+        ></canvas>
+        <GameCard title="1. Launch" detail={FLIGHTS[0].idea} primary="Start">
+          <Fragment slot="keyboard">Hold <kbd>Space</kbd>, <kbd>↑</kbd> or the mouse to rise · <kbd>P</kbd> pauses</Fragment>
+          <Fragment slot="touch">Hold Fly, or anywhere on the board, to rise.</Fragment>
+          <button slot="actions" type="button" class="game-btn" data-jetpack-again hidden disabled>Fly again</button>
+          <button slot="actions" type="button" class="game-btn" data-jetpack-share hidden disabled>Share</button>
+        </GameCard>
+      </div>
+      <button type="button" class="jetpack-thrust" data-jetpack-thrust aria-pressed="false">Fly</button>
+    </div>
+
+    <p class="game-status" data-jetpack-status role="status" aria-live="polite">
+      Ready when you are.
     </p>
-    <p>
-      <strong>Read, then move.</strong> Dashed beam warnings are harmless until they become solid. Missile
-      markers track your altitude, then visibly lock before launch; missiles do not secretly retarget
-      afterward. Rotor tips show their full collision extent.
-    </p>
-    <p>
-      <strong>Collect and commit.</strong> S pickups grant a one-hit shield; M pickups attract nearby
-      base coins for six seconds. Every five consecutive coins raises the collection multiplier, up to
-      ×4. Missing a coin resets the chain. A close but clean hazard pass can earn one near-miss bonus.
-    </p>
-    <p>
-      <strong>Scoring.</strong> One point per displayed distance unit, 15 points per coin times its chain
-      multiplier, and 25 per near miss. Distance is an arcade scale, not DNA replicated. Campaign medals
-      reward reaching the exit, meeting the base quota, and spending no shields.
-    </p>
-    <p>
-      <strong>Practice the route.</strong> Every campaign stage uses authored encounter ordering. Practice
-      can rehearse all six, shows a safe-route guide, and turns collisions into feedback rather than death.
-      It does not save scores or medals.
-    </p>
-    <p>
-      <strong>A fictional molecular explorer.</strong> The flyer, jetpack, shields, electrical barriers,
-      and missiles are arcade inventions. ATP synthase is not a flying engine, these hazards are not a
-      model of mutagenesis, and collecting random bases does not synthesize DNA.
-    </p>
-  </Fragment>
-</ArcadeShell>
+    <p class="game-status" data-jetpack-earlier hidden></p>
+    <div class="game-actions">
+      <select data-jetpack-mode aria-label="Flight">
+        {FLIGHTS.map(({ name }, i) => <option value={i + 1}>{`${i + 1}. ${name}`}</option>)}
+        <option value="endless">Endless</option>
+      </select>
+      <button type="button" class="game-btn" data-jetpack-practice aria-pressed="false">Practice off</button>
+      <button type="button" class="game-btn" data-jetpack-tap aria-pressed="false" title="Hold to fly, or tap once to rise and once more to fall">Hold to fly</button>
+      <GameTools />
+    </div>
+
+    <details class="game-help game-below">
+      <summary>How to play</summary>
+      <div class="help-grid muted">
+        <p>
+          <strong>Fly:</strong> hold <code>Space</code>, <code>↑</code>, <code>W</code>, the mouse or Fly to rise, and let go to fall. The floor and the ceiling do no harm. “Tap to switch” turns holding into one press to rise and one to fall.
+        </p>
+        <p>
+          <strong>Dangers:</strong> charged bars hurt along their whole length. Doors slide while you fly. A dashed line is a beam that is about to turn on. A missile’s marker follows you until it fills in, and then it flies straight. Turning bars need room at both ends, and arrows push you up or down.
+        </p>
+        <p>
+          <strong>Shield:</strong> you start with one. It takes one hit and is gone until you find another.
+        </p>
+        <p>
+          <strong>Bases:</strong> each one pays 10, and every five in a row raise that, up to four times. Missing one ends the row. Gold diamonds pay 50, lie off the easy way, and never end a row. A magnet pulls bases to you for six seconds.
+        </p>
+        <p>
+          <strong>Fair:</strong> before you see a stretch, the computer has flown it, starting from every height. In practice, the dots show one way through, hits do not stop you, and nothing is saved.
+        </p>
+        <p>
+          <strong>What is real:</strong> the places. A cell’s membrane is two layers of lipids. Motor proteins do walk along microtubules with their loads. A mitochondrion’s inner membrane is folded, a Golgi is a stack of flat sacs, nuclear pores are built with eight-fold symmetry, and DNA in the nucleus winds around beads of protein, 147 base pairs to each.
+        </p>
+        <p>
+          <strong>What is made up:</strong> the flyer, the bars, doors, beams, missiles and currents, and the loose bases to collect. Nothing here is drawn to scale.
+        </p>
+      </div>
+    </details>
+  </section>
+</GameLayout>
+
 <script>
   import { initJetpackJoyride, type JetpackJoyrideController } from '../../scripts/jetpackJoyride';
+
   let controller: JetpackJoyrideController | null = null;
-  const mount = () => {
-    controller ??= initJetpackJoyride(document);
-  };
-  document.addEventListener('astro:page-load', mount);
-  document.addEventListener('astro:before-swap', () => {
+
+  function mount() {
+    if (controller) return;
+    controller = initJetpackJoyride(document);
+  }
+
+  function unmount() {
     controller?.destroy();
     controller = null;
-  });
+  }
+
+  document.addEventListener('astro:page-load', mount);
+  document.addEventListener('astro:before-swap', unmount);
   mount();
 </script>

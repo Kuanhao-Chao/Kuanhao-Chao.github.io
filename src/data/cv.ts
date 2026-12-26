@@ -423,7 +423,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Jetpack Joyride',
     detail:
-      'Molecular pixel flight arcade featuring six authored routes, telegraphed hazards, shields, magnets, pickup chains, and seeded endless challenges.',
+      'One-button flying game through a cell, from the membrane to the nucleus: six flights that each bring one new danger, an endless run, and a computer check that every stretch can be flown.',
     url: '/games/jetpack-joyride/',
   },
   {

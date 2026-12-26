@@ -36,7 +36,7 @@ describe('arcade campaigns and links', () => {
     expect(parseRunOptions('snake', '?seed=42').seed).toBe(42);
     expect(parseRunOptions('snake', '?seed=-1', 1, 8).seed).toBe(8);
     expect(parseRunOptions('snake', '?seed=4294967296', 1, 8).seed).toBe(8);
-    expect(parseRunOptions('jetpack', '?mode=motif').mode).toBe('campaign');
+    expect(parseRunOptions('proofreader-classic', '?mode=motif').mode).toBe('campaign');
     expect(parseRunOptions('snake', '?mode=campaign&stage=6', 0).stage).toBe(1);
     expect(parseRunOptions('snake', '?mode=campaign&stage=6', Infinity).stage).toBe(1);
   });

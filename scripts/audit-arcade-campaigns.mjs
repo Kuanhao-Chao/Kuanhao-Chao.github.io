@@ -1,4 +1,4 @@
-/** Local/manual only: actual input witnesses for all twenty-four campaign stages. */
+/** Local/manual only: actual input witnesses for all eighteen campaign stages. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
@@ -12,14 +12,13 @@ const registry = [
   { slug: 'proofreader', game: 'proofreader', api: '__proofreader', prefix: 'proof' },
   { slug: 'proofreader-classic', game: 'proofreader-classic', api: '__proofreaderClassic', prefix: 'proofclassic' },
   { slug: 'snake', game: 'snake', api: '__snake', prefix: 'snake' },
-  { slug: 'jetpack-joyride', game: 'jetpack', api: '__jetpackJoyride', prefix: 'jetpack' },
 ];
 const evidence = process.env.ARCADE_UI_EVIDENCE ?? '/tmp/khc-arcade-campaigns';
 
 /** Reads state, issues legal inputs, never changes health/position or forces wins.
  * These deliberately precise witnesses establish completion, not human balance.
  */
-function campaignAgent({ game, api: name }) {
+function campaignAgent({ api: name }) {
   const api = window[name];
   const dirs = [
     ['right', 1, 0],
@@ -49,39 +48,24 @@ function campaignAgent({ game, api: name }) {
     }
     return null;
   }
-  let encounter = -1,
-    waitY = 0;
   for (let i = 0; i < 16000 && api.state().status === 'playing'; i++) {
     const s = api.state();
-    if (game === 'snake') {
-      const blocked = new Set(
-        [...s.obstacles, ...s.snake.slice(1, -1)].map((p) => `${p.x},${p.y}`)
-      );
-      const next =
-        path(s.snake[0], s.bonus ?? s.food, s.cols, s.rows, blocked, s.wrap) ??
-        path(s.snake[0], s.snake.at(-1), s.cols, s.rows, blocked, s.wrap);
-      if (!next)
-        return { status: s.status, error: 'No safe input path', iteration: i, score: s.score };
-      api.turn(next.dir);
-      api.tick();
-    } else {
-      if (encounter !== s.encounters) {
-        encounter = s.encounters;
-        waitY = s.flyer.y;
-      }
-      const target = s.missiles.some((m) => m.phase === 'warn' && m.timer > 400) ? waitY : s.safeY;
-      const desired = Math.max(-360, Math.min(360, (target - s.flyer.y) * 5));
-      api.setThrust(s.flyer.vy > desired);
-      api.tick(1);
-    }
+    const blocked = new Set(
+      [...s.obstacles, ...s.snake.slice(1, -1)].map((p) => `${p.x},${p.y}`)
+    );
+    const next =
+      path(s.snake[0], s.bonus ?? s.food, s.cols, s.rows, blocked, s.wrap) ??
+      path(s.snake[0], s.snake.at(-1), s.cols, s.rows, blocked, s.wrap);
+    if (!next)
+      return { status: s.status, error: 'No safe input path', iteration: i, score: s.score };
+    api.turn(next.dir);
+    api.tick();
   }
   const s = api.state();
   return {
     status: s.status,
     score: s.score,
     time: s.elapsedMs / 1000,
-    encounters: s.encounters,
-    certified: s.certified,
   };
 }
 
@@ -187,7 +171,7 @@ async function presentationCheck(browser, baseURL, engine, game, quick) {
         assert.equal(await page.evaluate(() => window.__snake.state().dir), 'up');
       } else {
         const button = page.locator(
-          game.game === 'jetpack' ? '[data-jetpack-thrust]' : `[data-${game.prefix}-fire]`
+          `[data-${game.prefix}-fire]`
         );
         // The 3D game shows its Fire button on touch screens only. With a mouse you press the picture.
         const control = game.game === 'proofreader' && !(await button.isVisible()) ? surface : button;
@@ -198,11 +182,6 @@ async function presentationCheck(browser, baseURL, engine, game, quick) {
         await page.mouse.down();
         await page.waitForTimeout(100);
         await page.mouse.up();
-        if (game.game === 'jetpack')
-          assert.equal(
-            await page.evaluate(() => window.__jetpackJoyride.state().flyer.thrusting),
-            false
-          );
       }
       await clickControl(page.locator(`[data-${game.prefix}-pause]`));
       assert.equal(await page.evaluate((name) => window[name].state().status, game.api), 'paused');

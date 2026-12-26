@@ -1,5 +1,5 @@
 /** Campaign identity, challenge links and browser-independent progress rules. */
-export type ArcadeGame = 'proofreader' | 'proofreader-classic' | 'snake' | 'jetpack';
+export type ArcadeGame = 'proofreader' | 'proofreader-classic' | 'snake';
 export type ArcadeMode = 'campaign' | 'classic' | 'practice' | 'motif';
 export type Difficulty = 'standard' | 'expert';
 export type RunStatus = 'ready' | 'playing' | 'paused' | 'won' | 'over';
@@ -154,50 +154,6 @@ export const CAMPAIGNS: Record<ArcadeGame, readonly CampaignStage[]> = {
       goal: 28,
       par: 120,
       seed: 3106,
-    },
-  ],
-  jetpack: [
-    {
-      name: 'Launch Bay',
-      lesson: 'Hold to rise, release to fall. Follow the base arcs.',
-      goal: 60,
-      par: 12,
-      seed: 4101,
-    },
-    {
-      name: 'Zapper Alley',
-      lesson: 'Look ahead and take the open side of each barrier.',
-      goal: 70,
-      par: 18,
-      seed: 4102,
-    },
-    {
-      name: 'Beam Works',
-      lesson: 'A striped warning is harmless; move before the beam becomes solid.',
-      goal: 80,
-      par: 24,
-      seed: 4103,
-    },
-    {
-      name: 'Missile Tunnel',
-      lesson: 'The aiming marker follows you, then locks before launch.',
-      goal: 90,
-      par: 30,
-      seed: 4104,
-    },
-    {
-      name: 'Rotor Garden',
-      lesson: 'Read the rotor tips and collect shields on safe approaches.',
-      goal: 100,
-      par: 36,
-      seed: 4105,
-    },
-    {
-      name: 'Exit Vector',
-      lesson: 'A final sequence combines the patterns you have learned.',
-      goal: 110,
-      par: 42,
-      seed: 4106,
     },
   ],
 };

@@ -24,7 +24,7 @@ const games = [
   { slug: 'proofreader', api: '__proofreader', canvas: '[data-proof-canvas]', start: 'Enter', move: ['w', 'ArrowLeft', 'f'], restart: '[data-proof-restart]', frame: true, webgl: true },
   { slug: 'proofreader-classic', api: '__proofreaderClassic', canvas: '[data-proofclassic-canvas]', start: ' ', move: ['w', 'ArrowLeft', 'f'], restart: '[data-proofclassic-restart]', frame: true },
   { slug: 'snake', api: '__snake', canvas: '[data-snake-canvas]', start: 'ArrowUp', move: ['ArrowUp', 'w'], restart: '[data-snake-restart]', frame: true },
-  { slug: 'jetpack-joyride', api: '__jetpackJoyride', canvas: '[data-jetpack-canvas]', start: ' ', move: ['ArrowUp', 'w'], restart: '[data-jetpack-restart]', frame: true },
+  { slug: 'jetpack-joyride', api: '__jetpackJoyride', canvas: '[data-jetpack-canvas]', start: ' ', move: ['ArrowUp', 'w'], restart: '[data-jetpack-restart]', frame: true, goals: 3 },
   { slug: 'crispr-commander', api: '__crisprCommander', canvas: '[data-crispr-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowRight', 'e'], restart: '[data-crispr-restart]', frame: true, goals: 3 },
   { slug: 'phage-defense', api: '__phageDefense', canvas: '[data-phage-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowUp', '1', 'a'], restart: '[data-phage-restart]', frame: true, goals: 3 },
   { slug: 'tetris', api: '__tetris', canvas: '[data-tetris-canvas]', start: ' ', move: ['ArrowLeft', 'ArrowUp', 'c', 'x'], restart: '[data-tetris-restart]', frame: true, goals: 3 },
@@ -192,7 +192,7 @@ async function boardFits(context, baseURL, scope, game, [width, height]) {
   const page = await open(context, baseURL, game);
   const seen = await page.evaluate((selector) => {
     const box = document.querySelector(selector).getBoundingClientRect();
-    const controls = [...document.querySelectorAll('.game-touch button, .tetris-keys button, .jumper-fire, .proof-touch-actions button, [data-game-again], [data-arcade-primary]')]
+    const controls = [...document.querySelectorAll('.game-touch button, .tetris-keys button, .jetpack-thrust, .jumper-fire, .proof-touch-actions button, [data-game-again], [data-arcade-primary]')]
       .filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => ({ name: el.textContent.trim(), box: el.getBoundingClientRect() }));
     return { top: Math.round(box.top), bottom: Math.round(box.bottom), width: Math.round(box.width), scroll: scrollY,
       below: controls.filter(({ box }) => box.bottom > innerHeight).map(({ name }) => name),

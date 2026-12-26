@@ -19,9 +19,6 @@
 .arcade--snake > .game-frame {
   --game-ratio: 1;
 }
-.arcade--jetpack > .game-frame {
-  --game-ratio: 1.5;
-}
 .arcade [hidden] {
   display: none !important;
 }

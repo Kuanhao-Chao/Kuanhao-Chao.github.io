@@ -471,7 +471,6 @@ describe('checkpoint and progress rules', () => {
   });
   it('keeps the other arcade games on their own versions', () => {
     expect(rulesVersion('snake')).toBe(2);
-    expect(rulesVersion('jetpack')).toBe(2);
     expect(rulesVersion('proofreader')).toBe(4);
     const old = JSON.stringify(emptyProgress(3));
     expect(decodeProgress(old, 4)).toEqual(emptyProgress(4));

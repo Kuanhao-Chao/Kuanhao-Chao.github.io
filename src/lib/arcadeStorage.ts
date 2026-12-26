@@ -84,12 +84,18 @@ export function carrySaves(game: ArcadeGame, read: Read, write: Write): boolean 
 
 /** The best score from every version before this one. */
 export function earlierBest(game: ArcadeGame, read: Read): number {
-  const single = game === 'jetpack' ? 'khc-jetpack-joyride-best' : isProofreader(game) ? 'khc-proofreader-best' : `khc-${game}-best`;
+  const single = isProofreader(game) ? 'khc-proofreader-best' : `khc-${game}-best`;
   const scores = [Number(read(single)) || 0];
   for (let version = 2; version < rulesVersion(game); version++)
     for (const record of Object.values(decodeProgress(read(`khc-arcade-${game}-v${version}`), version).records)) scores.push(record.score);
   const best = Math.max(...scores);
   return Number.isFinite(best) && best > 0 ? best : 0;
+}
+
+/** Jetpack Joyride left the shared arcade in December 2026. Its two older bests are read, never written. */
+export function earlierJetpackBest(read: Read): number {
+  const records = Object.values(decodeProgress(read('khc-arcade-jetpack-v2'), 2).records);
+  return Math.max(0, Number(read('khc-jetpack-joyride-best')) || 0, ...records.map((record) => record.score));
 }
 
 /** Copy only into absent keys; never remove, overwrite or merge saves from either edition.

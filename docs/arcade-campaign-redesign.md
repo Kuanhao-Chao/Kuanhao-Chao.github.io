@@ -1,7 +1,7 @@
 # Proofreader, Snake and Jetpack — implementation record
 
 Historical v2 record. Proofreader's pixel raycaster is superseded by the
-[3D game](proofreader-3d.md); Snake and Jetpack retain the design below.
+[3D game](proofreader-3d.md), and Jetpack by [new rules](jetpack-joyride.md); Snake retains the design below.
 
 Approved direction: six crafted stages per game; original retro pixel art; precise,
 fair arcade play; cosmetic-only rewards; classic quick-play and unranked practice.
@@ -98,7 +98,7 @@ npm run check
 # Use an existing dev server while iterating on a disk-constrained machine:
 GAME_UI_AUDIT_BASE_URL=http://127.0.0.1:4321 npm run audit:arcade
 GAME_UI_AUDIT_BASE_URL=http://127.0.0.1:4321 ARCADE_UI_DIFFICULTY=expert npm run audit:arcade -- --campaigns-only --quick
-ARCADE_TEST_BROWSERS=chromium,webkit ARCADE_TEST_GAMES=proofreader,snake,jetpack-joyride npm run test:arcade-controls
+ARCADE_TEST_BROWSERS=chromium,webkit ARCADE_TEST_GAMES=proofreader,snake npm run test:arcade-controls
 GAME_UI_AUDIT_GAMES=proofreader,snake,jetpack-joyride GAME_UI_AUDIT_BASE_URL=http://127.0.0.1:4321 npm run audit:games
 ```
 

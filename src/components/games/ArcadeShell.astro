@@ -15,8 +15,7 @@ interface Props {
 }
 const { game, title, lead, controls, goal } = Astro.props;
 const prefix = game === 'proofreader' ? 'proof'
-  : game === 'proofreader-classic' ? 'proofclassic' : game === 'jetpack' ? 'jetpack' : 'snake';
-const slug = game === 'jetpack' ? 'jetpack-joyride' : game;
+  : game === 'proofreader-classic' ? 'proofclassic' : 'snake';
 const attr = (suffix: string) => ({ [`data-${prefix}-${suffix}`]: true });
 const stages = CAMPAIGNS[game];
 ---
@@ -24,14 +23,12 @@ const stages = CAMPAIGNS[game];
 <GameLayout
   title={title}
   lead={lead}
-  image={`/og/games/${slug}.jpg`}
+  image={`/og/games/${game}.jpg`}
   description={game === 'proofreader'
     ? `${title} by Kuan-Hao Chao: a 3D shooter in the browser through six buildings, each with its own trick, with checkpoints and keyboard, mouse or touch controls.`
     : game === 'proofreader-classic'
     ? `${title} by Kuan-Hao Chao: the preserved Canvas2D raycast edition with six pixel-art sectors, piercing pulse, endless mode, and touch play.`
-    : game === 'snake'
-    ? `${title} by Kuan-Hao Chao: a DNA-themed nucleotide serpent arcade across six pixel-art gardens, with Classic and Motif Hunt modes for keyboard or touch.`
-    : `${title} by Kuan-Hao Chao: a molecular pixel-art flight arcade with six authored routes, hazard telegraphs, base chains, and keyboard or touch controls.`}
+    : `${title} by Kuan-Hao Chao: a DNA-themed nucleotide serpent arcade across six pixel-art gardens, with Classic and Motif Hunt modes for keyboard or touch.`}
 >
   <slot name="logo" slot="logo" />
   <script
@@ -42,7 +39,7 @@ const stages = CAMPAIGNS[game];
       '@type': 'VideoGame',
       name: title,
       description: lead,
-      url: `${site.url}/games/${slug}/`,
+      url: `${site.url}/games/${game}/`,
       author: { '@id': `${site.url}/#person` },
       applicationCategory: 'Game',
       gamePlatform: ['Web browser', 'Mobile web browser'],

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGNS, type RunOptions } from './arcade';
 import * as snake from './snake';
-import * as jet from './jetpackJoyride';
 
 function options(game: keyof typeof CAMPAIGNS, stage: number, expert = false): RunOptions {
   return {
@@ -103,104 +102,4 @@ describe('Snake campaigns and input semantics', () => {
     expect(game.status).toBe('won');
     expect(snake.snakeResult(game).medals[2]).toBe(true);
   });
-});
-
-describe('Jetpack encounter and progression safety', () => {
-  it('clamps all timing consistently and rejects non-finite deltas', () => {
-    const game = jet.createGame(3);
-    jet.start(game);
-    game.spawnIn = Infinity;
-    jet.step(game, 1000);
-    expect(game.elapsedMs).toBe(100);
-    const snapshot = structuredClone(game);
-    jet.step(game, NaN);
-    jet.step(game, -3);
-    expect(game).toEqual(snapshot);
-  });
-  it('sweeps missile collisions rather than checking only the endpoint', () => {
-    const game = jet.createGame(3);
-    jet.start(game);
-    game.spawnIn = Infinity;
-    game.missiles.push({
-      id: 99,
-      kind: 'missile',
-      x: game.flyer.x + 100,
-      y: game.flyer.y,
-      vx: -2500,
-      vy: 0,
-      radius: 14,
-      phase: 'active',
-      timer: 0,
-    });
-    jet.step(game, 80);
-    expect(game.status).toBe('over');
-  });
-  it('locks missile aim before launch and does not secretly home afterward', () => {
-    const game = jet.createGame(3);
-    jet.start(game);
-    game.spawnIn = Infinity;
-    const missile = jet.spawnMissile(game, 200);
-    missile.timer = 300;
-    game.flyer.y = 400;
-    jet.step(game, 16);
-    expect(missile.y).toBe(200);
-    expect(missile.locked).toBe(true);
-  });
-  it('magnet attracts coins, not shield pickups; chains and pickup events are ordered', () => {
-    const game = jet.createGame(3);
-    jet.start(game);
-    game.spawnIn = Infinity;
-    game.powerUps.push({ id: 10, kind: 'magnet', x: game.flyer.x, y: game.flyer.y, radius: 16 });
-    jet.step(game, 16);
-    expect(game.magnetMs).toBe(6000);
-    expect(game.events).toContain('magnet');
-    const coin = jet.spawnCoin(game, game.flyer.x + 100, game.flyer.y + 40);
-    const shield = jet.spawnShield(game, game.flyer.x + 100, game.flyer.y + 40);
-    const before = Math.abs(coin.y - game.flyer.y);
-    const shieldY = shield.y;
-    jet.step(game, 16);
-    expect(Math.abs(coin.y - game.flyer.y)).toBeLessThan(before);
-    expect(shield.y).toBe(shieldY);
-  });
-  for (const expert of [false, true])
-    for (let stage = 1; stage <= 6; stage++)
-      it(`route ${stage}/${expert ? 'expert' : 'standard'} completes without relying on shields`, () => {
-        const run = options('jetpack', stage, expert);
-        const game = jet.createGame(
-          run.seed,
-          {
-            width: 960,
-            height: 640,
-            groundY: 596,
-            startSpeed: expert ? 360 : 300,
-            maxSpeed: expert ? 650 : 540,
-            speedRamp: expert ? 2 : 1.6,
-            initialGap: 960,
-          },
-          run
-        );
-        jet.start(game);
-        let encounter = 0;
-        let waitY = game.flyer.y;
-        for (let frame = 0; frame < 7000 && game.status === 'playing'; frame++) {
-          if (game.encounters !== encounter) {
-            encounter = game.encounters;
-            waitY = game.flyer.y;
-          }
-          const target = game.missiles.some((m) => m.phase === 'warn' && m.timer > 400)
-            ? waitY
-            : game.safeY;
-          const desired = Math.max(-360, Math.min(360, (target - game.flyer.y) * 5));
-          jet.setThrust(game, game.flyer.vy > desired);
-          game.powerUps = []; // witness does not use shields or magnets
-          jet.step(game, 1000 / 60);
-        }
-        expect(
-          game.status,
-          `encounter ${game.encounters}, certified ${game.certified}, y=${game.flyer.y}`
-        ).toBe('won');
-        expect(game.certified).toBeGreaterThan(5);
-        expect(game.zappers.length + game.lasers.length + game.missiles.length).toBeLessThan(5);
-        expect(jet.jetpackResult(game).won).toBe(true);
-      });
 });

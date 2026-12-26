@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arcadeStorageKeys, carrySaves, copyClassicSaves, earlierBest } from './arcadeStorage';
+import { arcadeStorageKeys, carrySaves, copyClassicSaves, earlierBest, earlierJetpackBest } from './arcadeStorage';
 import { emptyProgress, recordResult, type RunOptions } from './arcade';
 
 const run: RunOptions = { mode: 'campaign', stage: 1, difficulty: 'standard', seed: 2101 };
@@ -39,8 +39,7 @@ describe('Proofreader edition save isolation', () => {
       progress: 'khc-arcade-proofreader-classic-v2',
       settings: 'khc-arcade-proofreader-classic-settings-v2',
     });
-    for (const game of ['snake', 'jetpack'] as const)
-      expect(arcadeStorageKeys(game).progress).toBe(`khc-arcade-${game}-v2`);
+    expect(arcadeStorageKeys('snake').progress).toBe('khc-arcade-snake-v2');
   });
   it('copies validated original-v2 progress once, without changing any source or 3D data', () => {
     const old = JSON.stringify({ ...progress, unlocked: 99 });
@@ -179,6 +178,14 @@ describe('a new rules version keeps what the player earned', () => {
     expect(earlierBest('proofreader', s.read)).toBe(120);
     expect(earlierBest('proofreader-classic', s.read)).toBe(40);
     expect(earlierBest('snake', storage({ 'khc-snake-best': '7' }).read)).toBe(7);
-    expect(earlierBest('jetpack', storage({ 'khc-jetpack-joyride-best': 'x' }).read)).toBe(0);
+    expect(earlierBest('snake', storage({ 'khc-snake-best': 'x' }).read)).toBe(0);
+  });
+  it('finds the best of both games Jetpack Joyride has been', () => {
+    const run = (score: number) => ({ score, seconds: 9, medals: [true, false, false] });
+    const records = { 'classic:1:standard:standard': run(300), 'campaign:2:standard:standard': run(820) };
+    const saved = JSON.stringify({ version: 2, unlocked: 2, cleared: [1], records });
+    expect(earlierJetpackBest(storage({ 'khc-jetpack-joyride-best': '500', 'khc-arcade-jetpack-v2': saved }).read)).toBe(820);
+    expect(earlierJetpackBest(storage({ 'khc-jetpack-joyride-best': '900', 'khc-arcade-jetpack-v2': saved }).read)).toBe(900);
+    expect(earlierJetpackBest(storage({ 'khc-jetpack-joyride-best': 'x' }).read)).toBe(0);
   });
 });
