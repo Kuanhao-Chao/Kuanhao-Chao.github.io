@@ -19,6 +19,7 @@ const result: RunResult = {
   medals: [true, false, true],
   detail: 'Clear',
 };
+import { PLANS, readPlan } from './proofreaderClassicMaps';
 
 import { createLevel } from './proofreaderLevels';
 
@@ -50,18 +51,19 @@ describe('arcade campaigns and links', () => {
     expect(url).toContain('rules=2');
     expect(parseRunOptions('proofreader', url.split('?')[1])).toEqual(o);
   });
-  it('keeps historical Classic campaign parameters separate from the 3D campaign', () => {
-    expect(rulesVersion('proofreader-classic')).toBe(2);
+  it('gives each Proofreader its own missions, with new rules numbers', () => {
+    expect(rulesVersion('proofreader-classic')).toBe(3);
     expect(rulesVersion('proofreader')).toBe(4);
-    expect(CAMPAIGNS['proofreader-classic'].map((s) => s.goal)).toEqual([4, 6, 7, 8, 15, 1]);
-    expect(CAMPAIGNS['proofreader-classic'].map((s) => s.par)).toEqual([100, 120, 140, 160, 180, 210]);
+    expect(CAMPAIGNS['proofreader-classic'].map((stage) => stage.name)).toEqual(PLANS.map((plan) => plan.name));
+    // The last one has no consoles, only its guardian.
+    expect(CAMPAIGNS['proofreader-classic'].map((stage) => stage.goal)).toEqual(PLANS.map((plan) => readPlan(plan).consoles.length || 1));
     // The mission list counts the same consoles and packets the buildings hold.
     expect(CAMPAIGNS.proofreader.map((s) => s.goal)).toEqual([1, 2, 3, 4, 5, 6].map((n) => createLevel(n).objectives.length));
     expect(CAMPAIGNS.proofreader.map((s) => s.name)).toEqual([1, 2, 3, 4, 5, 6].map((n) => createLevel(n).name));
     const o: RunOptions = { ...options, mode: 'classic', difficulty: 'expert', seed: 2026 };
     const url = challengeUrl('/games/proofreader-classic/', o, rulesVersion('proofreader-classic'));
     expect(url).toContain('/games/proofreader-classic/?');
-    expect(url).toContain('rules=2');
+    expect(url).toContain('rules=3');
     expect(parseRunOptions('proofreader-classic', url.split('?')[1])).toEqual(o);
     expect(parseRunOptions('proofreader-classic', '?mode=campaign&stage=6', 2).stage).toBe(2);
     expect(parseRunOptions('proofreader-classic', '?mode=practice&stage=6').stage).toBe(6);

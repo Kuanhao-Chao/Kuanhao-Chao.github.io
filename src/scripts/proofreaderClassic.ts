@@ -7,15 +7,14 @@ import {
   firePulse,
   setAimAssist,
   turnBy,
+  objective,
   proofResult,
   TUNING,
   type GameState,
   type StepInput,
 } from '../lib/proofreaderClassic';
-import { CAMPAIGNS } from '../lib/arcade';
 import { mountArcade } from './arcadeBrowser';
-import { drawProofreaderClassic } from './proofreaderClassicPixels';
-import { pixelPalette } from './arcadePixels';
+import { createClassicArt } from './proofreaderClassicArt';
 import { setLabel } from '../lib/domLabel';
 
 interface ProofreaderClassicTestApi {
@@ -47,8 +46,10 @@ export function initProofreaderClassic(
 ): ProofreaderClassicController | null {
   const root = parent.querySelector<HTMLElement>('[data-arcade-game="proofreader-classic"]');
   const canvas = root?.querySelector<HTMLCanvasElement>('[data-proofclassic-canvas]');
-  if (!root || !canvas || canvas.dataset.proofclassicReady || !canvas.getContext('2d')) return null;
+  const context = canvas?.getContext('2d');
+  if (!root || !canvas || canvas.dataset.proofclassicReady || !context) return null;
   canvas.dataset.proofclassicReady = 'true';
+  const art = createClassicArt(context);
   let state = createGame(1);
   const input: StepInput = { forward: 0, strafe: 0, turn: 0, fire: false, pulse: false };
   const held = new Set<string>();
@@ -60,6 +61,10 @@ export function initProofreaderClassic(
   >();
   let stick: { x: number; y: number; dx: number; dy: number } | null = null;
   let pendingEvents: string[] = [];
+  /** The shell already has a sound for each of these. */
+  const SOUNDS: Record<string, string> = { gate: 'switch', crack: 'boom', shell: 'launch', split: 'scatter' };
+  const collect = () => { pendingEvents.push(...state.events.map((event) => SOUNDS[event] ?? event)); state.events = []; };
+  let assist = false;
   let mouseFire = false;
   let buttonFire = false;
   function syncFire() {
@@ -105,7 +110,8 @@ export function initProofreaderClassic(
     create(options) {
       release();
       pendingEvents = [];
-      state = createGame(options.seed, 17, 17, options);
+      state = createGame(options.seed, options);
+      setAimAssist(state, assist);
     },
     status: () => state.status,
     start: () => start(state),
@@ -125,43 +131,42 @@ export function initProofreaderClassic(
       } else keyboard();
     },
     settings(settings) {
-      setAimAssist(state, settings.assist);
+      assist = settings.assist;
+      setAimAssist(state, assist);
     },
     step(dt) {
       step(state, dt, input);
-      pendingEvents.push(...state.events);
+      collect();
     },
     events: () => pendingEvents.splice(0),
     draw(ctx, settings, reduced) {
-      drawProofreaderClassic(ctx, state, settings.palette, reduced);
+      art.draw(state, settings.palette, reduced);
       if (stick) {
-        const p = pixelPalette(settings.palette);
-        ctx.strokeStyle = p.accent;
+        const accent = '#2a8f86';
+        ctx.strokeStyle = accent;
         ctx.lineWidth = 2;
         ctx.strokeRect(stick.x - 20, stick.y - 20, 40, 40);
-        ctx.fillStyle = p.accent;
+        ctx.fillStyle = accent;
         ctx.fillRect(stick.x + stick.dx - 5, stick.y + stick.dy - 5, 10, 10);
       }
     },
     result: () => proofResult(state),
     hud() {
-      const stage = CAMPAIGNS['proofreader-classic'][state.run.stage - 1];
+      const endless = state.run.mode === 'classic', guardian = state.enemies.find((enemy) => enemy.kind === 'guardian');
+      const on = state.consoles.filter((one) => one.on).length;
       return {
         health: String(Math.max(0, Math.round(state.player.health))),
-        ammo: `${state.player.ammo} / ${TUNING.maxAmmo}`,
-        wave: String(state.wave),
+        ammo: String(state.player.ammo),
+        progresslabel: endless ? 'Wave' : state.consoles.length ? 'Consoles' : 'Guardian',
+        progress: endless ? String(state.wave) : state.consoles.length ? `${on} / ${state.consoles.length}` : `${Math.ceil((100 * (guardian?.hp ?? 0)) / TUNING.hp.guardian)}%`,
         score: String(state.score),
-        sequence: state.sequence.join(' · ') || '—',
-        objective:
-          state.run.mode === 'classic'
-            ? ' · Endless survival'
-            : ` · ${stage.name} · Relays ${state.relays.filter((r) => r.active).length}/${state.relays.length} · ${state.exit.open ? 'Exit OPEN' : 'Clear threats to open exit'}`,
+        task: state.status === 'playing' ? objective(state).text : '',
       };
     },
   });
   function shoot(pulse = false) {
     const fired = pulse ? firePulse(state) : fire(state).fired;
-    if (fired) runtime.sound(state.lastEvent);
+    collect();
     runtime.notify();
     return fired;
   }

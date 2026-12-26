@@ -141,7 +141,7 @@ export const pageLastModified = new Map([
   ['/games/little-light-below/support/', '2026-10-28'],
   ['/games/minesweeper/', '2026-10-13'],
   ['/games/phage-defense/', '2026-12-25'],
-  ['/games/proofreader-classic/', '2026-12-23'],
+  ['/games/proofreader-classic/', '2026-12-26'],
   ['/games/proofreader/', '2026-12-25'],
   ['/games/snake/', '2026-12-26'],
   ['/games/tetris/', '2026-12-25'],

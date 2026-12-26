@@ -369,7 +369,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Proofreader Classic',
     detail:
-      'The original pre-3D raycast shooter across six pixel-art sectors, with tactical cover, a piercing pulse weapon, endless survival, and unranked practice.',
+      'Pixel-art shooter through six small buildings, each with its own trick, where every kind of DNA copying error attacks in its own way, plus an endless run, for keyboard, mouse or touch.',
     url: '/games/proofreader-classic/',
   },
   {

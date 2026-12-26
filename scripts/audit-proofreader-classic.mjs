@@ -9,8 +9,8 @@ import { clickControl, waitForPageReady } from './lib/gameAuditUi.mjs';
 const evidence = process.env.PROOF_CLASSIC_EVIDENCE ?? '/tmp/khc-proofreader-classic';
 const engines = (process.env.PROOF_CLASSIC_BROWSERS ?? 'chromium,webkit').split(',');
 const classicRoute = '/games/proofreader-classic/';
-const newProgress = 'khc-arcade-proofreader-classic-v2';
-const newSettings = 'khc-arcade-proofreader-classic-settings-v2';
+const newProgress = 'khc-arcade-proofreader-classic-v3';
+const newSettings = 'khc-arcade-proofreader-classic-settings-v3';
 const oldProgress = 'khc-arcade-proofreader-v2';
 const oldSettings = 'khc-arcade-proofreader-settings-v2';
 
@@ -49,7 +49,8 @@ async function migration(browser, baseURL) {
     await ready(page);
     let saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), newProgress);
     assert.equal(saved.unlocked, 2);
-    assert.equal(saved.records['campaign:1:standard:standard'].score, 120);
+    assert.deepEqual(saved.records, {}, 'scores from other maps must not carry over');
+    assert.match(await page.locator('[data-arcade-legacy]').textContent(), /Earlier version best: 120/);
     assert.equal(await page.locator('[data-arcade-speed]').inputValue(), '0.8');
     assert.equal(await page.locator('[data-arcade-assist]').isChecked(), true);
     const settings = await page.evaluate((key) => localStorage.getItem(key), newSettings);
@@ -136,7 +137,7 @@ async function controls(browser, baseURL, engine) {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await ready(page, '?mode=practice&stage=3&rules=2');
+      await ready(page, '?mode=practice&stage=3&rules=3');
       assert.equal(
         await page.locator('link[rel="canonical"]').getAttribute('href'),
         'https://khchao.com' + classicRoute
@@ -191,17 +192,20 @@ async function controls(browser, baseURL, engine) {
       }
       assert.ok(
         await page.evaluate(
-          (x) => window.__proofreaderClassic.state().player.x > x + 0.1,
-          initial.x
+          (from) => {
+            const { x, y } = window.__proofreaderClassic.state().player;
+            return Math.hypot(x - from.x, y - from.y) > 0.1;
+          },
+          initial
         )
       );
       const stopped = await page.evaluate(() => ({
         ...window.__proofreaderClassic.state().player,
       }));
       await page.evaluate(() => window.__proofreaderClassic.tick(24));
-      assert.equal(
-        await page.evaluate(() => window.__proofreaderClassic.state().player.x),
-        stopped.x
+      assert.deepEqual(
+        await page.evaluate(() => { const { x, y } = window.__proofreaderClassic.state().player; return [x, y]; }),
+        [stopped.x, stopped.y]
       );
       const shots = await page.evaluate(() => window.__proofreaderClassic.state().shots);
       await clickControl(page.locator('[data-proofclassic-pulse]'));
@@ -220,7 +224,7 @@ async function controls(browser, baseURL, engine) {
       });
       const shared = new URL(await page.evaluate(() => window.__classicShare.url));
       assert.equal(shared.pathname, classicRoute);
-      assert.equal(shared.searchParams.get('rules'), '2');
+      assert.equal(shared.searchParams.get('rules'), '3');
       assert.equal(shared.searchParams.get('mode'), 'practice');
       assert.equal(shared.searchParams.get('stage'), '3');
       assert.deepEqual(errors, []);
@@ -334,7 +338,7 @@ try {
     try {
       await migration(browser, preview.baseURL);
       console.log(
-        `PASS ${engine}: original saves copied safely; corrupt and denied storage supported`
+        `PASS ${engine}: opened missions and settings carried over; corrupt and denied storage supported`
       );
       await controls(browser, preview.baseURL, engine);
       console.log(

@@ -12,7 +12,7 @@ import {
   type RunStatus,
 } from '../lib/arcade';
 import { createGameClock } from '../lib/gameClock';
-import { arcadeStorageKeys, carrySaves, copyClassicSaves, earlierBest } from '../lib/arcadeStorage';
+import { arcadeStorageKeys, carrySaves, earlierBest } from '../lib/arcadeStorage';
 import { setButtonLabel, setLabel } from '../lib/domLabel';
 import { RESTART_DELAY_MS, restartsRun } from '../lib/gameInput';
 import { holdAnswers, showFacts } from './gameCard';
@@ -121,7 +121,7 @@ export function mountArcade(root: HTMLElement, driver: ArcadeDriver) {
     root.querySelector<T>(selector);
   const version = rulesVersion(driver.game);
   const { progress: progressKey, settings: settingsKey } = arcadeStorageKeys(driver.game);
-  const storageAvailable = (driver.game !== 'proofreader-classic' || copyClassicSaves(read, write)) && carrySaves(driver.game, read, write);
+  const storageAvailable = carrySaves(driver.game, read, write);
   let progress = decodeProgress(read(progressKey), version);
   let options = parseRunOptions(
     driver.game,

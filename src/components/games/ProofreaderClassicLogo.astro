@@ -10,20 +10,22 @@ const { size = 64, class: className = '' } = Astro.props;
 <GameIconFrame
   size={size}
   class={`proofreader-classic-logo ${className}`}
-  label="Proofreader Classic — a pixel-art proofreading tool and corrected DNA fork"
-  accent="#6c9b85"
+  label="Proofreader Classic — a pixel-art mismatch, half one base and half another, in the sights"
+  accent="#2f8f7c"
 >
-  <g shape-rendering="crispEdges">
-    <path
-      d="M22 18H30V30H38V42H46V78H38V46H30V34H22ZM66 18H74V34H66V46H58V78H50V42H58V30H66Z"
-      fill="var(--gi-deep)"></path>
-    <path d="M30 24H36V36H42V42H36V38H30ZM60 24H66V36H60V42H54V36H60Z" fill="var(--gi-accent)"
-    ></path>
-    <path d="M42 48H54V54H42ZM42 62H54V68H42Z" fill="var(--gi-mid)"></path>
-    <path d="M24 50H42V74H24ZM18 56H48V68H18Z" fill="var(--gi-deep)"></path>
-    <path d="M24 56H42V68H24Z" fill="var(--gi-light)"></path>
-    <path d="M28 60H32V64H36V56H40V68H30V64H28Z" fill="#37775b"></path>
-    <path d="M62 50H72V76H62ZM58 76H76V84H58Z" fill="var(--gi-accent)"></path>
-    <path d="M64 54H68V68H64Z" fill="var(--gi-light)"></path>
+  <path
+    d="M16 32V20H28M72 20H84V32M84 68V80H72M28 80H16V68"
+    fill="none"
+    stroke="var(--gi-accent)"
+    stroke-width="5"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"></path>
+  <!-- The game's own Substitution (enemySprite), pixel for pixel. -->
+  <g transform="translate(20 20) scale(2)" shape-rendering="crispEdges">
+    <path fill="#1d2b33" d="M11 1h4v1h-4zM9 2h2v1h-2zM15 2h1v1h-1zM8 3h1v1h-1zM15 3h5v1h-5zM7 4h1v1h-1zM15 4h1v1h-1zM20 4h2v1h-2zM6 5h1v1h-1zM15 5h1v1h-1zM22 5h1v1h-1zM5 6h1v1h-1zM15 6h1v1h-1zM23 6h1v1h-1zM5 7h1v1h-1zM15 7h1v1h-1zM24 7h1v1h-1zM4 8h1v1h-1zM8 8h2v1h-2zM15 8h1v1h-1zM20 8h2v1h-2zM25 8h1v1h-1zM4 9h1v1h-1zM8 9h2v1h-2zM15 9h1v1h-1zM20 9h2v1h-2zM25 9h1v1h-1zM4 10h1v1h-1zM15 10h1v1h-1zM26 10h1v1h-1zM4 11h1v1h-1zM15 11h1v1h-1zM26 11h1v1h-1zM4 12h1v1h-1zM15 12h1v1h-1zM26 12h1v1h-1zM4 13h1v1h-1zM15 13h1v1h-1zM26 13h1v1h-1zM4 14h1v1h-1zM15 14h1v1h-1zM26 14h1v1h-1zM4 15h1v1h-1zM15 15h1v1h-1zM26 15h1v1h-1zM4 16h1v1h-1zM15 16h1v1h-1zM26 16h1v1h-1zM5 17h1v1h-1zM8 17h3v1h-3zM14 17h3v1h-3zM20 17h3v1h-3zM26 17h1v1h-1zM5 18h1v1h-1zM8 18h15v1h-15zM26 18h1v1h-1zM6 19h1v1h-1zM11 19h3v1h-3zM15 19h1v1h-1zM17 19h3v1h-3zM25 19h1v1h-1zM7 20h1v1h-1zM15 20h1v1h-1zM25 20h1v1h-1zM8 21h1v1h-1zM15 21h1v1h-1zM24 21h1v1h-1zM9 22h1v1h-1zM15 22h1v1h-1zM23 22h1v1h-1zM9 23h1v1h-1zM12 23h4v1h-4zM22 23h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM15 24h1v1h-1zM21 24h1v1h-1zM9 25h1v1h-1zM11 25h1v1h-1zM15 25h4v1h-4zM21 25h1v1h-1zM9 26h1v1h-1zM11 26h1v1h-1zM15 26h1v1h-1zM19 26h1v1h-1zM21 26h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM7 28h2v1h-2zM12 28h1v1h-1zM17 28h2v1h-2zM22 28h1v1h-1zM7 29h6v1h-6zM17 29h6v1h-6z"></path>
+    <path fill="#fffdf6" d="M7 7h4v1h-4zM19 7h4v1h-4zM7 8h1v1h-1zM10 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM7 10h4v1h-4zM19 10h4v1h-4z"></path>
+    <path fill="#84989b" d="M10 23h1v1h-1zM10 24h1v1h-1zM10 25h1v1h-1zM20 25h1v1h-1zM10 26h1v1h-1zM20 26h1v1h-1zM10 27h1v1h-1zM20 27h1v1h-1zM9 28h3v1h-3zM19 28h3v1h-3z"></path>
+    <path fill="#1f9d6b" d="M11 2h4v1h-4zM9 3h6v1h-6zM8 4h7v1h-7zM7 5h8v1h-8zM6 6h9v1h-9zM6 7h1v1h-1zM11 7h4v1h-4zM5 8h2v1h-2zM11 8h4v1h-4zM5 9h2v1h-2zM11 9h4v1h-4zM5 10h2v1h-2zM11 10h4v1h-4zM5 11h10v1h-10zM5 12h10v1h-10zM5 13h10v1h-10zM5 14h10v1h-10zM5 15h10v1h-10zM5 16h10v1h-10zM6 17h2v1h-2zM11 17h3v1h-3zM6 18h2v1h-2zM7 19h4v1h-4zM14 19h1v1h-1zM8 20h7v1h-7zM9 21h6v1h-6zM10 22h5v1h-5zM11 23h1v1h-1z"></path>
+    <path fill="#2f86c9" d="M16 4h4v1h-4zM16 5h6v1h-6zM16 6h7v1h-7zM16 7h3v1h-3zM23 7h1v1h-1zM16 8h3v1h-3zM23 8h2v1h-2zM16 9h3v1h-3zM23 9h2v1h-2zM16 10h3v1h-3zM23 10h3v1h-3zM16 11h10v1h-10zM16 12h10v1h-10zM16 13h10v1h-10zM16 14h10v1h-10zM16 15h10v1h-10zM16 16h10v1h-10zM17 17h3v1h-3zM23 17h3v1h-3zM23 18h3v1h-3zM16 19h1v1h-1zM20 19h5v1h-5zM16 20h9v1h-9zM16 21h8v1h-8zM16 22h7v1h-7zM16 23h6v1h-6zM16 24h5v1h-5zM19 25h1v1h-1z"></path>
   </g>
 </GameIconFrame>

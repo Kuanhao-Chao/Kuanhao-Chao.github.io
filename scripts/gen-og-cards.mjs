@@ -439,7 +439,7 @@ game('100-floor-descent', 'FloorDescent', 'Platform game', '100-Floor Descent', 
 game('crispr-commander', 'CrisprCommander', 'Molecular arcade', 'CRISPR Commander', 'Read the letters at the ends of each strand, pick Cas9 or Cas12a, and cut the phage DNA.');
 game('phage-defense', 'PhageDefense', 'Tower defense', 'Phage Defense', 'Each phage is made differently. Read the next wave, then build what can stop it.');
 game('proofreader', 'Proofreader', '3D shooter', 'Proofreader', 'Six buildings, each with its own trick: bridges, launch pads, a sweeping beam and a guardian.');
-game('proofreader-classic', 'ProofreaderClassic', 'Pixel-art shooter', 'Proofreader Classic', 'The edition from before 3D: six sectors, or one endless run.');
+game('proofreader-classic', 'ProofreaderClassic', 'Pixel-art shooter', 'Proofreader Classic', 'Six small buildings, and an answer for each kind of copying error.');
 game('bay-route', 'BayRoute', 'Pathfinding lab', 'BayRoute', 'Compare Dijkstra, A*, BFS and other route-finding algorithms on worked examples and city roads.', 'Learning tool');
 const lantern = 'little-light-below/icon.png';
 game('little-light-below-support', lantern, 'Help and support', 'Little Light Below', 'Controls, saved games and contact details for the cave adventure 光落深境.');

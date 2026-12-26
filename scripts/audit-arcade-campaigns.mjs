@@ -40,7 +40,7 @@ async function campaignCheck(browser, baseURL, engine, game) {
       );
       const progress = await page.evaluate(
         (id) =>
-          JSON.parse(localStorage.getItem(`khc-arcade-${id}-v${id === 'proofreader' ? 4 : 2}`)),
+          JSON.parse(localStorage.getItem(`khc-arcade-${id}-v${id === 'proofreader' ? 4 : 3}`)),
         game.game
       );
       assert.ok(progress.cleared.includes(stage), 'clear was not saved');

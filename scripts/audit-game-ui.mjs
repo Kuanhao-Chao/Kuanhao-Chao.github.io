@@ -494,7 +494,7 @@ async function driveProofreader(page, scope, profile) {
 async function driveProofreaderClassicUI(page, scope, profile) {
   const canvas = page.locator('[data-proofclassic-canvas]');
   await page.evaluate(() => window.__proofreaderClassic.start());
-  const initial = await page.evaluate(() => window.__proofreaderClassic.state().player.x);
+  const initial = await page.evaluate(() => { const { x, y } = window.__proofreaderClassic.state().player; return { x, y }; });
   await canvas.focus();
   if (profile.touch) {
     const box = await canvas.boundingBox();
@@ -519,7 +519,7 @@ async function driveProofreaderClassicUI(page, scope, profile) {
   }
   await expect(
     scope,
-    () => page.evaluate((z) => window.__proofreaderClassic.state().player.x > z + 0.1, initial),
+    () => page.evaluate((from) => { const { x, y } = window.__proofreaderClassic.state().player; return Math.hypot(x - from.x, y - from.y) > 0.1; }, initial),
     'forward movement did not advance in Classic'
   );
   await page.locator('[data-proofclassic-pause]').click();
@@ -545,10 +545,10 @@ async function driveProofreaderClassicUI(page, scope, profile) {
     () =>
       page.evaluate(() =>
         Object.values(
-          JSON.parse(localStorage.getItem('khc-arcade-proofreader-classic-v2') || '{}').records || {}
+          JSON.parse(localStorage.getItem('khc-arcade-proofreader-classic-v3') || '{}').records || {}
         ).some((r) => r.score > 0)
       ),
-    'Classic v2 records were not saved'
+    'Classic records were not saved'
   );
   await page.locator('[data-proofclassic-share]').click();
   await page.waitForFunction(() =>

@@ -18,50 +18,49 @@ export interface CampaignStage {
 }
 export const RULES_VERSION = 2;
 /** Changed rules or maps mean a new version: new records, with the old ones kept beside them. */
-export const rulesVersion = (game: ArcadeGame): number => (game === 'proofreader' ? 4 : 2);
+export const rulesVersion = (game: ArcadeGame): number => (game === 'proofreader' ? 4 : 3);
 export const CAMPAIGNS: Record<ArcadeGame, readonly CampaignStage[]> = {
-  // Preserved v2 campaign, before the true-3D rewrite (de01fa48).
   'proofreader-classic': [
     {
       name: 'Replication Fork',
-      lesson: 'Clear the sentries, collect supplies, then find the exit.',
-      goal: 4,
-      par: 100,
+      lesson: 'Two consoles, one in each arm. Shoot the substitutions before they reach you.',
+      goal: 2,
+      par: 90,
       seed: 2101,
     },
     {
       name: 'Cover Circuit',
-      lesson: 'Break line of sight before a charging insertion commits.',
-      goal: 6,
+      lesson: 'Stand in front of a cracked wall, let an insertion charge, and step aside.',
+      goal: 2,
       par: 120,
       seed: 2102,
     },
     {
       name: 'Gap Chamber',
-      lesson: 'Read deletion projectiles and use pillars as cover.',
-      goal: 7,
-      par: 140,
+      lesson: 'A deletion opens its shutter to fire. Shoot it then, even across a gap.',
+      goal: 2,
+      par: 120,
       seed: 2103,
     },
     {
       name: 'Supply Run',
-      lesson: 'Activate two supply relays and clear two waves.',
-      goal: 8,
-      par: 160,
+      lesson: 'Each packet opens the door marked with its partner: A with T, C with G. A pulse clears a whole repeat.',
+      goal: 3,
+      par: 150,
       seed: 2104,
     },
     {
       name: 'Signal Lock',
-      lesson: 'Activate three relays while clearing three mixed waves.',
-      goal: 15,
-      par: 180,
+      lesson: 'The lights are out. Every console brings some back, and a shot wakes whoever hears it.',
+      goal: 3,
+      par: 150,
       seed: 2105,
     },
     {
       name: 'Fidelity Core',
-      lesson: 'Break the guardian during each exposed phase; cover blocks its shots.',
+      lesson: 'The guardian opens after each attack. Fire then, and let it charge into a wall.',
       goal: 1,
-      par: 210,
+      par: 120,
       seed: 2106,
     },
   ],

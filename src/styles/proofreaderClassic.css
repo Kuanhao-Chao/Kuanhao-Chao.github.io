@@ -1,0 +1,24 @@
+/* What to do next, over the top left corner of the picture. The arrow and the map are in the picture itself. */
+.pc-task {
+  position: absolute;
+  inset: 0.5rem auto auto 0.5rem;
+  max-width: calc(50% - 2rem);
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.pc-task:empty {
+  display: none;
+}
+/* A finger has no mouse to lock. */
+@media (hover: none) {
+  .pc-lock {
+    display: none;
+  }
+}

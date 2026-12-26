@@ -2,77 +2,60 @@
 import ArcadeShell from '../../components/games/ArcadeShell.astro';
 import ProofreaderEditions from '../../components/games/ProofreaderEditions.astro';
 import ProofreaderClassicLogo from '../../components/games/ProofreaderClassicLogo.astro';
+import '../../styles/proofreaderClassic.css';
 ---
 
 <ArcadeShell
   game="proofreader-classic"
   title="Proofreader Classic"
-  lead="The preserved pre-3D edition: a pixel-art, Canvas2D raycast expedition. Read enemy tells, work around cover, and master six tactical sectors—or survive an endless run."
-  goal="Clear each wave. Keep moving."
-  controls="WASD moves · arrows turn · Space/click fires · F sends a piercing pulse · P pauses. Touch: left side moves, right side aims; use Fire and Pulse below."
+  lead="Six small buildings in chunky pixels, each with one trick of its own. Every kind of error attacks in its own way, and each has one good answer."
+  goal="Hold out as long as you can. Every wave brings more."
+  controls="WASD moves · arrows turn · Space or click fires · F sends a pulse · P pauses. Touch: left side moves, right side aims, with Fire and Pulse below."
 >
   <ProofreaderEditions slot="editions" edition="classic" />
   <ProofreaderClassicLogo slot="logo" size={42} />
   <Fragment slot="hud">
-    <div class="game-stat">
-      <span>Integrity</span><strong data-proofclassic-health>100</strong>
-    </div>
-    <div class="game-stat">
-      <span>Charges</span><strong data-proofclassic-ammo>24 / 40</strong>
-    </div>
-    <div class="game-stat game-stat--extra"><span>Wave</span><strong data-proofclassic-wave>0</strong></div>
+    <div class="game-stat"><span>Health</span><strong data-proofclassic-health>100</strong></div>
+    <div class="game-stat"><span>Charges</span><strong data-proofclassic-ammo>24</strong></div>
+    <div class="game-stat game-stat--extra"><span data-proofclassic-progresslabel>Consoles</span><strong data-proofclassic-progress>0 / 2</strong></div>
     <div class="game-stat"><span>Score</span><strong data-proofclassic-score>0</strong></div>
     <div class="game-stat game-stat--extra"><span>Best</span><strong data-proofclassic-best>0</strong></div>
   </Fragment>
+  <p slot="playfield" class="pc-task" data-proofclassic-task></p>
   <Fragment slot="actions">
     <button type="button" class="arcade-primary" data-proofclassic-fire>Fire</button>
-    <button type="button" data-proofclassic-pulse>Piercing pulse · 3</button>
-    <button type="button" data-proofclassic-lock>Lock mouse</button>
+    <button type="button" data-proofclassic-pulse>Pulse · 3 charges</button>
+    <button type="button" class="pc-lock" data-proofclassic-lock>Lock mouse</button>
   </Fragment>
-  <div slot="readout" class="arcade-ribbon">
-    <strong>Collected dNTP supplies · not a repair product</strong><span data-proofclassic-sequence
-      >—</span
-    ><span data-proofclassic-objective></span>
-  </div>
   <Fragment slot="keyboard"><kbd>WASD</kbd> move · <kbd>←</kbd> <kbd>→</kbd> turn · <kbd>Space</kbd> fires · <kbd>F</kbd> pulse</Fragment>
   <Fragment slot="touch">Left half moves, right half aims. Fire and Pulse are below the board.</Fragment>
   <Fragment slot="guide">
+    <p><strong>Four errors, four answers.</strong></p>
+    <ul>
+      <li><strong>Substitution</strong>, two halves that do not match: it comes straight at you. Shoot it before it arrives.</li>
+      <li><strong>Insertion</strong>, with horns: it marks a lane on the floor and charges down it. Step aside. It stuns itself on the wall, and then one shot is enough. It also breaks cracked walls.</li>
+      <li><strong>Deletion</strong>, on three legs: a shutter protects it. It opens to fire, or when you come close. Shoot it then.</li>
+      <li><strong>Repeat</strong>, a pair of the same: a shot splits it into two quick ones. A pulse clears it whole.</li>
+    </ul>
     <p>
-      <strong>Read the encounter.</strong> Rounded sentries (Δ) take one hit; insertion crosses (+) take
-      two; deletion guards (−) take three. Warning bars precede attacks. Walls block both your fire and
-      hostile projectiles.
+      <strong>Find the way.</strong> The arrow at the top points to the next thing to do, and the small map shows what is
+      round you. Walk up to a console to switch it on. Charges and health come back 20 seconds after you take them.
     </p>
     <p>
-      <strong>Manage charges.</strong> Hold Fire for repeated precision shots. The piercing pulse costs
-      three charges, damages aligned targets twice, and still cannot penetrate a wall. Collect supplies
-      and walk close to relays to activate them.
+      <strong>Three medals.</strong> Get out, hit with seven shots out of ten, and lose less than 50 health. A pulse counts
+      as one shot. Practice has no damage and unlimited charges, and keeps no records.
     </p>
     <p>
-      <strong>Find the exit.</strong> Finish the encounter and relay objectives, then reach the lit exit.
-      The radar marks enemies, relays, and your position. The guardian exposes its core between guarded
-      attack phases.
-    </p>
-    <p>
-      <strong>Mastery medals.</strong> Clear a stage, land at least 70% of your shots, and finish without
-      taking damage. A piercing shot counts as one accurate shot if it connects at least once. Practice
-      has unlimited charges and prevents damage, but creates no records.
-    </p>
-    <p>
-      <strong>What is real?</strong> In bacterial DNA polymerase III, the ε subunit removes a mispaired
-      nucleotide from the nascent DNA strand’s 3′ end using 3′→5′ exonuclease activity; the α subunit
-      resumes synthesis in the 5′→3′ direction. This arcade is a metaphor—not a simulation of shooting
-      established variants or repairing every kind of lesion. Not every variant is harmful.
-    </p>
-    <p>
-      <strong>Try the real sequence logic.</strong> Template: 3′ A G C 5′. Nascent DNA: 5′ T C X 3′. Remove
-      terminal X, then add complementary G to obtain 5′ T C G 3′. The A/C/G/T ribbon above records pickups,
-      not excised or synthesized DNA.
+      <strong>What is real?</strong> When DNA polymerase adds a wrong base, its proofreading part removes that base from
+      the 3′ end of the new strand, and the copying goes on. In Supply Run each packet opens the door of the base it pairs
+      with: A with T, and C with G. Extra and missing copies do often come from repeats, where the strand slips. The
+      rest is a game: errors have no legs, and not every change in DNA is harmful.
     </p>
     <p>
       <a
         href="https://pmc.ncbi.nlm.nih.gov/articles/PMC392229/"
         target="_blank"
-        rel="noopener noreferrer">Original Pol III editing study</a
+        rel="noopener noreferrer">The study that found the editing part of DNA polymerase III</a
       >
     </p>
   </Fragment>

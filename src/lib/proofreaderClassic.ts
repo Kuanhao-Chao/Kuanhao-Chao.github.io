@@ -1,1228 +1,664 @@
 /**
- * Preserved v2 Proofreader Classic engine (de01fa48) — deterministic — no DOM, no timers, no rendering.
+ * The rules of Proofreader Classic: a first-person view over a flat floor plan. No page, no clock, no drawing.
  *
- * Proofreader is a first-person raycast shooter. Its nucleoid-inspired maze and
- * substitution / insertion / deletion enemies are an arcade metaphor, not a literal
- * simulation of DNA repair or a claim that genetic variants are inherently harmful. Nucleotide
- * pickups (A/C/G/T) restore correction charges (ammo) and integrity (health).
+ * Every enemy asks for a different answer. A substitution comes straight at you: shoot it first. An insertion
+ * charges: step aside and it stuns itself on the wall. A deletion hides behind a shutter: wait until it opens.
+ * A repeat falls into two when it is shot: send a pulse. It is a picture of proofreading, not a model of it.
  *
- * Every rule is a pure function of an explicit `GameState`, so the whole thing is
- * unit-testable (see `proofreaderClassic.test.ts`): raycasting, collision, line-of-sight,
- * hitscan combat, enemy AI, and wave progression. Rendering, input, wall-clock timing,
- * and audio live in the controller (`src/scripts/proofreaderClassic.ts`).
- *
- * World units are grid cells; `map[y][x]` is 0 for open floor and 1–4 for a wall
- * style. Cell centers sit at `(x + 0.5, y + 0.5)`. Angle 0 points along +x; a positive
- * angle turns clockwise on screen (screen y points down). All gameplay randomness is
- * held in `state.rngState` via the mulberry32 recurrence, so a given seed reproduces a
- * run exactly and a full `GameState` is serializable and comparable in tests.
+ * Squares are one unit wide, and angle 0 looks along +x. Anything random comes from the state, so the same
+ * number always gives the same run.
  */
-
 import { CAMPAIGNS, type RunOptions, type RunResult } from './arcade';
+import {
+  ARENA, BRIDGE, CRACKED, FLOOR, GAP, GATE, PAIR, PLANS, readPlan,
+  type Base, type EnemyKind, type Place,
+} from './proofreaderClassicMaps';
 
+export type { Base, EnemyKind } from './proofreaderClassicMaps';
 export type Status = 'ready' | 'playing' | 'paused' | 'over' | 'won';
-export type Base = 'A' | 'C' | 'G' | 'T';
-export const BASES: readonly Base[] = ['A', 'C', 'G', 'T'];
-
-export type EnemyKind = 'substitution' | 'insertion' | 'deletion';
-export type PickupKind = 'ammo' | 'health';
-
-/** The single most salient thing that happened during the last `step`, for sound/particles. */
+export type Mode = 'asleep' | 'hunt' | 'windup' | 'act' | 'rest' | 'stunned' | 'panic';
 export type GameEvent =
-  | 'none'
-  | 'fire'
-  | 'empty'
-  | 'hit'
-  | 'kill'
-  | 'hurt'
-  | 'pickup'
-  | 'wave'
-  | 'over'
-  | 'relay'
-  | 'won';
+  | 'fire' | 'pulse' | 'empty' | 'hit' | 'block' | 'split' | 'kill' | 'hurt' | 'pickup' | 'relay' | 'gate'
+  | 'crack' | 'stun' | 'warn' | 'shell' | 'wave' | 'won' | 'over';
 
-export interface Player {
-  x: number;
-  y: number;
-  angle: number;
-  health: number;
-  ammo: number;
-}
-
-export interface Enemy {
+export interface Enemy extends Place {
   id: number;
   kind: EnemyKind;
-  x: number;
-  y: number;
+  /** Half of a repeat. */
+  small: boolean;
   hp: number;
-  speed: number; // cells/s, scaled by wave
-  heading: number; // current travel direction (rad)
-  retargetIn: number; // s until the wander heading is re-rolled
-  attackIn: number; // s until the next melee is allowed
-  hurtFor: number; // s of hit-flash left (render hint)
-  alive: boolean;
-  attackWindup?: number;
-  chargeFor?: number;
-  chargeHeading?: number;
-  boss?: boolean;
-  bossPhase?: number;
+  mode: Mode;
+  /** Seconds in this mode, and until the next attack. */
+  t: number;
+  ready: number;
+  heading: number;
+  home: Place;
+  /** Seconds since it was last hit, for the picture. */
+  struck: number;
 }
-
-export interface Pickup {
-  id: number;
-  kind: PickupKind;
-  base: Base;
-  x: number;
-  y: number;
-  taken: boolean;
-}
-
-export interface StepInput {
-  forward: number; // -1..1
-  strafe: number; // -1..1
-  turn: number; // -1..1 (keyboard turn; pointer look calls turnBy directly)
-  fire: boolean;
-  pulse?: boolean;
-}
-
-export interface ProofProjectile {
-  id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-}
-export interface ProofRelay {
-  x: number;
-  y: number;
-  active: boolean;
-}
+export interface Supply extends Place { id: number; kind: 'charge' | 'health'; base: Base; back: number }
+export interface Shell extends Place { id: number; vx: number; vy: number; life: number }
+export interface Gate { x: number; y: number; by: number; bridge: boolean; open: number }
+export interface StepInput { forward: number; strafe: number; turn: number; fire: boolean; pulse?: boolean }
 
 export interface GameState {
   status: Status;
   seed: number;
-  rngState: number;
+  rng: number;
   time: number;
   map: number[][];
   cols: number;
   rows: number;
-  player: Player;
-  aimAssist: boolean; // widened hit cone for touch aiming
+  player: Place & { angle: number; health: number; ammo: number };
+  aimAssist: boolean;
   enemies: Enemy[];
-  pickups: Pickup[];
-  wave: number; // 0 until the first wave spawns
-  intermission: number; // s until the next wave; 0 while a wave is live
+  /** Insertions on their way back, because a cracked wall still needs one. */
+  returning: (Place & { wait: number })[];
+  supplies: Supply[];
+  consoles: (Place & { on: boolean; base?: Base })[];
+  gates: Gate[];
+  shells: Shell[];
+  /** Where somebody fell or a wall broke, for the picture. */
+  marks: (Place & { kind: EnemyKind | 'crack'; small: boolean; t: number })[];
+  exit: Place | null;
+  exitOpen: boolean;
+  dark: boolean;
+  /** 0 is dark and 1 is fully lit. */
+  light: number;
+  wave: number;
+  nextWave: number;
   kills: number;
   score: number;
-  sequence: Base[]; // collected bases, HUD flavor
-  fireCooldown: number;
-  muzzleFor: number; // s of muzzle flash left (render hint)
-  damageFor: number; // s of damage vignette left (render hint)
-  nextId: number;
-  lastEvent: GameEvent;
-  events: GameEvent[];
-  run: RunOptions;
-  projectiles: ProofProjectile[];
-  relays: ProofRelay[];
-  exit: { x: number; y: number; open: boolean };
+  cooldown: number;
+  pulseCooldown: number;
+  /** Seconds left of the flash, the knock, and the noise of a shot. */
+  flash: number;
+  knock: number;
+  loud: boolean;
+  hurtFrom: number;
   shots: number;
   hits: number;
   damageTaken: number;
-  pulseCooldown: number;
-  lastDamageAngle: number;
-  navigation?: { playerCell: number; expires: number; distance: number[][] };
-}
-
-export interface RayHit {
-  distance: number; // Euclidean distance along the ray to the wall face
-  wallType: number; // 0 when nothing was hit within maxDist
-  side: 0 | 1; // 0 = x-facing wall, 1 = y-facing wall
-  hitX: number;
-  hitY: number;
-  u: number; // fractional coordinate along the wall face, for texture detail
-}
-
-export interface FireResult {
-  fired: boolean;
-  hitId: number | null;
-  killed: boolean;
+  nextId: number;
+  events: GameEvent[];
+  run: RunOptions;
+  navigation?: { cell: number; until: number; distance: number[][] };
 }
 
 export const TUNING = {
-  fov: Math.PI / 3, // 60° horizontal field of view
+  fov: Math.PI / 3,
   playerRadius: 0.22,
-  moveSpeed: 3.1,
-  strafeSpeed: 2.5,
-  turnSpeed: 2.7, // rad/s keyboard turn
+  moveSpeed: 3.2,
+  strafeSpeed: 2.9,
+  turnSpeed: 2.7,
   maxHealth: 100,
   startAmmo: 24,
   maxAmmo: 40,
-  fireCooldown: 0.28,
-  fireRange: 14,
-  hitCone: 0.1, // rad half-angle (desktop precision)
-  assistCone: 0.19, // rad half-angle (touch aim assist)
-  enemyRadius: 0.3,
-  aggroRange: 8,
-  attackRange: 0.85,
-  attackDamage: 12,
-  attackInterval: 1.0,
-  pickupRadius: 0.55,
-  ammoPerPickup: 8,
-  healthPerPickup: 20,
-  dropChance: 0.35,
-  intermission: 1.6,
-  maxRayDistance: 32,
+  chargesPerSupply: 10,
+  healthPerSupply: 25,
+  supplyBack: 20,
+  cooldown: 0.28,
+  pulseCooldown: 1,
+  range: 16,
+  cone: 0.1,
+  assistCone: 0.19,
+  sight: 11,
+  hearing: 10,
+  biteRange: 1,
+  shellSpeed: 4.2,
+  comesBack: 4,
+  betweenWaves: 1.6,
+  hp: { substitution: 1, insertion: 3, deletion: 2, repeat: 2, guardian: 28 } as Record<EnemyKind, number>,
+  speed: { substitution: 2, insertion: 1.3, deletion: 0, repeat: 1.2, guardian: 0.9 } as Record<EnemyKind, number>,
+  damage: { substitution: 12, insertion: 20, deletion: 10, repeat: 8, guardian: 20 } as Record<EnemyKind, number>,
+  windup: { substitution: 0.4, insertion: 0.7, deletion: 0.8, repeat: 0.35, guardian: 0.9 } as Record<EnemyKind, number>,
+  points: { substitution: 10, insertion: 20, deletion: 30, repeat: 15, guardian: 500 } as Record<EnemyKind, number>,
 } as const;
 
-const ENEMY_POINTS: Record<EnemyKind, number> = {
-  substitution: 10,
-  insertion: 15,
-  deletion: 25,
-};
+export const radiusOf = (enemy: Pick<Enemy, 'kind' | 'small'>) => (enemy.kind === 'guardian' ? 0.48 : enemy.small ? 0.2 : 0.3);
 
-const ENEMY_HP: Record<EnemyKind, number> = {
-  substitution: 1,
-  insertion: 2,
-  deletion: 3,
-};
+/** Stops a shot, a shell and a look. */
+export const solid = (cell: number) => (cell > FLOOR && cell < GAP) || (cell >= GATE && cell < BRIDGE);
+export const walkable = (cell: number) => cell === FLOOR;
 
-const ENEMY_BASE_SPEED: Record<EnemyKind, number> = {
-  substitution: 1.4,
-  insertion: 1.1,
-  deletion: 0.9,
-};
-
-/** Deterministic RNG returning a float in [0, 1). Same seed → same sequence. */
-export type RNG = () => number;
-
-export function mulberry32(seed: number): RNG {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** In-state RNG (mulberry32 recurrence over `rngState`) so a full state is reproducible. */
 function random(state: GameState): number {
-  state.rngState = (state.rngState + 0x6d2b79f5) | 0;
-  let t = Math.imul(state.rngState ^ (state.rngState >>> 15), 1 | state.rngState);
+  state.rng = (state.rng + 0x6d2b79f5) | 0;
+  let t = Math.imul(state.rng ^ (state.rng >>> 15), 1 | state.rng);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+const emit = (state: GameState, event: GameEvent) => { if (state.events.length < 32) state.events.push(event); };
+export const wrapAngle = (angle: number) => {
+  const turn = Math.PI * 2;
+  return ((((angle + Math.PI) % turn) + turn) % turn) - Math.PI;
+};
+const gap = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y);
+const toward = (from: Place, to: Place) => Math.atan2(to.y - from.y, to.x - from.x);
 
-/** Wrap an angle to (−π, π]. */
-export function normalizeAngle(a: number): number {
-  const twoPi = Math.PI * 2;
-  let r = (((a + Math.PI) % twoPi) + twoPi) % twoPi;
-  return r - Math.PI;
-}
-
-/** 4-connected flood fill of open cells (value 0) from (sx, sy); returns the reachable mask. */
-function reachableFrom(grid: number[][], sx: number, sy: number): boolean[][] {
-  const h = grid.length;
-  const w = grid[0].length;
-  const seen: boolean[][] = Array.from({ length: h }, () => Array.from({ length: w }, () => false));
-  if (grid[sy][sx] !== 0) return seen;
-  const stack: Array<[number, number]> = [[sx, sy]];
-  seen[sy][sx] = true;
-  const dirs: Array<[number, number]> = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
-  while (stack.length) {
-    const [x, y] = stack.pop() as [number, number];
-    for (const [dx, dy] of dirs) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < w && ny < h && grid[ny][nx] === 0 && !seen[ny][nx]) {
-        seen[ny][nx] = true;
-        stack.push([nx, ny]);
-      }
-    }
-  }
-  return seen;
-}
-
-/**
- * Carve 2–3 rectangular chambers into the maze so the space is not uniform corridors.
- * Each room is linked back to the spawn by an interior L-corridor, so it is reachable by
- * construction. Returns the room centres (used as guaranteed cover-post sites).
- */
-function carveRooms(grid: number[][], rng: RNG, w: number, h: number): Array<[number, number]> {
-  const centers: Array<[number, number]> = [];
-  const count = 2 + Math.floor(rng() * 2); // 2–3
-  for (let i = 0; i < count; i++) {
-    const rw = 3 + Math.floor(rng() * 3); // 3–5
-    const rh = 3 + Math.floor(rng() * 3);
-    const rx = 1 + Math.floor(rng() * Math.max(1, w - 2 - rw));
-    const ry = 1 + Math.floor(rng() * Math.max(1, h - 2 - rh));
-    for (let y = ry; y < ry + rh && y < h - 1; y++) {
-      for (let x = rx; x < rx + rw && x < w - 1; x++) grid[y][x] = 0;
-    }
-    const cx = Math.min(w - 2, rx + (rw >> 1));
-    const cy = Math.min(h - 2, ry + (rh >> 1));
-    // L-path (interior only) from the room centre to the spawn corner.
-    for (let x = Math.min(cx, 1); x <= Math.max(cx, 1); x++) grid[cy][x] = 0;
-    for (let y = Math.min(cy, 1); y <= Math.max(cy, 1); y++) grid[y][1] = 0;
-    centers.push([cx, cy]);
-  }
-  return centers;
-}
-
-/**
- * Drop a few single-cell cover posts into open areas (room centres first, then random),
- * reverting any placement that would isolate part of the map.
- */
-function addPillars(
-  grid: number[][],
-  rng: RNG,
-  w: number,
-  h: number,
-  centers: Array<[number, number]>
-): void {
-  const tryPlace = (x: number, y: number): boolean => {
-    if (x <= 2 && y <= 2) return false; // keep the spawn room clear
-    if (grid[y][x] !== 0) return false;
-    // Only where all four orthogonal neighbours are open (interior of a room/arena).
-    if (
-      grid[y - 1][x] !== 0 ||
-      grid[y + 1][x] !== 0 ||
-      grid[y][x - 1] !== 0 ||
-      grid[y][x + 1] !== 0
-    )
-      return false;
-    grid[y][x] = 1; // tentative post
-    const seen = reachableFrom(grid, 1, 1);
-    for (let yy = 1; yy < h - 1; yy++) {
-      for (let xx = 1; xx < w - 1; xx++) {
-        if (grid[yy][xx] === 0 && !seen[yy][xx]) {
-          grid[y][x] = 0; // would isolate a cell — revert
-          return false;
-        }
-      }
-    }
-    return true;
-  };
-  const target = 2 + Math.floor(rng() * 3); // 2–4
-  let placed = 0;
-  for (const [cx, cy] of centers) {
-    if (placed >= target) break;
-    if (tryPlace(cx, cy)) placed++;
-  }
-  let attempts = 0;
-  while (placed < target && attempts < 200) {
-    attempts++;
-    const x = 2 + Math.floor(rng() * (w - 4));
-    const y = 2 + Math.floor(rng() * (h - 4));
-    if (tryPlace(x, y)) placed++;
-  }
-}
-
-/** Refill any open cell not reachable from the spawn, so no isolated pockets can exist. */
-function repairConnectivity(grid: number[][], w: number, h: number): void {
-  const seen = reachableFrom(grid, 1, 1);
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      if (grid[y][x] === 0 && !seen[y][x]) grid[y][x] = 1;
-    }
-  }
-}
-
-/** Coherent, role-legible wall style (1–4): border membrane, cover post, or zoned interior. */
-function wallStyle(grid: number[][], x: number, y: number, w: number, h: number): number {
-  if (x === 0 || y === 0 || x === w - 1 || y === h - 1) return 4; // outer membrane ring
-  const isPillar =
-    grid[y - 1][x] === 0 && grid[y + 1][x] === 0 && grid[y][x - 1] === 0 && grid[y][x + 1] === 0;
-  if (isPillar) return 3; // free-standing cover post
-  return y < h / 2 ? 1 : 2; // two coherent interior zones (top / bottom)
-}
-
-/**
- * Procedural maze-arena. A recursive-backtracker maze on the odd lattice, then ~22% of
- * interior walls between two open cells are removed for FPS sightlines, then a few rooms
- * and cover pillars are added for layout variety. The 2×2 spawn room is force-carved,
- * connectivity is guaranteed, the border ring is solid, and every wall gets a coherent
- * style 1–4 (border / pillar / zoned interior).
- */
-export function generateMap(rng: RNG, cols = 17, rows = 17): number[][] {
-  const w = cols % 2 === 0 ? cols + 1 : cols;
-  const h = rows % 2 === 0 ? rows + 1 : rows;
-  const grid: number[][] = Array.from({ length: h }, () => Array.from({ length: w }, () => 1));
-
-  // Carve corridors with an explicit-stack recursive backtracker.
-  grid[1][1] = 0;
-  const stack: Array<[number, number]> = [[1, 1]];
-  const dirs: Array<[number, number]> = [
-    [2, 0],
-    [-2, 0],
-    [0, 2],
-    [0, -2],
-  ];
-  while (stack.length) {
-    const [cx, cy] = stack[stack.length - 1];
-    const options: Array<[number, number]> = [];
-    for (const [dx, dy] of dirs) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (nx > 0 && nx < w - 1 && ny > 0 && ny < h - 1 && grid[ny][nx] === 1) {
-        options.push([dx, dy]);
-      }
-    }
-    if (options.length === 0) {
-      stack.pop();
-      continue;
-    }
-    const [dx, dy] = options[Math.floor(rng() * options.length)];
-    grid[cy + dy / 2][cx + dx / 2] = 0; // knock down the wall between cells
-    grid[cy + dy][cx + dx] = 0; // carve the neighbour
-    stack.push([cx + dx, cy + dy]);
-  }
-
-  // Arena-ify: open interior walls that separate two open cells (never creates a pocket).
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      if (grid[y][x] !== 1) continue;
-      const horiz = grid[y][x - 1] === 0 && grid[y][x + 1] === 0;
-      const vert = grid[y - 1][x] === 0 && grid[y + 1][x] === 0;
-      if ((horiz || vert) && rng() < 0.22) grid[y][x] = 0;
-    }
-  }
-
-  const roomCenters = carveRooms(grid, rng, w, h);
-  addPillars(grid, rng, w, h, roomCenters);
-
-  // Force-carve the 2×2 spawn room so the player never starts boxed in.
-  grid[1][1] = 0;
-  grid[1][2] = 0;
-  grid[2][1] = 0;
-  grid[2][2] = 0;
-
-  repairConnectivity(grid, w, h);
-
-  // Solid border ring, then assign coherent wall styles.
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const border = x === 0 || y === 0 || x === w - 1 || y === h - 1;
-      if (border) {
-        grid[y][x] = 4;
-      } else if (grid[y][x] !== 0) {
-        grid[y][x] = wallStyle(grid, x, y, w, h);
-      }
-    }
-  }
-  return grid;
-}
-
-/** Authored cover geometry; all corridors connect to the open perimeter. */
-export function campaignMap(stage: number): number[][] {
-  const grid: number[][] = Array.from({ length: 17 }, (_, y) =>
-    Array.from({ length: 17 }, (_, x) => (x === 0 || y === 0 || x === 16 || y === 16 ? 4 : 0))
-  );
-  const walls: Array<[number, number]> = [];
-  if (stage === 1) walls.push([6, 6], [10, 6], [6, 10], [10, 10]);
-  if (stage === 2 || stage === 4) {
-    for (const y of [5, 11])
-      for (let x = 4; x <= 12; x++) if (![5, 8, 11].includes(x)) walls.push([x, y]);
-    for (const x of [5, 11]) walls.push([x, 8]);
-  }
-  if (stage === 3 || stage === 5) {
-    for (const y of [4, 8, 12]) for (const x of [4, 8, 12]) walls.push([x, y], [x + 1, y]);
-  }
-  if (stage === 6)
-    for (const x of [5, 11]) for (const y of [4, 5, 6, 10, 11, 12]) walls.push([x, y]);
-  for (const [x, y] of walls) grid[y][x] = 3;
-  return grid;
-}
-
-export function createGame(seed: number, cols = 17, rows = 17, options?: RunOptions): GameState {
-  const run: RunOptions = options
-    ? { ...options }
-    : { mode: 'classic', stage: 1, difficulty: 'standard', seed: seed >>> 0 };
-  const staged = run.mode === 'campaign' || run.mode === 'practice';
+export function createGame(seed: number, options?: RunOptions): GameState {
+  const run: RunOptions = options ? { ...options } : { mode: 'classic', stage: 1, difficulty: 'standard', seed: seed >>> 0 };
+  const staged = run.mode !== 'classic';
+  const plan = staged ? PLANS[run.stage - 1] : ARENA;
   if (staged) seed = CAMPAIGNS['proofreader-classic'][run.stage - 1].seed;
-  const rng = mulberry32(seed);
-  const map = staged ? campaignMap(run.stage) : generateMap(rng, cols, rows);
+  const floor = readPlan(plan);
+  let id = 1;
+  const bases: Base[] = ['A', 'C', 'G', 'T'];
+  const gates: Gate[] = floor.map.flatMap((row, y) => row.flatMap((cell, x) =>
+    cell >= GATE ? [{ x, y, by: cell % 10, bridge: cell >= BRIDGE, open: 0 }] : []));
   return {
-    status: 'ready',
-    seed: seed >>> 0,
-    rngState: seed | 0,
-    time: 0,
-    map,
-    cols: map[0].length,
-    rows: map.length,
-    player: { x: 1.5, y: 1.5, angle: 0, health: TUNING.maxHealth, ammo: TUNING.startAmmo },
+    status: 'ready', seed: seed >>> 0, rng: seed | 0, time: 0,
+    map: floor.map, cols: floor.map[0].length, rows: floor.map.length,
+    player: { ...floor.start, health: TUNING.maxHealth, ammo: TUNING.startAmmo },
     aimAssist: false,
-    enemies: [],
-    pickups: [],
-    wave: 0,
-    intermission: 0,
-    kills: 0,
-    score: 0,
-    sequence: [],
-    fireCooldown: 0,
-    muzzleFor: 0,
-    damageFor: 0,
-    nextId: 1,
-    lastEvent: 'none',
-    events: [],
-    run,
-    projectiles: [],
-    shots: 0,
-    hits: 0,
-    damageTaken: 0,
-    pulseCooldown: 0,
-    lastDamageAngle: 0,
-    relays:
-      staged && run.stage >= 4 && run.stage <= 5
-        ? Array.from({ length: run.stage - 2 }, (_, i) => ({
-            x: [3.5, 13.5, 8.5][i],
-            y: [13.5, 3.5, 14.5][i],
-            active: false,
-          }))
-        : [],
-    exit: { x: map[0].length - 1.5, y: map.length - 1.5, open: false },
-    navigation: undefined,
+    enemies: floor.enemies.map((at) => enemyAt(id++, at.kind, at, 'asleep')),
+    returning: [],
+    supplies: floor.supplies.map((at, i) => ({ ...at, id: id++, base: bases[i % 4], back: 0 })),
+    consoles: floor.consoles.map((at, i) => ({ ...at, on: false, base: plan.packets?.[i] })),
+    gates, shells: [], marks: [],
+    exit: floor.exit, exitOpen: false,
+    dark: Boolean(plan.dark), light: plan.dark ? 0.15 : 1,
+    wave: 0, nextWave: TUNING.betweenWaves,
+    kills: 0, score: 0, cooldown: 0, pulseCooldown: 0, flash: 0, knock: 0, loud: false, hurtFrom: 0,
+    shots: 0, hits: 0, damageTaken: 0, nextId: id, events: [], run,
   };
 }
 
-export function reset(state: GameState, seed: number): GameState {
-  Object.assign(state, createGame(seed, state.cols, state.rows, { ...state.run, seed }));
-  return state;
+function enemyAt(id: number, kind: EnemyKind, at: Place, mode: Mode, small = false): Enemy {
+  return { id, kind, x: at.x, y: at.y, small, hp: small ? 1 : TUNING.hp[kind], mode, t: 0, ready: 0.4, heading: Math.PI / 2, home: { x: at.x, y: at.y }, struck: 9 };
 }
 
 export function start(state: GameState): void {
-  if (state.status === 'ready' || state.status === 'paused') {
-    state.status = 'playing';
-    if (state.wave === 0) startWave(state);
-  }
+  if (state.status === 'ready' || state.status === 'paused') state.status = 'playing';
 }
-
 export function pause(state: GameState): void {
   if (state.status === 'playing') state.status = 'paused';
 }
-
 export function setAimAssist(state: GameState, on: boolean): void {
   state.aimAssist = on;
 }
-
-export function turnBy(state: GameState, delta: number): void {
-  state.player.angle = normalizeAngle(state.player.angle + delta);
+export function turnBy(state: GameState, angle: number): void {
+  state.player.angle = wrapAngle(state.player.angle + angle);
 }
 
-/** True if a circle of radius `r` centred at (x, y) overlaps any solid or out-of-bounds cell. */
 export function collides(map: number[][], x: number, y: number, r: number): boolean {
-  const rows = map.length;
-  const cols = map[0].length;
-  const minX = Math.floor(x - r);
-  const maxX = Math.floor(x + r);
-  const minY = Math.floor(y - r);
-  const maxY = Math.floor(y + r);
-  for (let cy = minY; cy <= maxY; cy++) {
-    for (let cx = minX; cx <= maxX; cx++) {
-      if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) return true;
-      if (map[cy][cx] > 0) return true;
-    }
-  }
+  for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++)
+    for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++)
+      if (!walkable(map[cy]?.[cx] ?? 1)) return true;
   return false;
 }
-
-/** Axis-separated move so a circle slides along walls instead of sticking. */
-function moveCircle(
-  map: number[][],
-  x: number,
-  y: number,
-  dx: number,
-  dy: number,
-  r: number
-): { x: number; y: number } {
-  let nx = x;
-  let ny = y;
-  if (!collides(map, x + dx, y, r)) nx = x + dx;
-  if (!collides(map, nx, y + dy, r)) ny = y + dy;
-  return { x: nx, y: ny };
+/** One axis at a time, so a circle slides along a wall. */
+function slide(map: number[][], at: Place, dx: number, dy: number, r: number): boolean {
+  const { x, y } = at;
+  if (!collides(map, x + dx, y, r)) at.x = x + dx;
+  if (!collides(map, at.x, y + dy, r)) at.y = y + dy;
+  return Math.hypot(at.x - x, at.y - y) > 1e-5;
 }
 
-export function movePlayer(state: GameState, forward: number, strafe: number, dt: number): void {
-  let f = forward;
-  let s = strafe;
-  const mag = Math.hypot(f, s);
-  if (mag > 1) {
-    f /= mag;
-    s /= mag;
+export interface RayHit { distance: number; cell: number; side: 0 | 1; u: number; mapX: number; mapY: number }
+/** The first square along a ray that `stops` it, with the exact distance to its face. */
+export function castRay(map: number[][], ox: number, oy: number, angle: number, far = 40, stops: (cell: number) => boolean = solid): RayHit {
+  const dirX = Math.cos(angle), dirY = Math.sin(angle);
+  let mapX = Math.floor(ox), mapY = Math.floor(oy);
+  const perX = dirX ? Math.abs(1 / dirX) : Infinity, perY = dirY ? Math.abs(1 / dirY) : Infinity;
+  const stepX = dirX < 0 ? -1 : 1, stepY = dirY < 0 ? -1 : 1;
+  let nextX = (dirX < 0 ? ox - mapX : mapX + 1 - ox) * perX;
+  let nextY = (dirY < 0 ? oy - mapY : mapY + 1 - oy) * perY;
+  for (;;) {
+    const side: 0 | 1 = nextX < nextY ? 0 : 1;
+    const distance = side ? nextY : nextX;
+    if (side) { nextY += perY; mapY += stepY; } else { nextX += perX; mapX += stepX; }
+    const cell = map[mapY]?.[mapX];
+    if (distance > far || cell === undefined) return { distance: far, cell: 0, side, u: 0, mapX, mapY };
+    if (!stops(cell)) continue;
+    const along = side ? ox + dirX * distance : oy + dirY * distance;
+    return { distance, cell, side, u: along - Math.floor(along), mapX, mapY };
   }
-  const a = state.player.angle;
-  const cosA = Math.cos(a);
-  const sinA = Math.sin(a);
-  // Strafe axis is the view direction rotated +90° (cos(a+π/2) = −sin a, sin(a+π/2) = cos a).
-  const dx = (cosA * f * TUNING.moveSpeed - sinA * s * TUNING.strafeSpeed) * dt;
-  const dy = (sinA * f * TUNING.moveSpeed + cosA * s * TUNING.strafeSpeed) * dt;
-  const moved = moveCircle(state.map, state.player.x, state.player.y, dx, dy, TUNING.playerRadius);
-  state.player.x = moved.x;
-  state.player.y = moved.y;
 }
-
-/** Cast a ray through the grid (DDA) and return the first wall it hits. */
-export function castRay(
-  map: number[][],
-  ox: number,
-  oy: number,
-  angle: number,
-  maxDist: number = TUNING.maxRayDistance
-): RayHit {
-  const rows = map.length;
-  const cols = map[0].length;
-  const dirX = Math.cos(angle);
-  const dirY = Math.sin(angle);
-  let mapX = Math.floor(ox);
-  let mapY = Math.floor(oy);
-  const deltaDistX = dirX === 0 ? Infinity : Math.abs(1 / dirX);
-  const deltaDistY = dirY === 0 ? Infinity : Math.abs(1 / dirY);
-  let stepX: number;
-  let stepY: number;
-  let sideDistX: number;
-  let sideDistY: number;
-  if (dirX < 0) {
-    stepX = -1;
-    sideDistX = (ox - mapX) * deltaDistX;
-  } else {
-    stepX = 1;
-    sideDistX = (mapX + 1 - ox) * deltaDistX;
-  }
-  if (dirY < 0) {
-    stepY = -1;
-    sideDistY = (oy - mapY) * deltaDistY;
-  } else {
-    stepY = 1;
-    sideDistY = (mapY + 1 - oy) * deltaDistY;
-  }
-
-  const noHit = (): RayHit => ({
-    distance: maxDist,
-    wallType: 0,
-    side: 0,
-    hitX: ox + dirX * maxDist,
-    hitY: oy + dirY * maxDist,
-    u: 0,
-  });
-
-  let side: 0 | 1 = 0;
-  for (let guard = 0; guard < 512; guard++) {
-    if (sideDistX < sideDistY) {
-      sideDistX += deltaDistX;
-      mapX += stepX;
-      side = 0;
-    } else {
-      sideDistY += deltaDistY;
-      mapY += stepY;
-      side = 1;
-    }
-    const distance = side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY;
-    if (distance > maxDist) return noHit();
-    if (mapX < 0 || mapY < 0 || mapX >= cols || mapY >= rows) return noHit();
-    const cell = map[mapY][mapX];
-    if (cell > 0) {
-      const hitX = ox + dirX * distance;
-      const hitY = oy + dirY * distance;
-      const u = side === 0 ? hitY - Math.floor(hitY) : hitX - Math.floor(hitX);
-      return { distance, wallType: cell, side, hitX, hitY, u };
-    }
-  }
-  return noHit();
+function clear(map: number[][], from: Place, to: Place, stops: (cell: number) => boolean): boolean {
+  const distance = gap(from, to);
+  return distance < 1e-6 || castRay(map, from.x, from.y, toward(from, to), distance, stops).cell === 0;
 }
-
-/** True if no wall lies between the two points (walls block shots and enemy chases). */
-export function hasLineOfSight(
-  map: number[][],
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number
-): boolean {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 1e-6) return true;
-  const hit = castRay(map, x1, y1, Math.atan2(dy, dx), dist);
-  return hit.distance > dist - 1e-4;
+export const hasLineOfSight = (map: number[][], x1: number, y1: number, x2: number, y2: number) =>
+  clear(map, { x: x1, y: y1 }, { x: x2, y: y2 }, solid);
+/** Whether somebody this wide can walk there in a straight line, by the same test that stops them on the way. */
+export function fits(map: number[][], from: Place, to: Place, r: number): boolean {
+  const steps = Math.ceil(gap(from, to) / 0.1);
+  for (let i = 1; i < steps; i++) if (collides(map, from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps, r)) return false;
+  return true;
 }
+/** A straight way to the player, wide enough for this body. The last bit may be narrower, beside a wall. */
+function wayIsFree(state: GameState, enemy: Enemy, spare: number): boolean {
+  const { map, player } = state, near = { x: enemy.x + (player.x - enemy.x) * 0.8, y: enemy.y + (player.y - enemy.y) * 0.8 };
+  return fits(map, enemy, player, Math.min(radiusOf(enemy), TUNING.playerRadius)) && fits(map, enemy, near, radiusOf(enemy) + spare);
+}
+const sees = (state: GameState, enemy: Place) => clear(state.map, enemy, state.player, solid);
 
-/**
- * Fire the proofreading pulse: a hitscan shot at the nearest visible enemy within an
- * angular cone. The cone widens for close enemies (their angular radius) and further
- * with aim assist, so touch aiming feels forgiving while staying skill-based on desktop.
- */
-export function fire(state: GameState): FireResult {
-  const miss: FireResult = { fired: false, hitId: null, killed: false };
-  if (state.status !== 'playing') return miss;
-  if (state.fireCooldown > 0) return miss;
-  if (state.player.ammo <= 0) {
-    emit(state, 'empty');
-    return miss;
-  }
-  state.player.ammo -= 1;
-  if (state.run.mode === 'practice') state.player.ammo = TUNING.maxAmmo;
-  state.shots++;
-  state.fireCooldown = TUNING.fireCooldown;
-  state.muzzleFor = 0.09;
-  emit(state, 'fire');
+/** Whether a shot can hurt it right now. */
+export function exposed(enemy: Enemy): boolean {
+  if (enemy.kind === 'deletion') return ['windup', 'rest', 'panic'].includes(enemy.mode);
+  if (enemy.kind === 'guardian') return enemy.mode === 'rest' || enemy.mode === 'stunned';
+  return true;
+}
+export const phaseOf = (guardian: Enemy) => (guardian.hp > TUNING.hp.guardian * (2 / 3) ? 1 : guardian.hp > TUNING.hp.guardian / 3 ? 2 : 3);
 
-  const { x: px, y: py, angle } = state.player;
-  const cone = state.aimAssist ? TUNING.assistCone : TUNING.hitCone;
-  let target: Enemy | null = null;
-  let targetDist = Infinity;
-  for (const e of state.enemies) {
-    if (!e.alive) continue;
-    const dx = e.x - px;
-    const dy = e.y - py;
-    const dist = Math.hypot(dx, dy);
-    if (dist > TUNING.fireRange || dist >= targetDist) continue;
-    const angDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - angle));
-    const angularRadius = Math.asin(Math.min(1, TUNING.enemyRadius / Math.max(dist, 1e-4)));
-    if (angDiff > cone + angularRadius) continue;
-    if (!hasLineOfSight(state.map, px, py, e.x, e.y)) continue;
-    target = e;
-    targetDist = dist;
-  }
-
-  if (!target) return { fired: true, hitId: null, killed: false };
-
-  if (target.boss && !bossExposed(state)) return { fired: true, hitId: null, killed: false };
-  state.hits++;
-
-  target.hp -= 1;
-  target.hurtFor = 0.15;
-  if (target.hp > 0) {
+function damage(state: GameState, enemy: Enemy, amount: number, pulse: boolean): boolean {
+  enemy.struck = 0;
+  if (enemy.kind === 'repeat' && !enemy.small && !pulse) { split(state, enemy); return false; }
+  enemy.hp -= enemy.kind === 'insertion' && enemy.mode === 'stunned' ? amount * 3 : amount;
+  if (enemy.hp > 0) {
     emit(state, 'hit');
-    return { fired: true, hitId: target.id, killed: false };
+    if (enemy.mode === 'asleep') wake(enemy);
+    return false;
   }
-
-  target.alive = false;
   state.kills += 1;
-  state.score += target.boss ? 500 : ENEMY_POINTS[target.kind];
+  state.score += enemy.small ? 5 : TUNING.points[enemy.kind];
   emit(state, 'kill');
-  if (random(state) < TUNING.dropChance) {
-    state.pickups.push({
-      id: state.nextId++,
-      kind: random(state) < 0.5 ? 'ammo' : 'health',
-      base: BASES[Math.floor(random(state) * BASES.length)],
-      x: target.x,
-      y: target.y,
-      taken: false,
-    });
+  return true;
+}
+/** A repeat that is shot falls into two halves, one to each side where there is room. */
+function split(state: GameState, enemy: Enemy): void {
+  enemy.hp = 0;
+  const angle = toward(state.player, enemy) + Math.PI / 2;
+  for (const side of [-1, 1]) {
+    const half = enemyAt(state.nextId++, 'repeat', enemy, 'hunt', true);
+    slide(state.map, half, Math.cos(angle) * 0.45 * side, Math.sin(angle) * 0.45 * side, 0.2);
+    half.home = { ...enemy.home };
+    half.ready = 0.5;
+    state.enemies.push(half);
   }
-  if (!state.enemies.some((e) => e.alive) && state.intermission <= 0) {
-    state.score += 25 * state.wave;
-    state.intermission = TUNING.intermission;
-  }
-  return { fired: true, hitId: target.id, killed: true };
+  emit(state, 'split');
 }
 
-function emit(state: GameState, event: GameEvent) {
-  state.lastEvent = event;
-  if (state.events.length < 32) state.events.push(event);
+const inCross = (state: GameState, enemy: Enemy, cone: number) => {
+  const distance = gap(enemy, state.player);
+  const off = Math.abs(wrapAngle(toward(state.player, enemy) - state.player.angle));
+  return distance <= TUNING.range && off <= cone + Math.asin(Math.min(1, radiusOf(enemy) / Math.max(distance, 1e-4))) && sees(state, enemy);
+};
+/** The nearest enemy in the cross, which is the one a shot would reach. */
+export function aimedAt(state: GameState): Enemy | null {
+  const cone = state.aimAssist ? TUNING.assistCone : TUNING.cone;
+  return state.enemies.filter((enemy) => enemy.hp > 0 && inCross(state, enemy, cone)).sort((a, b) => gap(a, state.player) - gap(b, state.player))[0] ?? null;
 }
-
-export function bossExposed(state: GameState): boolean {
-  return state.time % 6 >= 3.5;
-}
-
-/** Three-charge, two-damage piercing pulse; targets behind cover remain safe. */
-export function firePulse(state: GameState): boolean {
-  if (state.status !== 'playing' || state.pulseCooldown > 0 || state.player.ammo < 3) return false;
-  state.player.ammo -= 3;
-  if (state.run.mode === 'practice') state.player.ammo = TUNING.maxAmmo;
-  state.shots++;
-  state.pulseCooldown = 1.2;
-  state.muzzleFor = 0.16;
-  emit(state, 'fire');
-  let connected = false;
-  for (const enemy of state.enemies) {
-    if (!enemy.alive || (enemy.boss && !bossExposed(state))) continue;
-    const distance = Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y);
-    if (
-      distance > 10 ||
-      Math.abs(
-        normalizeAngle(
-          Math.atan2(enemy.y - state.player.y, enemy.x - state.player.x) - state.player.angle
-        )
-      ) > 0.14 ||
-      !hasLineOfSight(state.map, state.player.x, state.player.y, enemy.x, enemy.y)
-    )
-      continue;
-    connected = true;
-    enemy.hp -= 2;
-    enemy.hurtFor = 0.18;
-    emit(state, 'hit');
-    if (enemy.hp <= 0) {
-      enemy.alive = false;
-      state.kills++;
-      state.score += enemy.boss ? 500 : ENEMY_POINTS[enemy.kind];
-      emit(state, 'kill');
-    }
-  }
-  if (connected) state.hits++;
-  if (!state.enemies.some((e) => e.alive) && state.intermission <= 0) {
-    state.score += 25 * state.wave;
-    state.intermission = TUNING.intermission;
-  }
+function spend(state: GameState, charges: number): boolean {
+  if (state.player.ammo < charges) { emit(state, 'empty'); return false; }
+  if (state.run.mode !== 'practice') state.player.ammo -= charges;
+  else state.player.ammo = TUNING.maxAmmo;
+  state.shots += 1;
+  state.loud = true;
   return true;
 }
 
-function emptyCells(state: GameState): Array<[number, number]> {
-  const cells: Array<[number, number]> = [];
-  for (let y = 0; y < state.rows; y++) {
-    for (let x = 0; x < state.cols; x++) {
-      if (state.map[y][x] === 0) cells.push([x, y]);
+export interface FireResult { fired: boolean; hitId: number | null; killed: boolean }
+export function fire(state: GameState): FireResult {
+  const nothing = { fired: false, hitId: null, killed: false };
+  if (state.status !== 'playing' || state.cooldown > 0) return nothing;
+  state.cooldown = TUNING.cooldown;
+  if (!spend(state, 1)) return nothing;
+  state.flash = 0.09;
+  emit(state, 'fire');
+  const target = aimedAt(state);
+  if (!target) return { ...nothing, fired: true };
+  if (!exposed(target)) { emit(state, 'block'); return { ...nothing, fired: true }; }
+  state.hits += 1;
+  return { fired: true, hitId: target.id, killed: damage(state, target, 1, false) };
+}
+/** Three charges, and twice the force on everybody in one line. */
+export function firePulse(state: GameState): boolean {
+  if (state.status !== 'playing' || state.pulseCooldown > 0) return false;
+  if (!spend(state, 3)) return false;
+  state.pulseCooldown = TUNING.pulseCooldown;
+  state.flash = 0.18;
+  emit(state, 'pulse');
+  let hit = false;
+  for (const enemy of [...state.enemies]) {
+    if (enemy.hp <= 0 || !inCross(state, enemy, 0.12)) continue;
+    if (!exposed(enemy)) { emit(state, 'block'); continue; }
+    hit = true;
+    damage(state, enemy, 2, true);
+  }
+  if (hit) state.hits += 1;
+  return true;
+}
+
+function hurt(state: GameState, amount: number, from: Place): void {
+  if (state.run.mode === 'practice' || state.status !== 'playing') return;
+  const damage = Math.round(amount * (state.run.difficulty === 'expert' ? 1.5 : 1));
+  state.player.health = Math.max(0, state.player.health - damage);
+  state.damageTaken += damage;
+  state.hurtFrom = toward(state.player, from);
+  state.knock = 0.4;
+  emit(state, 'hurt');
+}
+
+/** Steps from every square to the player, walking. -1 where there is no way. */
+function navigate(state: GameState): number[][] {
+  const x = Math.floor(state.player.x), y = Math.floor(state.player.y), cell = y * state.cols + x;
+  if (state.navigation && state.navigation.cell === cell && state.navigation.until > state.time) return state.navigation.distance;
+  const distance = state.map.map((row) => row.map(() => -1));
+  const queue: [number, number][] = [[x, y]];
+  distance[y][x] = 0;
+  for (const [cx, cy] of queue)
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!walkable(state.map[ny]?.[nx] ?? 1) || distance[ny][nx] >= 0) continue;
+      distance[ny][nx] = distance[cy][cx] + 1;
+      queue.push([nx, ny]);
+    }
+  state.navigation = { cell, until: state.time + 0.5, distance };
+  return distance;
+}
+
+const wake = (enemy: Enemy) => { enemy.mode = 'hunt'; enemy.t = 0; };
+const turnTo = (enemy: Enemy, mode: Mode) => { enemy.mode = mode; enemy.t = 0; };
+
+/** Close enough to bite, with nothing in between. */
+export function bites(state: GameState, enemy: Enemy): boolean {
+  return gap(enemy, state.player) <= TUNING.biteRange && sees(state, enemy);
+}
+
+/** Walks an enemy one step nearer, straight if it can and round the corners if not. */
+function chase(state: GameState, enemy: Enemy, dt: number, speed: number): void {
+  const { player, map } = state, distance = gap(enemy, player);
+  if (distance < 0.7) return;
+  if (wayIsFree(state, enemy, 0)) {
+    enemy.heading = toward(enemy, player);
+    // A substitution weaves on its way in, so it is not a target standing still.
+    if (enemy.kind === 'substitution' && distance > 2) enemy.heading += Math.sin(state.time * 4 + enemy.id * 2) * 0.6;
+  } else {
+    const steps = navigate(state), cx = Math.floor(enemy.x), cy = Math.floor(enemy.y);
+    let best = steps[cy]?.[cx] ?? -1, to: Place | null = null;
+    if (best < 0) return;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const value = steps[cy + dy]?.[cx + dx] ?? -1;
+      if (value >= 0 && value < best) { best = value; to = { x: cx + dx + 0.5, y: cy + dy + 0.5 }; }
+    }
+    if (!to) return;
+    enemy.heading = toward(enemy, to);
+  }
+  slide(map, enemy, Math.cos(enemy.heading) * speed * dt, Math.sin(enemy.heading) * speed * dt, radiusOf(enemy));
+}
+
+/** Runs along the lane it chose until something stops it. */
+function charge(state: GameState, enemy: Enemy, dt: number, speed: number): void {
+  const r = radiusOf(enemy), x = enemy.x + Math.cos(enemy.heading) * speed * dt, y = enemy.y + Math.sin(enemy.heading) * speed * dt;
+  if (gap(enemy, state.player) < r + 0.36) {
+    hurt(state, TUNING.damage[enemy.kind], enemy);
+    return turnTo(enemy, 'rest');
+  }
+  if (!collides(state.map, x, y, r)) { enemy.x = x; enemy.y = y; return; }
+  for (const cx of [Math.floor(x - r), Math.floor(x + r)]) for (const cy of [Math.floor(y - r), Math.floor(y + r)])
+    if (state.map[cy]?.[cx] === CRACKED) breakWall(state, cx, cy);
+  emit(state, 'stun');
+  turnTo(enemy, 'stunned');
+}
+/** A cracked wall falls as a whole. */
+function breakWall(state: GameState, x: number, y: number): void {
+  if (state.map[y]?.[x] !== CRACKED) return;
+  state.map[y][x] = FLOOR;
+  state.marks.push({ x: x + 0.5, y: y + 0.5, kind: 'crack', small: false, t: 0 });
+  state.navigation = undefined;
+  emit(state, 'crack');
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) breakWall(state, x + dx, y + dy);
+}
+function shoot(state: GameState, enemy: Enemy, spread: number[]): void {
+  for (const off of spread) {
+    const angle = toward(enemy, state.player) + off;
+    if (state.shells.length < 24)
+      state.shells.push({ id: state.nextId++, x: enemy.x, y: enemy.y, vx: Math.cos(angle) * TUNING.shellSpeed, vy: Math.sin(angle) * TUNING.shellSpeed, life: 6 });
+  }
+  emit(state, 'shell');
+}
+
+function stepEnemy(state: GameState, enemy: Enemy, dt: number, quick: number): void {
+  enemy.t += dt;
+  enemy.struck += dt;
+  enemy.ready = Math.max(0, enemy.ready - dt);
+  const distance = gap(enemy, state.player);
+  const windup = TUNING.windup[enemy.kind] * (state.run.difficulty === 'expert' ? 0.8 : 1);
+  if (enemy.mode === 'asleep') {
+    const heard = state.loud && (navigate(state)[Math.floor(enemy.y)][Math.floor(enemy.x)] + 1 || 99) <= TUNING.hearing + 1;
+    if (heard || (distance < (state.dark ? 4 + 7 * state.light : TUNING.sight) && sees(state, enemy))) wake(enemy);
+    return;
+  }
+  const warn = () => { turnTo(enemy, 'windup'); enemy.heading = toward(enemy, state.player); emit(state, 'warn'); };
+  switch (enemy.kind) {
+    case 'substitution':
+    case 'repeat':
+      if (enemy.mode === 'windup') {
+        if (enemy.t < windup) return;
+        if (bites(state, enemy)) hurt(state, TUNING.damage[enemy.kind] * (enemy.small ? 0.5 : 1), enemy);
+        enemy.ready = 0.8;
+        return turnTo(enemy, 'hunt');
+      }
+      if (enemy.ready <= 0 && distance < TUNING.biteRange - 0.05 && sees(state, enemy)) return warn();
+      return chase(state, enemy, dt, (enemy.small ? 2.3 : TUNING.speed[enemy.kind]) * quick);
+    case 'insertion':
+      if (enemy.mode === 'windup') { if (enemy.t >= windup) turnTo(enemy, 'act'); return; }
+      if (enemy.mode === 'act') { if (enemy.t > 2.5) turnTo(enemy, 'rest'); else charge(state, enemy, dt, 7); return; }
+      if (enemy.mode === 'stunned' || enemy.mode === 'rest') {
+        if (enemy.t > (enemy.mode === 'rest' ? 1.1 : 1.8)) { enemy.ready = 0.6; turnTo(enemy, 'hunt'); }
+        return;
+      }
+      if (enemy.ready <= 0 && distance < 10 && wayIsFree(state, enemy, 0.04)) return warn();
+      return chase(state, enemy, dt, TUNING.speed.insertion * quick);
+    case 'deletion': {
+      const looks = distance < 14 && sees(state, enemy);
+      if (looks) enemy.heading = toward(enemy, state.player);
+      if (distance < 1.9 && looks) { if (enemy.mode !== 'panic') turnTo(enemy, 'panic'); return; }
+      if (enemy.mode === 'panic') return turnTo(enemy, 'hunt');
+      if (enemy.mode === 'windup') {
+        if (enemy.t < windup) return;
+        if (looks) shoot(state, enemy, [0]);
+        return turnTo(enemy, 'rest');
+      }
+      if (enemy.mode === 'rest') { if (enemy.t > 0.8) turnTo(enemy, 'hunt'); return; }
+      if (looks && enemy.t > 1.1) warn();
+      return;
+    }
+    case 'guardian': {
+      const phase = phaseOf(enemy);
+      if (enemy.mode === 'windup') {
+        if (enemy.t < windup) return;
+        if (phase === 2) return turnTo(enemy, 'act');
+        if (phase === 3 && state.enemies.length < 4) for (const side of [-1, 1]) {
+          const helper = enemyAt(state.nextId++, 'repeat', enemy, 'hunt');
+          slide(state.map, helper, Math.cos(enemy.heading + side * 1.4) * 0.9, Math.sin(enemy.heading + side * 1.4) * 0.9, 0.3);
+          state.enemies.push(helper);
+        }
+        shoot(state, enemy, phase === 1 ? [-0.22, 0, 0.22] : [-0.5, -0.25, 0, 0.25, 0.5]);
+        return turnTo(enemy, 'rest');
+      }
+      if (enemy.mode === 'act') { if (enemy.t > 3) turnTo(enemy, 'rest'); else charge(state, enemy, dt, 7.5); return; }
+      if (enemy.mode === 'rest' || enemy.mode === 'stunned') { if (enemy.t > (enemy.mode === 'stunned' ? 2.4 : 2)) turnTo(enemy, 'hunt'); return; }
+      if (enemy.t > 1.4 && sees(state, enemy)) return warn();
+      return chase(state, enemy, dt, TUNING.speed.guardian * quick);
     }
   }
-  return cells;
 }
 
-function shuffle<T>(arr: T[], state: GameState): T[] {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(random(state) * (i + 1));
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
+/** Nobody stands inside anybody else. */
+function apart(state: GameState): void {
+  const { enemies, map } = state;
+  for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
+    const a = enemies[i], b = enemies[j], distance = gap(a, b), least = radiusOf(a) + radiusOf(b);
+    if (distance < 0.01 || distance >= least || a.mode === 'act' || b.mode === 'act') continue;
+    const push = Math.min(0.04, (least - distance) / 2);
+    slide(map, b, ((b.x - a.x) / distance) * push, ((b.y - a.y) / distance) * push, radiusOf(b));
   }
-  return arr;
 }
 
-function startWave(state: GameState): void {
-  state.enemies = state.enemies.filter((e) => e.alive);
-  state.wave += 1;
-  const wave = state.wave;
-  const staged = state.run.mode === 'campaign' || state.run.mode === 'practice';
-  const stage = state.run.stage;
-  const count = staged
-    ? stage === 6
-      ? 1
-      : stage === 4
-        ? 4
-        : stage === 5
-          ? 5
-          : CAMPAIGNS['proofreader-classic'][stage - 1].goal
-    : Math.min(3 + wave, 12);
-  const speedScale =
-    Math.min(1 + 0.04 * (wave - 1), 1.5) * (state.run.difficulty === 'expert' ? 1.2 : 1);
-  const kinds: EnemyKind[] = ['substitution'];
-  if ((staged ? stage : wave) >= 2) kinds.push('insertion');
-  if ((staged ? stage : wave) >= 3) kinds.push('deletion');
-
-  const px = state.player.x;
-  const py = state.player.y;
-  const far = shuffle(
-    emptyCells(state).filter(([x, y]) => Math.hypot(x + 0.5 - px, y + 0.5 - py) >= 6),
-    state
-  );
-  const pool = far.length >= count ? far : far.concat(shuffle(emptyCells(state), state));
-  for (let i = 0; i < count; i++) {
-    const [cx, cy] = staged && stage === 6 ? [13, 8] : pool[i % pool.length];
-    const kind = staged && stage === 6 ? 'deletion' : kinds[i % kinds.length];
-    state.enemies.push({
-      id: state.nextId++,
-      kind,
-      x: cx + 0.5,
-      y: cy + 0.5,
-      hp: staged && stage === 6 ? 18 : ENEMY_HP[kind],
-      speed: ENEMY_BASE_SPEED[kind] * speedScale,
-      heading: random(state) * Math.PI * 2 - Math.PI,
-      retargetIn: random(state),
-      attackIn: 0,
-      hurtFor: 0,
-      alive: true,
-      boss: staged && stage === 6,
-      bossPhase: 0,
-    });
+/** Whether a cracked wall can still be reached from here, so an insertion is still needed. */
+function needsBreaker(state: GameState, home: Place): boolean {
+  const seen = new Set<number>(), queue: [number, number][] = [[Math.floor(home.x), Math.floor(home.y)]];
+  let cracked = false;
+  for (const [x, y] of queue) {
+    const cell = state.map[y]?.[x] ?? 1;
+    cracked ||= cell === CRACKED;
+    if (!walkable(cell) || seen.has(y * state.cols + x)) continue;
+    seen.add(y * state.cols + x);
+    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
-
-  // Scatter two ammo pickups so a long wave is survivable.
-  const spots = shuffle(emptyCells(state), state);
-  const near = spots.findIndex(([x, y]) => {
-    const distance = Math.hypot(x + 0.5 - px, y + 0.5 - py);
-    return distance >= 1.2 && distance <= 3 && hasLineOfSight(state.map, px, py, x + 0.5, y + 0.5);
+  const here = (at: Place) => seen.has(Math.floor(at.y) * state.cols + Math.floor(at.x));
+  return cracked && !state.enemies.some((enemy) => enemy.kind === 'insertion' && enemy.hp > 0 && here(enemy)) && !state.returning.some(here);
+}
+function bury(state: GameState): void {
+  const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
+  if (!fallen.length) return;
+  state.enemies = state.enemies.filter((enemy) => enemy.hp > 0);
+  for (const enemy of fallen) {
+    state.marks.push({ x: enemy.x, y: enemy.y, kind: enemy.kind, small: enemy.small, t: 0 });
+    if (enemy.kind === 'insertion' && needsBreaker(state, enemy.home)) state.returning.push({ ...enemy.home, wait: TUNING.comesBack });
+  }
+}
+function comeBack(state: GameState, dt: number): void {
+  for (const one of state.returning) one.wait -= dt;
+  state.returning = state.returning.filter((one) => {
+    if (one.wait > 0 || gap(one, state.player) < 1.2) return true;
+    state.enemies.push(enemyAt(state.nextId++, 'insertion', one, 'rest'));
+    return false;
   });
-  if (near > 0) [spots[0], spots[near]] = [spots[near], spots[0]];
-  for (let i = 0; i < 2 && i < spots.length; i++) {
-    const [cx, cy] = spots[i];
-    state.pickups.push({
-      id: state.nextId++,
-      kind: 'ammo',
-      base: BASES[Math.floor(random(state) * BASES.length)],
-      x: cx + 0.5,
-      y: cy + 0.5,
-      taken: false,
-    });
+}
+
+function stepShells(state: GameState, dt: number): void {
+  for (const shell of state.shells) {
+    shell.x += shell.vx * dt;
+    shell.y += shell.vy * dt;
+    shell.life -= dt;
+    if (solid(state.map[Math.floor(shell.y)]?.[Math.floor(shell.x)] ?? 1)) shell.life = 0;
+    else if (gap(shell, state.player) < 0.3) { shell.life = 0; hurt(state, TUNING.damage.deletion, { x: shell.x - shell.vx, y: shell.y - shell.vy }); }
   }
-  if (staged) {
-    // Guaranteed resupply, not a random drop dependency; the open perimeter reaches it.
-    state.pickups.push({
-      id: state.nextId++,
-      kind: 'ammo',
-      base: 'G',
-      x: 2.5,
-      y: 1.5,
-      taken: false,
-    });
-    state.pickups.push({
-      id: state.nextId++,
-      kind: 'health',
-      base: 'C',
-      x: 1.5,
-      y: 3.5,
-      taken: false,
-    });
+  state.shells = state.shells.filter((shell) => shell.life > 0);
+}
+
+function takeSupplies(state: GameState, dt: number): void {
+  const { player } = state;
+  for (const supply of state.supplies) {
+    if (supply.back > 0) { supply.back = Math.max(0, supply.back - dt); continue; }
+    const full = supply.kind === 'charge' ? player.ammo >= TUNING.maxAmmo : player.health >= TUNING.maxHealth;
+    if (full || gap(supply, player) > 0.6) continue;
+    if (supply.kind === 'charge') player.ammo = Math.min(TUNING.maxAmmo, player.ammo + TUNING.chargesPerSupply);
+    else player.health = Math.min(TUNING.maxHealth, player.health + TUNING.healthPerSupply);
+    supply.back = TUNING.supplyBack;
+    state.score += 5;
+    emit(state, 'pickup');
+  }
+}
+
+function stepBuilding(state: GameState, dt: number): void {
+  const { player, consoles } = state;
+  for (const one of consoles) if (!one.on && gap(one, player) < 0.8) {
+    one.on = true;
+    state.score += 50;
+    emit(state, 'relay');
+  }
+  const on = consoles.filter((one) => one.on).length;
+  for (const gate of state.gates) {
+    if (gate.open >= 1) continue;
+    const packet = consoles[gate.by]?.base;
+    const free = gate.by === 3 ? on === consoles.length
+      : consoles[gate.by].on && (!packet || gap({ x: gate.x + 0.5, y: gate.y + 0.5 }, player) < 1.7 || gate.open > 0);
+    if (!free) continue;
+    if (!gate.open) emit(state, 'gate');
+    gate.open = Math.min(1, gate.open + dt / 0.6);
+    if (gate.open < 1) continue;
+    state.map[gate.y][gate.x] = FLOOR;
+    state.navigation = undefined;
+  }
+  if (state.dark) state.light = Math.min(0.15 + (0.85 * on) / consoles.length, state.light + dt * 0.5);
+  if (state.run.mode !== 'classic')
+    state.exitOpen = on === consoles.length && !state.enemies.some((enemy) => enemy.kind === 'guardian') && state.gates.every((gate) => gate.open >= 1);
+}
+
+/** Four kinds, one more with each of the first waves, on free squares far from the player. */
+function stepWaves(state: GameState, dt: number): void {
+  if (state.enemies.length) return;
+  if (state.nextWave <= 0) { state.nextWave = TUNING.betweenWaves; state.score += 25 * state.wave; }
+  state.nextWave -= dt;
+  if (state.nextWave > 0) return;
+  state.wave += 1;
+  const kinds: EnemyKind[] = ['substitution', 'insertion', 'deletion', 'repeat'];
+  const spots = state.map.flatMap((row, y) => row.flatMap((cell, x) => (walkable(cell) && Math.hypot(x + 0.5 - state.player.x, y + 0.5 - state.player.y) > 6.5 ? [{ x: x + 0.5, y: y + 0.5 }] : [])));
+  for (let i = 0; i < Math.min(2 + state.wave, 12); i++) {
+    const [at] = spots.splice(Math.floor(random(state) * spots.length), 1);
+    state.enemies.push(enemyAt(state.nextId++, kinds[i % Math.min(state.wave, 4)], at, 'hunt'));
   }
   emit(state, 'wave');
 }
 
-/** One bounded flood-fill per player-cell change/half second, shared by all enemies. */
-function navigationField(state: GameState): number[][] {
-  const x = Math.floor(state.player.x);
-  const y = Math.floor(state.player.y);
-  const playerCell = y * state.cols + x;
-  if (state.navigation?.playerCell === playerCell && state.navigation.expires > state.time)
-    return state.navigation.distance;
-  const distance = state.map.map((row) => row.map(() => -1));
-  const queue: Array<[number, number]> = [[x, y]];
-  distance[y][x] = 0;
-  for (let i = 0; i < queue.length; i++) {
-    const [cx, cy] = queue[i];
-    for (const [dx, dy] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ]) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (state.map[ny]?.[nx] !== 0 || distance[ny][nx] !== -1) continue;
-      distance[ny][nx] = distance[cy][cx] + 1;
-      queue.push([nx, ny]);
-    }
-  }
-  state.navigation = { playerCell, expires: state.time + 0.5, distance };
-  return distance;
-}
-
-function stepEnemies(state: GameState, dt: number): void {
-  const px = state.player.x;
-  const py = state.player.y;
-  const navigation = navigationField(state);
-  for (const e of state.enemies) {
-    if (!e.alive) continue;
-    e.hurtFor = Math.max(0, e.hurtFor - dt);
-    e.attackIn = Math.max(0, e.attackIn - dt);
-    e.retargetIn = Math.max(0, e.retargetIn - dt);
-
-    const dx = px - e.x;
-    const dy = py - e.y;
-    const dist = Math.hypot(dx, dy);
-    const tactical = state.run.mode !== 'classic';
-    if (
-      tactical &&
-      e.kind === 'insertion' &&
-      ((e.chargeFor ?? 0) > 0 ||
-        (dist > 1.3 && dist < 5 && e.attackIn <= 0 && hasLineOfSight(state.map, e.x, e.y, px, py)))
-    ) {
-      if ((e.chargeFor ?? 0) <= 0) {
-        e.attackWindup = (e.attackWindup ?? 0.7) - dt;
-        if (e.attackWindup > 0) continue;
-        e.chargeFor = 0.6;
-        e.chargeHeading = Math.atan2(dy, dx);
-        e.attackWindup = undefined;
-        e.attackIn = 2;
-      }
-      const heading = e.chargeHeading ?? e.heading;
-      const dash = moveCircle(
-        state.map,
-        e.x,
-        e.y,
-        Math.cos(heading) * 4 * dt,
-        Math.sin(heading) * 4 * dt,
-        TUNING.enemyRadius
-      );
-      const stopped = Math.hypot(dash.x - e.x, dash.y - e.y) < 0.001;
-      e.x = dash.x;
-      e.y = dash.y;
-      e.chargeFor = stopped ? 0 : Math.max(0, (e.chargeFor ?? 0) - dt);
-      if (Math.hypot(e.x - px, e.y - py) <= 0.75 && hasLineOfSight(state.map, e.x, e.y, px, py)) {
-        hurtPlayer(state, TUNING.attackDamage, Math.atan2(e.y - py, e.x - px));
-        e.chargeFor = 0;
-      }
-      continue;
-    }
-    if (
-      tactical &&
-      e.kind === 'deletion' &&
-      dist < 10 &&
-      dist > 1.2 &&
-      hasLineOfSight(state.map, e.x, e.y, px, py)
-    ) {
-      e.attackIn = Math.max(0, e.attackIn);
-      if (e.attackIn <= 0) {
-        e.attackWindup = (e.attackWindup ?? 0.9) - dt;
-        if (e.attackWindup <= 0) {
-          const angle = Math.atan2(dy, dx);
-          const speed = e.boss ? 3.5 : 2.7;
-          if (state.projectiles.length < 24)
-            state.projectiles.push({
-              id: state.nextId++,
-              x: e.x,
-              y: e.y,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              life: 6,
-            });
-          e.attackIn = e.boss ? 1.4 : 2.4;
-          e.attackWindup = undefined;
-        }
-      }
-      if (e.boss) {
-        const phase = Math.min(2, Math.floor((18 - e.hp) / 6));
-        if (phase > (e.bossPhase ?? 0)) {
-          e.bossPhase = phase;
-          for (let i = 0; i < 2 && state.enemies.filter((n) => n.alive).length < 5; i++) {
-            const sx = i ? 3.5 : 13.5;
-            state.enemies.push({
-              id: state.nextId++,
-              kind: 'substitution',
-              x: sx,
-              y: 14.5,
-              hp: 1,
-              speed: 1.2,
-              heading: 0,
-              retargetIn: 0,
-              attackIn: 1,
-              hurtFor: 0,
-              alive: true,
-            });
-          }
-        }
-      }
-      continue;
-    }
-    let speed: number;
-    if (dist <= TUNING.aggroRange && hasLineOfSight(state.map, e.x, e.y, px, py)) {
-      e.heading = Math.atan2(dy, dx);
-      speed = e.speed * (tactical && e.kind === 'insertion' && (e.chargeFor ?? 0) > 0 ? 2 : 1);
-    } else if (dist <= TUNING.aggroRange) {
-      const cx = Math.floor(e.x);
-      const cy = Math.floor(e.y);
-      let best = navigation[cy]?.[cx] >= 0 ? navigation[cy][cx] : Infinity;
-      let targetX = cx + 0.5;
-      let targetY = cy + 0.5;
-      for (const [ox, oy] of [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ]) {
-        const raw = navigation[cy + oy]?.[cx + ox];
-        const value = raw >= 0 ? raw : Infinity;
-        if (value < best) {
-          best = value;
-          targetX = cx + ox + 0.5;
-          targetY = cy + oy + 0.5;
-        }
-      }
-      e.heading = Math.atan2(targetY - e.y, targetX - e.x);
-      speed = e.speed;
-    } else {
-      if (e.retargetIn <= 0) {
-        e.heading = random(state) * Math.PI * 2 - Math.PI;
-        e.retargetIn = 0.6 + random(state) * 1.2;
-      }
-      speed = e.speed * 0.5;
-    }
-
-    const beforeX = e.x;
-    const beforeY = e.y;
-    const moved = moveCircle(
-      state.map,
-      e.x,
-      e.y,
-      Math.cos(e.heading) * (dist < 0.6 ? 0 : speed) * dt,
-      Math.sin(e.heading) * (dist < 0.6 ? 0 : speed) * dt,
-      TUNING.enemyRadius
-    );
-    e.x = moved.x;
-    e.y = moved.y;
-    if (e.chargeFor) e.chargeFor = Math.max(0, e.chargeFor - dt);
-    if (Math.abs(e.x - beforeX) < 1e-4 && Math.abs(e.y - beforeY) < 1e-4) {
-      e.retargetIn = 0; // blocked → pick a fresh heading next tick
-    }
-
-    if (
-      dist <= TUNING.attackRange &&
-      e.attackIn <= 0 &&
-      hasLineOfSight(state.map, e.x, e.y, px, py)
-    ) {
-      if (e.attackWindup === undefined)
-        e.attackWindup =
-          (e.kind === 'substitution' ? 0.35 : e.kind === 'insertion' ? 0.5 : 0.65) *
-          (state.run.difficulty === 'expert' ? 0.8 : 1);
-      e.attackWindup -= dt;
-      if (e.attackWindup <= 0) {
-        hurtPlayer(state, TUNING.attackDamage, Math.atan2(e.y - py, e.x - px));
-        e.attackIn = TUNING.attackInterval;
-        e.attackWindup = undefined;
-      }
-    } else e.attackWindup = undefined;
-  }
-  // Small, bounded separation pass prevents unreadable enemy stacks.
-  for (let i = 0; i < state.enemies.length; i++)
-    for (let j = i + 1; j < state.enemies.length; j++) {
-      const a = state.enemies[i];
-      const b = state.enemies[j];
-      if (!a.alive || !b.alive) continue;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > 0.01 && distance < 0.55) {
-        const amount = Math.min(0.05, (0.55 - distance) / 2);
-        const moved = moveCircle(
-          state.map,
-          b.x,
-          b.y,
-          (dx / distance) * amount,
-          (dy / distance) * amount,
-          TUNING.enemyRadius
-        );
-        b.x = moved.x;
-        b.y = moved.y;
-      }
-    }
-}
-
-function hurtPlayer(state: GameState, amount: number, angle = state.player.angle) {
-  if (state.run.mode === 'practice') return;
-  const damage = amount * (state.run.difficulty === 'expert' ? 1.5 : 1);
-  state.player.health -= damage;
-  state.damageTaken += damage;
-  state.lastDamageAngle = angle;
-  state.damageFor = 0.4;
-  emit(state, 'hurt');
-}
-
-function stepProjectiles(state: GameState, dt: number) {
-  for (const shot of state.projectiles) {
-    const steps = Math.max(1, Math.ceil((Math.hypot(shot.vx, shot.vy) * dt) / 0.1));
-    for (let i = 0; i < steps && shot.life > 0; i++) {
-      shot.x += (shot.vx * dt) / steps;
-      shot.y += (shot.vy * dt) / steps;
-      if (collides(state.map, shot.x, shot.y, 0.08)) shot.life = 0;
-      else if (Math.hypot(shot.x - state.player.x, shot.y - state.player.y) < 0.3) {
-        shot.life = 0;
-        hurtPlayer(state, 10, Math.atan2(-shot.vy, -shot.vx));
-      }
-    }
-    shot.life -= dt;
-  }
-  state.projectiles = state.projectiles.filter((p) => p.life > 0);
-}
-
-function collectPickups(state: GameState): void {
-  let collected = false;
-  for (const p of state.pickups) {
-    if (p.taken) continue;
-    if (Math.hypot(p.x - state.player.x, p.y - state.player.y) <= TUNING.pickupRadius) {
-      p.taken = true;
-      collected = true;
-      if (p.kind === 'ammo') {
-        state.player.ammo = Math.min(TUNING.maxAmmo, state.player.ammo + TUNING.ammoPerPickup);
-      } else {
-        state.player.health = Math.min(
-          TUNING.maxHealth,
-          state.player.health + TUNING.healthPerPickup
-        );
-      }
-      state.sequence.push(p.base);
-      if (state.sequence.length > 60) state.sequence.shift();
-      state.score += 5;
-    }
-  }
-  if (collected) {
-    emit(state, 'pickup');
-    state.pickups = state.pickups.filter((p) => !p.taken);
-  }
-}
-
-/** Advance the world by `dt` seconds. Mutates and returns `state`. No-op unless playing. */
+/** Moves everything on by `dt` seconds. Does nothing unless the run is on. */
 export function step(state: GameState, dt: number, input: StepInput): GameState {
   if (state.status !== 'playing') return state;
-  state.lastEvent = 'none';
   state.events = [];
-  state.enemies = state.enemies.filter((e) => e.alive);
   state.time += dt;
-  state.fireCooldown = Math.max(0, state.fireCooldown - dt);
-  state.muzzleFor = Math.max(0, state.muzzleFor - dt);
-  state.damageFor = Math.max(0, state.damageFor - dt);
-  state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
+  for (const timer of ['cooldown', 'pulseCooldown', 'flash', 'knock'] as const) state[timer] = Math.max(0, state[timer] - dt);
+  for (const mark of state.marks) mark.t += dt;
+  state.marks = state.marks.filter((mark) => mark.t < 0.6);
 
   if (input.turn) turnBy(state, input.turn * TUNING.turnSpeed * dt);
-  movePlayer(state, input.forward, input.strafe, dt);
+  const { player } = state, push = Math.max(1, Math.hypot(input.forward, input.strafe));
+  const ahead = (input.forward / push) * TUNING.moveSpeed * dt, across = (input.strafe / push) * TUNING.strafeSpeed * dt;
+  const cos = Math.cos(player.angle), sin = Math.sin(player.angle);
+  slide(state.map, player, cos * ahead - sin * across, sin * ahead + cos * across, TUNING.playerRadius);
   if (input.fire) fire(state);
   if (input.pulse) firePulse(state);
-  stepEnemies(state, dt);
-  stepProjectiles(state, dt);
-  collectPickups(state);
 
-  const staged = state.run.mode === 'campaign' || state.run.mode === 'practice';
-  for (const relay of state.relays)
-    if (!relay.active && Math.hypot(relay.x - state.player.x, relay.y - state.player.y) < 0.75) {
-      relay.active = true;
-      state.score += 50;
-      state.player.ammo = Math.min(TUNING.maxAmmo, state.player.ammo + 12);
-      emit(state, 'relay');
-    }
+  const quick = (state.run.difficulty === 'expert' ? 1.2 : 1) * (state.run.mode === 'classic' ? Math.min(1.4, 1 + 0.04 * Math.max(0, state.wave - 1)) : 1);
+  for (const enemy of [...state.enemies]) if (enemy.hp > 0) stepEnemy(state, enemy, dt, quick);
+  state.loud = false;
+  bury(state);
+  comeBack(state, dt);
+  apart(state);
+  stepShells(state, dt);
+  takeSupplies(state, dt);
+  stepBuilding(state, dt);
+  if (state.run.mode === 'classic') stepWaves(state, dt);
 
-  if (state.intermission > 0) {
-    state.intermission = Math.max(0, state.intermission - dt);
-    const limit = state.run.stage === 4 ? 2 : state.run.stage === 5 ? 3 : 1;
-    if (state.intermission === 0 && (!staged || state.wave < limit)) startWave(state);
-  }
-
-  if (
-    staged &&
-    state.wave > 0 &&
-    !state.enemies.some((e) => e.alive) &&
-    state.intermission <= 0 &&
-    state.relays.every((r) => r.active)
-  )
-    state.exit.open = true;
-  if (
-    staged &&
-    state.exit.open &&
-    Math.hypot(state.exit.x - state.player.x, state.exit.y - state.player.y) < 0.7
-  ) {
+  if (state.player.health <= 0) { state.status = 'over'; emit(state, 'over'); }
+  else if (state.exit && state.exitOpen && gap(state.exit, player) < 0.7) {
     state.status = 'won';
-    state.score += 100;
+    state.score += 100 + 2 * Math.max(0, Math.round(CAMPAIGNS['proofreader-classic'][state.run.stage - 1].par - state.time));
     emit(state, 'won');
-  }
-
-  if (state.player.health <= 0) {
-    state.player.health = 0;
-    state.status = 'over';
-    emit(state, 'over');
   }
   return state;
 }
 
+/** What to do next, and where. */
+export function objective(state: GameState): { text: string; at: Place | null } {
+  if (state.run.mode === 'classic') return { text: state.wave ? `Wave ${state.wave}` : 'Get ready', at: null };
+  const left = state.consoles.filter((one) => !one.on), on = state.consoles.length - left.length;
+  if (left.length) {
+    const steps = navigate(state), away = (one: Place) => steps[Math.floor(one.y)][Math.floor(one.x)];
+    const near = left.filter((one) => away(one) >= 0).sort((a, b) => away(a) - away(b))[0];
+    const count = `${on} of ${state.consoles.length}`;
+    const cracks = near ? [] : state.map.flatMap((row, y) => row.flatMap((cell, x) => (cell === CRACKED ? [{ x: x + 0.5, y: y + 0.5 }] : [])));
+    if (cracks.length) {
+      const beside = (one: Place) => Math.min(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => away({ x: one.x + dx, y: one.y + dy })).filter((n) => n >= 0));
+      return { text: 'Let an insertion break the cracked wall', at: cracks.sort((a, b) => beside(a) - beside(b))[0] };
+    }
+    if (left[0].base) {
+      const held = [...state.consoles].reverse().find((one) => one.on);
+      return near ? { text: `Packets · ${count}`, at: near } : { text: `${held!.base} opens the door marked ${PAIR[held!.base!]}`, at: gateOf(state, on - 1) };
+    }
+    return { text: `Consoles · ${count}`, at: near ?? left[0] };
+  }
+  const guardian = state.enemies.find((enemy) => enemy.kind === 'guardian');
+  if (guardian) return { text: 'Bring down the guardian', at: guardian };
+  const door = state.gates.find((gate) => gate.open < 1 && !gate.bridge && state.consoles[gate.by]?.base);
+  if (door) return { text: `${state.consoles[door.by].base} opens the door marked ${PAIR[state.consoles[door.by].base!]}`, at: gateOf(state, door.by) };
+  return { text: 'The way out is open', at: state.exit };
+}
+function gateOf(state: GameState, by: number): Place | null {
+  const gate = state.gates.find((one) => one.by === by);
+  return gate ? { x: gate.x + 0.5, y: gate.y + 0.5 } : null;
+}
+
 export function proofResult(state: GameState): RunResult {
-  const accuracy = state.shots ? state.hits / state.shots : 0;
-  const won = state.status === 'won';
+  const accuracy = state.shots ? state.hits / state.shots : 0, won = state.status === 'won';
   return {
     score: state.score,
     seconds: state.time,
     won,
-    medals: [won, won && accuracy >= 0.7, won && state.damageTaken === 0],
-    detail: `${state.kills} cleared · ${Math.round(accuracy * 100)}% accuracy · ${Math.round(state.damageTaken)} integrity lost`,
+    medals: [won, won && accuracy >= 0.7, won && state.damageTaken < 50],
+    detail: `${state.kills} cleared · ${Math.round(accuracy * 100)}% of shots hit · ${Math.round(state.damageTaken)} health lost`,
   };
 }

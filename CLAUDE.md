@@ -3423,6 +3423,10 @@ use `PageLayout`.
   has the rules and what went wrong once. It holds the mouse while you play, so a browser check that needs
   the mouse must save `capture: false` in `khc-arcade-proofreader-settings-v4` first, and only
   `chromium.launch({ channel: 'chromium' })` grants the hold without a screen.
+- **Proofreader Classic is drawn in two steps** (`docs/proofreader-classic.md`): the view writes a material
+  number and a light level for each of its 320x240 pixels, and only `proofreaderClassicArt.ts` knows colours, so
+  a theme change never touches the 3D arithmetic. Its next task is page text over the board, because a line
+  drawn at 320 pixels is too small to read on a phone.
 - **A rules change in an `ArcadeShell` game means a new saved version.** `carrySaves` in `arcadeStorage.ts`
   keeps opened missions open, `earlierBest` shows the old best as the earlier version's, and the old keys
   are read and never written.

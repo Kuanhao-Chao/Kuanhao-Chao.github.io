@@ -470,7 +470,7 @@ describe('checkpoint and progress rules', () => {
     expect(proofResult(s).medals).toEqual([true, false, false]);
   });
   it('keeps the other arcade games on their own versions', () => {
-    expect(rulesVersion('proofreader-classic')).toBe(2);
+    expect(rulesVersion('proofreader-classic')).toBe(3);
     expect(rulesVersion('proofreader')).toBe(4);
     const old = JSON.stringify(emptyProgress(3));
     expect(decodeProgress(old, 4)).toEqual(emptyProgress(4));
