@@ -61,20 +61,26 @@ Only one ambient renderer runs. Diffusion isn't one of them: it lives in the her
 | 0       | Double helix   | It turns about its axis, right-handed                                  |
 | 9       | Chromosome     | Its loops sway, it turns a few degrees, and dust runs along the thread |
 | 18      | Cell           | Dust streams round the nucleus and copper specks travel out from it    |
-| 27      | Neural network | One copper pulse crosses it from upper right to lower left             |
+| 27      | Neural network | A copper signal takes one path through it, another path in each loop    |
 | 36      | Signal track   | Peaks rise and fall slowly, and the tallest tip is copper              |
 
-Each shape rests for 5 seconds and takes 4 to become the next. The dust is the same throughout: 30,720 grains on a computer and 11,264 on a phone. The shapes are drawings. The helix is right-handed, the DNA goes round each bead (nucleosome) about 1.65 times to the left, the chromosome's halves are copies, and both tracks share their peaks. Sizes and timing are chosen for the page, and the tracks are not data.
+Each shape rests for 5 seconds and takes 4 to become the next. The dust is the same throughout: 30,720 grains on a computer and 11,264 on a phone. The shapes are drawings. The helix is right-handed, the DNA goes round each bead (nucleosome) about 1.65 times to the left, the chromosome's halves are copies, and both tracks share their peaks. Sizes and timing are chosen for the page, and the tracks are not data. The network and the cell are illustrations too: the network is a plain one from left to right, not one of the published models.
 
 The first three changes tell one story, and each has its own order in `pointAt`:
 
 - **Helix to chromosome:** the lower left end leaves first and winds into beads. The upper right end folds into the X last.
 - **Chromosome to cell:** the view zooms out. The thread and beads run back behind the photo, and the X loosens into the nucleus. The rest of the cell closes in from outside. The X is never drawn inside a finished nucleus, because chromosomes loosen as the nuclear edge forms.
-- **Cell to network:** the cell's edge loosens first. Its nucleus and other parts tighten into the upper right nodes, which is where the copper pulse then starts.
+- **Cell to network:** the cell's edge loosens first. Its nucleus and other parts tighten into the nearest nodes.
 
-Part of the cell sits behind the photo. `placesOf` looks for the largest cell that keeps its nucleus in full view and at least 65% of its edge on the page, and for the largest chromosome that is in full view.
+The cell and the network are drawn round the photo (December 2026, the owner's picks from drafts):
 
-The scene has to stay quieter than the words next to it. At rest it covers at most 2.5% of the first screen, changes at most 4% of it a second, fills at most 35% of the space round the photo, and never touches text. `audit:hero` measures all four.
+- **Cell:** the photo is inside it. Its edge passes on all four sides, and the nucleus is in full view, above the photo where there is room and beside it otherwise. `cellPlace` fits both to the page.
+- **Network:** 30 to 40 nodes in layers from left to right (`netOf`). The middle layers part above and below the photo, so no node is hidden behind it. On a phone the name is right under the photo, so the layers there stay above it.
+- **Signals:** `routesOf` picks four paths, each from the first layer to the last along real links. The loop's number decides which one is lit, so the whole animation repeats after four loops (180 seconds). A node or link belongs to several paths at once, which is why `kind` holds one bit for each.
+
+`placesOf` also looks for the largest chromosome that is in full view.
+
+The scene has to stay quieter than the words next to it. At rest it covers at most 2.5% of the first screen, changes at most 4% of it a second, fills at most 35% of the space round the photo (55% for the cell and the network, which have to be on all four sides of it), and never touches text. `audit:hero` measures all of these.
 
 ### How it draws
 
@@ -84,7 +90,7 @@ The scene has to stay quieter than the words next to it. At rest it covers at mo
 - **In the zoom, a grain changes places halfway**, when both its shapes are unseen. Move that moment and grains blink; the unit test catches it.
 - **A grain that reaches the end of its row starts again unseen.** During a change it belongs to two rows, so both have to fade it (`restart`). When only one did, a few grains a frame jumped across the page. The unit test that follows single grains through the whole loop found that.
 - **`HeroArt.astro` passes the boxes of the words**, and the shader thins the dust near them. The photo isn't one of them, because it is opaque and in front.
-- **Paused and reduced motion hold the shape on screen**, which is the helix on a fresh page. Calm runs at 0.6 speed and is paler. Drawing stops when the tab is hidden or the hero is off screen.
+- **Paused and reduced motion hold the shape on screen**, which is the helix on a fresh page. A network that is held shows no signal, so none is stopped halfway. Calm runs at 0.6 speed and is paler. Drawing stops when the tab is hidden or the hero is off screen.
 - **Without WebGL2**, or when a lost context doesn't return within 3 seconds, the helix is drawn once on a fresh 2D canvas. A canvas keeps the first kind of context it gave out.
 - **Nothing is downloaded** for a visitor who chose another scene.
 

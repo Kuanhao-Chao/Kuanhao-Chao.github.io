@@ -16,13 +16,14 @@ import {
   KIND,
   HELIX,
   LOOP_SECONDS,
+  ROUTES,
   NETWORK,
   POSES,
   ROWS,
-  SHADES,
   SHAPES,
   STAGGER,
   STILL_SECONDS,
+  WAVE,
   WIDTH,
   buildDust,
   buildShapes,
@@ -32,12 +33,12 @@ import {
   spin,
   unit,
   waveFront,
-  waveWidth,
   pathOf,
   pivot,
   type Dust,
   type Space,
 } from './diffusionModel';
+import { palette, SHADES } from './dust';
 
 /** Boxes the dust stays out of: left, top, right, bottom in canvas pixels. */
 export type Box = [number, number, number, number];
@@ -83,10 +84,10 @@ uniform vec2 uSize;
 uniform vec2 uGrain;     // point size, fading depth, breathing and wave for each of the two shapes
 uniform vec2 uDepth;
 uniform vec2 uBreath;
-uniform vec3 uWave;      // where the wave is in each shape, and its width
+uniform vec3 uWave;      // where the signal is in each shape, and which way it goes
 uniform vec3 uPivot[2];  // the point each shape turns about
 uniform vec4 uZoom;      // middle of the nucleus, half the helix's length, and the shape that is leaving
-uniform vec4 uPath;      // the wave's direction, then where the dust starts and stops thinning near text
+uniform vec4 uPath;      // the helix's direction, then where the dust starts and stops thinning near text
 uniform vec4 uClear[${MAX_CLEAR}];
 uniform vec4 uColour[${SHADES.length}];
 out vec4 vColour;
@@ -118,7 +119,10 @@ Grain place(float shape, int row, vec4 q, vec3 about, float breaths, float front
   if (kind == ${KIND.cargo}) { active_ = 1.0; seen *= 1.0 - 0.75 * aSeed.x; }
   if (kind == ${KIND.peak}) active_ = smoothed(((two.x - p.y) / two.y - 0.72) / 0.3);
   if (kind == ${KIND.tip}) active_ = 0.85 + 0.15 * breath;
-  if (shape == ${f(NETWORK)}) { float away = (dot(p.xy, uPath.xy) - front) / uWave.z; active_ = exp(-away * away); }
+  if (shape == ${f(NETWORK)}) {
+    float away = (mix(two.x, two.y, u) - front) / ${f(WAVE)};
+    active_ = ((kind - ${KIND.route}) >> int(uWave.z + 0.5) & 1) == 1 ? exp(-away * away) : 0.0;
+  }
   return Grain(turn(p - about, q) + about, seen, ends, active_, two.w, two.x);
 }
 void main() {
@@ -145,7 +149,7 @@ void main() {
   float part = outside ? float(e > 0.5) : e;
   float loose = sin(TAU * 0.5 * e);
   float stir = loose * calm;
-  float restart = pow(max(from.ends, 1e-4), min(1.0, 12.0 * (1.0 - e))) * pow(max(to.ends, 1e-4), min(1.0, 12.0 * e));
+  float restart = pow(max(from.ends, 1e-4), min(1.0, 20.0 * (1.0 - e))) * pow(max(to.ends, 1e-4), min(1.0, 20.0 * e));
   vec3 m = mix(from.p, to.p, part);
   vec3 swirl = vec3(
     sin(0.017 * m.y / k + 0.012 * m.z / k + wave(11.0)),
@@ -159,7 +163,7 @@ void main() {
   float depth = clamp(0.5 + p.z / (2.0 * mix(uDepth.x, uDepth.y, e) * k), 0.0, 1.0);
   float active_ = mix(from.active_, to.active_, e) * (1.0 - loose);
   vec2 at = uPlace.xy + p.xy * near;
-  float seen = outside ? mix(from.seen * (1.0 - leave), to.seen * enter, part) : max(mix(from.seen, to.seen, e), 0.62 * loose) * (1.0 - 0.3 * loose);
+  float seen = outside ? mix(from.seen * (1.0 - leave), to.seen * enter, part) : max(mix(from.seen, to.seen, e), (uNow.x == ${f(CELL)} ? 0.32 : 0.62) * loose) * (1.0 - (uNow.x == ${f(CELL)} ? 0.5 : 0.3) * loose);
   seen *= restart * mix(0.34, 1.0, depth) * (1.0 + 0.7 * active_) * uLook.w;
   for (int i = 0; i < ${MAX_CLEAR}; i++) {
     vec4 box = uClear[i];
@@ -188,23 +192,6 @@ void main() {
   float a = vColour.a * (1.0 - smoothstep(0.35, 1.0, d));
   colour = vec4(vColour.rgb * a, a);
 }`;
-
-/** Three greens and the copper, in SHADES order: ink for light pages, light for dark ones. */
-const INK = ['#1f7a45', '#4a9470', '#79ad97', '#b67a49'];
-const GLOW = ['#8fd8b3', '#62b897', '#4b938a', '#e3a977'];
-const PHOSPHOR: Record<string, string> = { amber: '#ffb000', green: '#33ff33' };
-
-function palette(): { colours: Float32Array; scale: number } {
-  const { theme = 'light', crtMode = 'off' } = document.documentElement.dataset;
-  const phosphor = crtMode === 'off' ? null : (PHOSPHOR[crtMode] ?? '#38fdf8');
-  const light = !phosphor && ['light', 'parchment'].includes(theme);
-  const colours = new Float32Array(SHADES.length * 4);
-  (light ? INK : GLOW).forEach((ink, i) => {
-    const v = parseInt((phosphor ?? ink).slice(1), 16);
-    colours.set([(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, 0.72], i * 4);
-  });
-  return { colours, scale: light ? 1.45 : 1.5 };
-}
 
 const isCoarse = () => matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 
@@ -350,7 +337,8 @@ export function createDiffusionRenderer(
     gl.uniform2f(uniforms.uGrain, GRAIN[now.from], GRAIN[now.to]);
     gl.uniform2f(uniforms.uDepth, DEPTH[now.from], DEPTH[now.to]);
     gl.uniform2f(uniforms.uBreath, BREATHS[now.from], BREATHS[now.to]);
-    gl.uniform3f(uniforms.uWave, waveFront(now.age, space), waveFront(0, space), waveWidth(space));
+    // A picture that stands still shows the network at rest, with no signal stopped halfway.
+    gl.uniform3f(uniforms.uWave, waveFront(running === false ? 0 : now.age), waveFront(0), now.route);
     gl.uniform4f(uniforms.uZoom, ...pathOf(now, space));
     gl.uniform3fv(uniforms.uPivot, [...pivot(now.from, space), ...pivot(now.to, space)]);
     const [ax, ay] = helixAxis(space);
@@ -368,7 +356,7 @@ export function createDiffusionRenderer(
     told.frames = String(++frames);
     told.shape = String(now.t < 0.5 ? now.from : now.to);
     told.change = now.t.toFixed(3);
-    told.seconds = seconds.toFixed(2);
+    told.seconds = (seconds % LOOP_SECONDS).toFixed(2);
     told.quality = quality.toFixed(2);
   }
 
@@ -382,7 +370,7 @@ export function createDiffusionRenderer(
     const dt = Math.min(0.1, elapsed / 1000) * (calm ? 0.6 : 1);
     gather = Math.min(1, gather + dt / INTRO_SECONDS);
     clock = (clock + dt) % CYCLE;
-    seconds = (seconds + dt) % LOOP_SECONDS;
+    seconds = (seconds + dt) % (ROUTES * LOOP_SECONDS);
     const ease = 1 - Math.exp(-dt * 2.6);
     lean.x += (lean.toX - lean.x) * ease;
     lean.y += (lean.toY - lean.y) * ease;
@@ -454,7 +442,7 @@ export function createDiffusionRenderer(
     },
     show(shape) {
       gather = 1;
-      seconds = (shape * (HOLD + CHANGE)) % LOOP_SECONDS;
+      seconds = (shape * (HOLD + CHANGE)) % (ROUTES * LOOP_SECONDS);
       draw();
     },
     refreshPalette() {

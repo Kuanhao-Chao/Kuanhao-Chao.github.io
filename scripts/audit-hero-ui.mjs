@@ -30,8 +30,10 @@ const SHAPES = ['helix', 'chromosome', 'cell', 'network', 'signal'];
 const FLAG = 'diffusion-1';
 /** Shares of the first screen, in percent. */
 const LIMIT = { cover: 2.5, rest: 4, change: 5, fill: 35 };
-/** Every shape but the signal has to leave two of the four corners round the photo quiet. */
-const QUIET = ['helix', 'chromosome', 'cell', 'network'];
+/** The cell and the network are drawn round the photo, so they may fill more of the space there. */
+const ROUND = { cell: 55, network: 55 };
+/** The first two shapes have to leave two of the four corners round the photo quiet. */
+const QUIET = ['helix', 'chromosome'];
 /** The cell was once so large and pale that it was hard to tell what it was. Its lines have to stay nearly as dark as the helix's. */
 const CELL_INK = 0.9;
 /** The least distance between dust and text, in pixels. */
@@ -154,6 +156,8 @@ function measure(drawn, empty, { text, photo, left }) {
   const cell = 24;
   const used = [0, 0, 0, 0];
   const all = [0, 0, 0, 0];
+  /** Blocks with dust left of the photo, right of it, above and below. */
+  const sides = [0, 0, 0, 0];
   for (let y = 69; y + cell <= height; y += cell)
     for (let x = left; x + cell <= width; x += cell) {
       if (x + cell > photo[0] && x < photo[2] && y + cell > photo[1] && y < photo[3]) continue;
@@ -161,7 +165,10 @@ function measure(drawn, empty, { text, photo, left }) {
       for (let j = 0; j < cell; j++) for (let i = 0; i < cell; i++) n += on[(y + j) * width + x + i];
       const corner = (x + cell / 2 > (photo[0] + photo[2]) / 2 ? 1 : 0) + (y + cell / 2 > (photo[1] + photo[3]) / 2 ? 2 : 0);
       all[corner]++;
-      if (n > cell * cell * 0.03) used[corner]++;
+      if (n <= cell * cell * 0.03) continue;
+      used[corner]++;
+      const beside = y + cell > photo[1] && y < photo[3];
+      sides[beside ? (x < photo[0] ? 0 : 1) : y < photo[1] ? 2 : 3]++;
     }
   const sum = (v) => v.reduce((a, b) => a + b, 0);
   let ink = 255;
@@ -173,6 +180,7 @@ function measure(drawn, empty, { text, photo, left }) {
     nearest,
     fill: (100 * sum(used)) / sum(all),
     corners: used.map((n, i) => (100 * n) / all[i]),
+    sides,
   };
 }
 
@@ -211,7 +219,7 @@ async function drawing(browser, engine, profile, theme) {
         const moved = share(drawn, await pixels(page));
         await writeFile(join(artifacts, `${scope.replaceAll('/', '-')}-${shape}.png`), drawn.png);
         const m = measure(drawn, empty, boxes);
-        const note = `covers ${m.cover.toFixed(2)}%, changes ${moved.toFixed(2)}%/s, ${Math.round(m.nearest)}px from text, fills ${Math.round(m.fill)}%, corners ${m.corners.map(Math.round).join('/')}, ink ${m.ink}`;
+        const note = `covers ${m.cover.toFixed(2)}%, changes ${moved.toFixed(2)}%/s, ${Math.round(m.nearest)}px from text, fills ${Math.round(m.fill)}%, corners ${m.corners.map(Math.round).join('/')}, sides ${m.sides.join('/')}, ink ${m.ink}`;
         ink[shape] = m.ink;
         assert.ok(m.cover > 0.25, `nothing to see: ${note}`);
         assert.ok(m.cover <= LIMIT.cover && moved <= LIMIT.rest, note);
@@ -219,7 +227,8 @@ async function drawing(browser, engine, profile, theme) {
         assert.ok(m.nearest >= CLEAR[profile], `too close to text: ${note}`);
         if (shape === 'cell') assert.ok(m.ink >= CELL_INK * ink.helix, `paler than the helix (${ink.helix}): ${note}`);
         if (profile === 'desktop') {
-          assert.ok(m.fill <= LIMIT.fill, note);
+          assert.ok(m.fill <= (ROUND[shape] ?? LIMIT.fill), note);
+          if (shape in ROUND) assert.ok(Math.min(...m.sides) >= 8, `not on every side of the photo: ${note}`);
           if (QUIET.includes(shape)) assert.ok(m.corners.filter((c) => c < 12).length >= 2, note);
         }
         return note;
@@ -237,6 +246,20 @@ async function drawing(browser, engine, profile, theme) {
         return note;
       });
     }
+    await check(`${scope}: a signal takes another way through the network in the next loop`, async () => {
+      // Time stands still in between, so only the lit dots and links can differ.
+      const [network, loop, middle] = [SHAPES.indexOf('network'), SHAPES.length, 0.3];
+      const seen = [];
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      for (const moment of [0, loop, 0]) {
+        await goTo(page, network + middle + moment);
+        seen.push(await pixels(page));
+      }
+      const [other, same] = [share(seen[0], seen[1]), share(seen[0], seen[2])];
+      const note = `${other.toFixed(3)}% of the screen differs, and ${same.toFixed(3)}% for the same way`;
+      assert.ok(other > 0.01 && other > 3 * same, note);
+      return note;
+    });
     assert.deepEqual(errors, [], scope);
   } finally {
     await context.close();

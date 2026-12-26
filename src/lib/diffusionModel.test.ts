@@ -11,6 +11,7 @@ import {
   LOOP_SECONDS,
   NETWORK,
   POSES,
+  ROUTES,
   ROWS,
   SHAPES,
   TILT,
@@ -18,33 +19,36 @@ import {
   beads,
   buildDust,
   buildShapes,
-  coverage,
   fromEdge,
   fromPhoto,
   helixAxis,
+  netOf,
   nowAt,
   peaksOf,
-  pebble,
   placesOf,
   pointAt,
+  rim,
+  routesOf,
   spin,
   waveFront,
   wound,
   type Space,
 } from './diffusionModel';
+import { coverage } from './dust';
 
-// The room round the photo, as HeroArt.astro measures it at 1440x790, 390x844 and 844x390, and close to
-// it at 1920, 1024, 768 and 320.
-const DESKTOP: Space = { left: -330, right: 302, top: -380, bottom: 347, photoW: 144, photoH: 180 };
-const PHONE: Space = { left: -195, right: 195, top: -108, bottom: 90, photoW: 72, photoH: 72 };
-const SIDEWAYS: Space = { left: -170, right: 128, top: -140, bottom: 68, photoW: 80, photoH: 80 };
+// The room round the photo, as HeroArt.astro measures it at 1440x790, 390x844 and 844x390, and at 1920,
+// 1280, 1024, 768 and 320 wide.
+const DESKTOP: Space = { left: -304, right: 304, top: -378, bottom: 399, photoW: 144, photoH: 180, edge: 304 };
+const PHONE: Space = { left: -195, right: 195, top: -76, bottom: 72, photoW: 60, photoH: 60, edge: 195 };
+const SIDEWAYS: Space = { left: -128, right: 138, top: -132, bottom: 136, photoW: 80, photoH: 80, edge: 138 };
 const SPACES = { DESKTOP, PHONE, SIDEWAYS };
 const EVERY = {
   ...SPACES,
-  LARGE: { left: -330, right: 420, top: -385, bottom: 347, photoW: 144, photoH: 180 },
-  SMALL_LAPTOP: { left: -172, right: 141, top: -368, bottom: 332, photoW: 102, photoH: 128 },
-  TABLET: { left: -320, right: 320, top: -120, bottom: 110, photoW: 96, photoH: 96 },
-  SMALL_PHONE: { left: -160, right: 160, top: -100, bottom: 84, photoW: 52, photoH: 52 },
+  LARGE: { left: -304, right: 420, top: -382, bottom: 399, photoW: 144, photoH: 180, edge: 544 },
+  LAPTOP: { left: -320, right: 208, top: -374, bottom: 395, photoW: 128, photoH: 160, edge: 208 },
+  SMALL_LAPTOP: { left: -170, right: 142, top: -367, bottom: 377, photoW: 102, photoH: 128, edge: 142 },
+  TABLET: { left: -320, right: 320, top: -138, bottom: 132, photoW: 96, photoH: 96, edge: 384 },
+  SMALL_PHONE: { left: -160, right: 160, top: -68, bottom: 64, photoW: 52, photoH: 52, edge: 160 },
 } satisfies Record<string, Space>;
 const SIGNAL = SHAPES.length - 1;
 /** A row's points in its first pose, and its traits. */
@@ -68,8 +72,10 @@ describe('the loop', () => {
       expect(nowAt(start + 1)).toMatchObject({ from: shape, to: (shape + 1) % SHAPES.length, t: 0 });
       expect(nowAt(start + HOLD + CHANGE / 2).t).toBeCloseTo(0.5);
     }
-    expect(nowAt(LOOP_SECONDS)).toEqual(nowAt(0));
-    expect(nowAt(-1)).toEqual(nowAt(LOOP_SECONDS - 1));
+    // Each loop sends its signal through the network another way, and then they start again.
+    expect(nowAt(LOOP_SECONDS)).toEqual({ ...nowAt(0), route: 1 });
+    expect(nowAt(ROUTES * LOOP_SECONDS)).toEqual(nowAt(0));
+    expect(nowAt(-1)).toEqual(nowAt(ROUTES * LOOP_SECONDS - 1));
   });
 
   it.each(Object.entries(SPACES))('never makes a grain jump: %s', (_, space) => {
@@ -100,7 +106,7 @@ describe('the loop', () => {
   it('gives the dust a short way to go', () => {
     const shapes = buildShapes(DESKTOP);
     for (let from = 0; from < SHAPES.length; from++) {
-      const now = { from, to: (from + 1) % SHAPES.length, age: 0 };
+      const now = { from, to: (from + 1) % SHAPES.length, age: 0, route: 0 };
       let [sum, count] = [0, 0];
       for (let i = 0; i < dust.count; i += 3) {
         const [a, b] = [0, 1].map((t) => pointAt(dust, shapes, i, { now: { ...now, t }, seconds: 9 * from, space: DESKTOP }));
@@ -194,35 +200,43 @@ describe('the shapes', () => {
     }
   });
 
-  it.each(Object.entries(EVERY))('shows most of the cell and all of its nucleus: %s', (_, space) => {
+  it.each(Object.entries(EVERY))('keeps the photo inside the cell and all of its nucleus in view: %s', (name, space) => {
     const { cell, nucleus } = placesOf(space);
+    /** How far out a place is, where the cell's edge is at 1. */
+    const out = (x: number, y: number) => {
+      const [dx, dy] = [x - cell.x, (y - cell.y) / cell.tall];
+      return Math.hypot(dx, dy) / (cell.radius * rim(Math.atan2(dy, dx), 0));
+    };
     let seen = 0;
+    const sides = new Set<string>();
     for (let i = 0; i < 360; i++) {
       const a = (i / 180) * Math.PI;
       const [x, y] = [Math.cos(a), Math.sin(a)];
-      const [ex, ey] = [cell.x + cell.radius * pebble(a, 0) * x, cell.y + cell.radius * pebble(a, 0) * y];
+      const [ex, ey] = [cell.x + cell.radius * rim(a, 0) * x, cell.y + cell.tall * cell.radius * rim(a, 0) * y];
       // The edge may go behind the photo, but never off the page or into the text.
       if (fromPhoto(space, ex, ey) > 0) {
         seen++;
-        expect(fromEdge(space, ex, ey)).toBeGreaterThan(0);
+        expect(Math.min(ex - space.left, space.right - ex, ey - space.top, space.bottom - ey)).toBeGreaterThan(0);
+        if (Math.abs(ey) < space.photoH) sides.add(ex < 0 ? 'left' : 'right');
+        if (Math.abs(ex) < space.photoW) sides.add(ey < 0 ? 'above' : 'below');
       }
       const [nx, ny] = [nucleus.x + nucleus.radius * x, nucleus.y + nucleus.radius * y];
       expect(fromPhoto(space, nx, ny)).toBeGreaterThan(0);
-      expect(fromEdge(space, nx, ny)).toBeGreaterThan(0);
-      const out = Math.hypot(nx - cell.x, ny - cell.y);
-      expect(out).toBeLessThan(cell.radius * pebble(Math.atan2(ny - cell.y, nx - cell.x), 0));
+      expect(out(nx, ny)).toBeLessThan(1);
     }
-    expect(seen / 360).toBeGreaterThan(0.64);
+    expect(seen / 360).toBeGreaterThan(0.6);
+    if (['DESKTOP', 'LARGE', 'LAPTOP'].includes(name)) expect(nucleus.y).toBeLessThan(-space.photoH);
+    expect([...sides].sort()).toEqual(['above', 'below', 'left', 'right']);
     const rows = rowsOf(buildShapes(space)[CELL * POSES]);
     expect(rows.filter(({ kind }) => kind === KIND.cargo)).toHaveLength(3);
     expect(rows.filter(({ mark }) => mark === 1).length).toBeGreaterThan(100);
   });
 
   it('gives the cell an uneven outline', () => {
+    // Opposite sides of an even shape are the same.
     for (const pose of [-1, 0, 1]) {
-      const out = Array.from({ length: 360 }, (_, i) => pebble((i / 180) * Math.PI, pose));
-      expect(Math.max(...out) / Math.min(...out)).toBeGreaterThan(1.2);
-      expect(Math.max(...out)).toBeLessThan(1);
+      const uneven = Array.from({ length: 180 }, (_, i) => (i / 180) * Math.PI).map((a) => Math.abs(rim(a, pose) - rim(a + Math.PI, pose)));
+      expect(Math.max(...uneven)).toBeGreaterThan(0.05);
     }
   });
 
@@ -286,25 +300,103 @@ describe('the shapes', () => {
         ).toBeLessThan(0);
   });
 
-  it('sends one pulse across the network while it rests, from where the cell was', () => {
-    const [x, y] = helixAxis(DESKTOP);
-    const first = DESKTOP.left * x + DESKTOP.bottom * y;
-    const last = DESKTOP.right * x + DESKTOP.top * y;
-    expect(waveFront(0, DESKTOP)).toBeGreaterThan(last);
-    expect(waveFront(HOLD, DESKTOP)).toBeLessThan(first);
-    let before = Infinity;
-    for (let age = 0; age <= HOLD; age += 0.1) {
-      const front = waveFront(age, DESKTOP);
-      expect(front).toBeLessThan(before);
-      before = front;
+  /** A node that the photo does not cover. */
+  const shown = ({ photoW, photoH }: Space, [x, y]: readonly number[]) =>
+    photoW === photoH ? Math.hypot(x, y) > photoW : Math.abs(x) > photoW || Math.abs(y) > photoH;
+
+  describe('the network', () => {
+    const spaces = Object.entries(EVERY) as [string, Space][];
+
+    it.each(spaces)('stays in the room it has, with every layer in order: %s', (_, space) => {
+      const { layers, links } = netOf(space);
+      expect(layers.length).toBeGreaterThanOrEqual(4);
+      for (const [x, y] of layers.flat()) {
+        expect(x).toBeGreaterThanOrEqual(space.left);
+        expect(x).toBeLessThanOrEqual(space.edge ?? space.right);
+        expect(y).toBeGreaterThanOrEqual(space.top);
+        expect(y).toBeLessThanOrEqual(space.bottom);
+      }
+      const used = new Set<string>();
+      for (const { from, to } of links) {
+        // Every link runs from one layer to a later one, so a signal always moves forward.
+        expect(to[0]).toBeGreaterThan(from[0]);
+        expect(layers[from[0]][from[1]]).toBeDefined();
+        expect(layers[to[0]][to[1]]).toBeDefined();
+        used.add(from.join()).add(to.join());
+      }
+      expect(used.size).toBe(layers.flat().length);
+      expect(() => buildShapes(space)).not.toThrow();
+    });
+
+    it.each(spaces)('sends each signal from the first layer to the last along its links: %s', (_, space) => {
+      const plan = netOf(space);
+      const last = plan.layers.length - 1;
+      const routes = routesOf(plan);
+      expect(routes).toHaveLength(ROUTES);
+      for (const { nodes, links } of routes) {
+        const reached = new Set(nodes.filter((name) => name.startsWith('0,')));
+        expect(reached.size).toBeGreaterThan(0);
+        // Links are in the order of their first layer. Each starts at a node that is already lit.
+        for (const i of links) {
+          const { from, to } = plan.links[i];
+          expect(reached).toContain(from.join());
+          reached.add(to.join());
+        }
+        expect([...reached].sort()).toEqual([...nodes].sort());
+        expect(nodes.some((name) => name.startsWith(`${last},`))).toBe(true);
+        // Every signal goes on to the end, and only a part of the network takes part.
+        for (const name of nodes) if (!name.startsWith(`${last},`)) expect(links.some((i) => plan.links[i].from.join() === name)).toBe(true);
+        expect(links.length).toBeLessThan(0.5 * plan.links.length);
+      }
+      routes.forEach(({ links }, i) => expect(links).not.toEqual(routes[(i + 1) % ROUTES].links));
+    });
+
+    it('lights one route while it rests, another in the next loop, and nothing when it comes or goes', () => {
+      const plan = netOf(DESKTOP);
+      const { layers } = plan;
+      const routes = routesOf(plan);
+      const shapes = buildShapes(DESKTOP);
+      /** The brightest grain on some nodes at a moment of the rest. */
+      const lit = (names: string[], age: number, loop = 0) => {
+        const spots = names.map((name) => name.split(',').map(Number)).map(([layer, node]) => layers[layer][node]).filter((p) => shown(DESKTOP, p));
+        let most = 0;
+        for (let i = 0; i < dust.count; i += 2) {
+          const p = at(DESKTOP, shapes, i, loop * LOOP_SECONDS + NETWORK * (HOLD + CHANGE) + age);
+          if (p.alpha > 0.3 && spots.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < 4)) most = Math.max(most, p.active);
+        }
+        return most;
+      };
+      const every = layers.flatMap((layer, i) => layer.map((_, node) => `${i},${node}`));
+      for (const age of [0, HOLD]) expect(lit(every, age)).toBeLessThan(0.05);
+      const ages = Array.from({ length: 21 }, (_, i) => i / 4);
+      const peak = (names: string[], loop: number) => Math.max(...ages.map((age) => lit(names, age, loop)));
+      for (const loop of [0, 1]) {
+        const start = routes[loop].nodes.filter((name) => name.startsWith('0,'));
+        expect(peak(start, loop)).toBeGreaterThan(0.6);
+        const dark = layers[0].map((_, node) => `0,${node}`).filter((name) => !start.includes(name));
+        expect(dark.length).toBeGreaterThan(0);
+        expect(peak(dark, loop)).toBeLessThan(0.05);
+      }
+    });
+  });
+
+  it('surrounds the photo, with 30 to 40 dots in view', () => {
+    for (const space of [DESKTOP, EVERY.LARGE, EVERY.LAPTOP] as Space[]) {
+      const nodes = netOf(space).layers.flat();
+      expect(nodes.length).toBeGreaterThanOrEqual(30);
+      expect(nodes.length).toBeLessThanOrEqual(40);
+      const { photoW: w, photoH: h } = space;
+      expect(nodes.filter(([x, y]) => x < -w && Math.abs(y) < h).length).toBeGreaterThanOrEqual(2);
+      expect(nodes.filter(([x, y]) => x > w && Math.abs(y) < h).length).toBeGreaterThanOrEqual(3);
+      expect(nodes.filter(([, y]) => y < -h).length).toBeGreaterThanOrEqual(6);
+      expect(nodes.filter(([, y]) => y > h).length).toBeGreaterThanOrEqual(6);
     }
-    // No node is lit when the shape settles or leaves, so nothing brightens in one step.
-    for (const space of Object.values(SPACES)) {
-      const shapes = buildShapes(space);
-      for (const age of [0, HOLD])
-        for (let i = 0; i < dust.count; i += 7)
-          expect(at(space, shapes, i, NETWORK * (HOLD + CHANGE) + age).active).toBeLessThan(0.05);
-    }
+  });
+
+  it('hides no dot behind the photo', () => {
+    // Beside a round photo on a phone held sideways there is too little room to promise that.
+    const { SIDEWAYS: _, ...most } = EVERY;
+    for (const space of Object.values(most) as Space[]) expect(netOf(space).layers.flat().filter((node) => !shown(space, node))).toEqual([]);
   });
 
   it('gives both tracks the same peaks at the same places', () => {

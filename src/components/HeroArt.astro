@@ -84,7 +84,7 @@
         y,
         clear,
         fade: beside ? [24, 66] : [6, 34],
-        space: { ...space, photoW: Math.round(p.width / 2), photoH: Math.round(p.height / 2) },
+        space: { ...space, photoW: Math.round(p.width / 2), photoH: Math.round(p.height / 2), edge: Math.round(Math.min(h.width - x, 620)) },
       };
     }
 
