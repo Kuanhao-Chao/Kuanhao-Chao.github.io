@@ -1,368 +1,182 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
+import GameLayout from '../../layouts/GameLayout.astro';
+import GameBarButton from '../../components/games/GameBarButton.astro';
+import GameCard from '../../components/games/GameCard.astro';
+import GameTools from '../../components/games/GameTools.astro';
+import Icon from '../../components/Icon.astro';
 import TetrisLogo from '../../components/games/TetrisLogo.astro';
+import { PUZZLES } from '../../lib/tetris';
 import { site } from '../../data/site';
+import '../../styles/tetris.css';
 
 const gameLd = {
   '@context': 'https://schema.org',
   '@type': 'VideoGame',
   name: 'Tetris',
   description:
-    'A modern browser Tetris engineered with SRS rotation, wall kicks, 7-bag randomizer, hold, ghost piece, and genomic base matrix aesthetics.',
+    'A browser Tetris with a 100-line marathon, a 40-line race, a two-minute run for points and twelve small puzzles.',
   url: `${site.url}/games/tetris/`,
   author: { '@id': `${site.url}/#person` },
   applicationCategory: 'Game',
   gamePlatform: ['Web browser', 'Mobile web browser'],
-  genre: ['Puzzle', 'Arcade', 'Science Game'],
+  genre: ['Puzzle', 'Arcade'],
   inLanguage: 'en',
   isAccessibleForFree: true,
 };
+const ways = [
+  ['marathon', 'Marathon'],
+  ['sprint', '40 lines'],
+  ['ultra', 'Two minutes'],
+  ['puzzle', 'Puzzles'],
+] as const;
+const moves = [
+  ['left', 'arrow-left', 'Left'],
+  ['right', 'arrow-right', 'Right'],
+  ['soft', 'arrow-down', 'Down'],
+] as const;
+const acts = [
+  ['cw', 'rotate-cw', 'Turn'],
+  ['hard', 'drop', 'Drop'],
+] as const;
+const points = [
+  ['One, two or three lines', '100, 300, 500'],
+  ['Four lines at once', '800'],
+  ['T-spin with one, two or three lines', '800, 1,200, 1,600'],
+  ['Four lines or a T-spin twice, with nothing smaller between', 'half as much again'],
+  ['Each clear in a row after the first', '50 more than the last'],
+  ['An empty board', '800 to 3,200 more'],
+];
 ---
 
-<PageLayout
+<GameLayout
   title="Tetris"
-  eyebrow="Side project"
-  lead="A modern browser Tetris built in this site's style: Super Rotation System (SRS) with wall kicks, a 7-bag randomizer, hold piece, ghost piece projection, and level-based gravity. Play with arrow keys, WASD, on-screen controls, or gestures."
+  lead="Turn the falling pieces, fill whole rows, and keep the stack low. There is a marathon of 100 lines, a race to 40, two minutes for points, and twelve small puzzles."
   image="/og/games/tetris.jpg"
-  description="Tetris — a modern, mobile-friendly browser game by Kuan-Hao Chao: SRS rotation, 7-bag, hold, ghost piece, in a minimalist on-brand palette."
-  width="narrow"
+  description="Tetris in the browser, by Kuan-Hao Chao: a 100-line marathon, a race to 40 lines, two minutes for points, and twelve puzzles, with keys or touch."
 >
+  <TetrisLogo slot="logo" size={42} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(gameLd)} />
 
   <section class="tetris" data-game-root aria-label="Tetris game">
-    <div class="tetris-header-card">
-      <TetrisLogo size={58} />
-      <div class="tetris-header-info">
-        <h2 class="tetris-header-title">Molecular Tetromino Matrix</h2>
-        <p class="tetris-header-subtitle">Super Rotation System (SRS), 7-bag randomizer, hold slot, and ghost piece projection.</p>
+    <div class="game-frame">
+      <div class="game-bar">
+        <div class="game-stats" role="group" aria-label="Current run">
+          <div class="game-stat" data-tetris-stat><span>Score</span><strong>0</strong></div>
+          <div class="game-stat" data-tetris-stat><span>Lines</span><strong>0</strong></div>
+          <div class="game-stat" data-tetris-stat><span>Level</span><strong>1</strong></div>
+          <div class="game-stat game-stat--extra" data-tetris-stat><span>Best</span><strong>0</strong></div>
+        </div>
+        <div class="game-bar-actions">
+          <GameBarButton icon="pause" activeIcon="play" label="Pause" data-tetris-pause disabled />
+          <GameBarButton icon="volume-off" activeIcon="volume-on" label="Sound off" data-tetris-sound aria-pressed="false" />
+          <GameBarButton icon="rotate-ccw" label="Restart" data-tetris-restart />
+        </div>
+      </div>
+      <div class="tetris-field">
+        <div class="tetris-side tetris-side--left">
+          <button type="button" class="tetris-hold" data-tetris-btn="hold" aria-keyshortcuts="C">
+            <span>Hold</span>
+            <span class="tetris-slot"><canvas data-tetris-hold aria-hidden="true"></canvas></span>
+          </button>
+          <p class="tetris-call" data-tetris-call></p>
+          <p class="tetris-aim" data-tetris-aim hidden></p>
+          <button type="button" class="game-btn tetris-undo" data-tetris-undo aria-keyshortcuts="U" hidden disabled>Undo</button>
+          <ul class="tetris-goals" data-tetris-goals aria-label="Goals"></ul>
+        </div>
+        <div class="game-stage">
+          <canvas
+            data-tetris-canvas
+            data-game-board
+            tabindex="0"
+            role="img"
+            aria-label="Tetris board. Left and right arrows move the piece, the up arrow turns it, the down arrow lowers it, Space drops it, and C holds it."
+          ></canvas>
+        </div>
+        <div class="tetris-side tetris-side--right">
+          <span class="tetris-label">Next</span>
+          <span class="tetris-slot"><canvas data-tetris-next aria-hidden="true"></canvas></span>
+        </div>
+        <div class="tetris-keys" role="group" aria-label="Touch controls">
+          {[moves, acts].map((group) => (
+            <div class="tetris-key-group">
+              {group.map(([action, icon, label]) => (
+                <button type="button" class="tetris-key" data-tetris-btn={action}><Icon name={icon} size={22} /><span>{label}</span></button>
+              ))}
+            </div>
+          ))}
+        </div>
+        <GameCard title="Marathon" detail="Clear 100 lines. The pieces fall faster after every ten." primary="Start">
+          <Fragment slot="keyboard"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> <kbd>Z</kbd> turn · <kbd>↓</kbd> lower · <kbd>Space</kbd> drop · <kbd>C</kbd> hold</Fragment>
+          <Fragment slot="touch">Drag to move, tap to turn, flick down to drop. Or use the buttons.</Fragment>
+          <button slot="actions" type="button" class="game-btn" data-tetris-again hidden disabled>Play again</button>
+          <button slot="actions" type="button" class="game-btn" data-tetris-share hidden disabled>Share</button>
+          <div slot="actions" class="tetris-ways" data-tetris-ways role="group" aria-label="Ways to play">
+            {ways.map(([way, name]) => <button type="button" class="game-btn" data-tetris-way={way} aria-pressed={way === 'marathon' ? 'true' : 'false'}>{name}</button>)}
+          </div>
+        </GameCard>
       </div>
     </div>
 
-    <div class="tetris-stage">
-      <div class="tetris-board">
-        <canvas
-          data-tetris-canvas
-          role="img"
-          aria-label="Tetris playfield — arrow keys, WASD, the on-screen buttons, or swipe to play."
-        ></canvas>
-      </div>
-      <aside class="tetris-panel">
-        <div class="panel-box">
-          <span class="panel-label">Hold</span>
-          <canvas class="mini mini--hold" data-tetris-hold aria-hidden="true"></canvas>
-        </div>
-        <dl class="tetris-stats">
-          <div><dt>Score</dt><dd data-tetris-score>0</dd></div>
-          <div><dt>Lines</dt><dd data-tetris-lines>0</dd></div>
-          <div><dt>Level</dt><dd data-tetris-level>1</dd></div>
-          <div><dt>Best</dt><dd data-tetris-best>0</dd></div>
-        </dl>
-        <div class="panel-box">
-          <span class="panel-label">Next</span>
-          <canvas class="mini mini--next" data-tetris-next aria-hidden="true"></canvas>
-        </div>
-      </aside>
+    <p class="game-status" data-tetris-status role="status" aria-live="polite">Ready when you are.</p>
+    <p class="game-status" data-tetris-earlier hidden></p>
+    <div class="game-actions">
+      <select data-tetris-pick aria-label="Way to play">
+        {ways.slice(0, 3).map(([way, name]) => <option value={way}>{name}</option>)}
+        <optgroup label="Puzzles">
+          {PUZZLES.map(({ name }, i) => <option value={`puzzle-${i + 1}`}>{`${i + 1}. ${name}`}</option>)}
+        </optgroup>
+      </select>
+      <GameTools />
     </div>
 
-    <div class="tetris-controls">
-      <button class="tctl" type="button" data-tetris-btn="left" aria-label="Move left">◀</button>
-      <button class="tctl" type="button" data-tetris-btn="cw" aria-label="Rotate">⟳</button>
-      <button class="tctl" type="button" data-tetris-btn="right" aria-label="Move right">▶</button>
-      <button class="tctl" type="button" data-tetris-btn="soft" aria-label="Soft drop">▼</button>
-      <button class="tctl" type="button" data-tetris-btn="hard" aria-label="Hard drop">⤓</button>
-      <button class="tctl" type="button" data-tetris-btn="hold" aria-label="Hold piece">⇄</button>
-    </div>
-
-    <p class="tetris-status" data-tetris-status role="status" aria-live="polite">
-      Press an arrow, Space, or tap to start
-    </p>
-
-    <div class="tetris-actions">
-      <button class="game-btn" type="button" data-tetris-pause disabled>Pause</button>
-      <button class="game-btn" type="button" data-tetris-restart>Restart</button>
-    </div>
-
-    <details class="tetris-help">
-      <summary>How to Play & SRS Controls</summary>
+    <details class="game-help game-below">
+      <summary>How to play</summary>
       <div class="help-grid muted">
         <p>
-          <strong>Move:</strong> Use <code>Left / Right</code> or <code>A / D</code>.
+          <strong>Keys:</strong> left and right arrows move, or <code>A</code> and <code>D</code>. The up arrow or <code>X</code> turns clockwise and <code>Z</code> turns back. The down arrow lowers the piece, <code>Space</code> drops it, <code>C</code> or <code>Shift</code> holds it, and <code>P</code> pauses.
         </p>
         <p>
-          <strong>Rotate:</strong> Press <code>↑</code>, <code>X</code>, or <code>W</code> (clockwise) / <code>Z</code> (counter-clockwise).
+          <strong>Touch or mouse:</strong> on the board, drag sideways to move, drag down to lower, tap to turn, flick down to drop, and flick up to hold.
         </p>
         <p>
-          <strong>Drop:</strong> Press <code>Space</code> for Hard Drop / <code>↓</code> or <code>S</code> for Soft Drop.
+          <strong>Hold:</strong> puts a piece aside and swaps it back later, once for each piece.
         </p>
         <p>
-          <strong>Hold:</strong> Press <code>Shift</code> or <code>C</code> to swap the active piece into the Hold queue.
+          <strong>T-spin:</strong> a T that is turned into a gap it could not have dropped into. The pieces nudge themselves as they turn, so try it when a piece almost fits.
+        </p>
+        <p>
+          <strong>Goals:</strong> each way to play has three. Meet them over as many runs as you like, and three harder ones follow, twice.
+        </p>
+        <p>
+          <strong>Puzzles:</strong> nothing falls until you drop it, and Undo takes back a piece. Every puzzle can be solved with the pieces you are given.
         </p>
       </div>
+      <table class="tetris-points">
+        <caption>Points at level 1. A marathon multiplies them by the level.</caption>
+        <tbody>
+          {points.map(([what, worth]) => <tr><th scope="row">{what}</th><td>{worth}</td></tr>)}
+        </tbody>
+      </table>
     </details>
   </section>
-</PageLayout>
+</GameLayout>
 
 <script>
   import { initTetris, type TetrisController } from '../../scripts/tetris';
 
   let controller: TetrisController | null = null;
+
   function mount() {
     if (controller) return;
     controller = initTetris(document);
   }
+
   function unmount() {
     controller?.destroy();
     controller = null;
   }
+
   document.addEventListener('astro:page-load', mount);
   document.addEventListener('astro:before-swap', unmount);
   mount();
 </script>
-
-<style>
-  .tetris {
-    max-width: 40rem;
-    margin-inline: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-    box-sizing: border-box;
-  }
-
-  .tetris-header-card {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    width: 100%;
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .tetris-header-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .tetris-header-title {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    margin: 0;
-  }
-
-  .tetris-header-subtitle {
-    font-size: 0.8rem;
-    color: var(--color-muted);
-    margin: 0;
-  }
-
-  .tetris-stage {
-    display: flex;
-    gap: clamp(0.6rem, 2vw, 1.1rem);
-    align-items: flex-start;
-    justify-content: center;
-    width: 100%;
-  }
-
-  .tetris-board {
-    flex: none;
-    width: min(32svh, 15rem);
-    max-width: calc(100% - 6.5rem - clamp(0.6rem, 2vw, 1.1rem));
-    height: auto;
-    aspect-ratio: 1 / 2;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-lg, 12px);
-    background: var(--color-surface);
-    overflow: hidden;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  }
-
-  .tetris-board canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  .tetris-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    min-width: 6.5rem;
-  }
-
-  .panel-box {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    background: var(--color-surface);
-  }
-
-  .panel-label {
-    font-size: var(--fs-meta, 0.72rem);
-    letter-spacing: var(--tracking-meta, 0.05em);
-    text-transform: uppercase;
-    color: var(--color-muted);
-    font-weight: 600;
-  }
-
-  .mini {
-    width: 4rem;
-    height: 4rem;
-    display: block;
-  }
-
-  .tetris-stats {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    background: var(--color-surface);
-    margin: 0;
-  }
-
-  .tetris-stats dt {
-    font-size: var(--fs-meta, 0.72rem);
-    letter-spacing: var(--tracking-meta, 0.05em);
-    text-transform: uppercase;
-    color: var(--color-muted);
-    font-weight: 600;
-  }
-
-  .tetris-stats dd {
-    margin: 0;
-    font-family: var(--font-mono, monospace);
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--color-ink);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .tetris-controls {
-    display: flex;
-    gap: 0.4rem;
-    width: 100%;
-    max-width: 22rem;
-    justify-content: center;
-  }
-
-  .tctl {
-    flex: 1;
-    min-height: 44px;
-    padding: 0.4rem;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: 1.05rem;
-    font-weight: 700;
-    line-height: 1;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-    user-select: none;
-    box-sizing: border-box;
-  }
-
-  .tctl:hover:not(:disabled),
-  .game-btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .tctl:active:not(:disabled),
-  .game-btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .tetris-status {
-    min-height: 1.4em;
-    text-align: center;
-    font-size: var(--fs-small, 0.85rem);
-    color: var(--color-ink);
-    margin: 0;
-  }
-
-  .tetris-actions {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .game-btn {
-    min-height: 44px;
-    padding: 0.5em 1.2em;
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: var(--fs-small, 0.85rem);
-    font-weight: 600;
-    line-height: 1;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-    box-sizing: border-box;
-  }
-
-  .game-btn:disabled {
-    opacity: 0.42;
-    cursor: default;
-  }
-
-  .tetris-help {
-    width: 100%;
-    margin-top: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface);
-    border: 1px solid var(--color-rule);
-    border-radius: var(--radius-md, 8px);
-    box-sizing: border-box;
-  }
-
-  .tetris-help summary {
-    color: var(--color-ink);
-    font-size: var(--fs-small, 0.88rem);
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .help-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem 1.5rem;
-    padding-top: var(--space-3);
-    font-size: var(--fs-meta, 0.8rem);
-    line-height: 1.5;
-  }
-
-  .help-grid strong {
-    color: var(--color-ink);
-  }
-
-  @media (max-width: 620px) {
-    .help-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .tctl,
-    .game-btn {
-      transition: none;
-    }
-  }
-</style>

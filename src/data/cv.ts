@@ -387,7 +387,7 @@ export const sideProjects: SideProject[] = [
   {
     name: 'Tetris',
     detail:
-      'Molecular tetromino puzzle implementing the Super Rotation System (SRS), complete with a hold queue, ghost projection, and matrix line clearing.',
+      'Falling-block puzzle with a 100-line marathon, a race to 40 lines, two minutes for points, and twelve small puzzles that each have a solution, for keyboard or touch.',
     url: '/games/tetris/',
   },
   {

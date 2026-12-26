@@ -10,7 +10,7 @@ import { setLabel } from '../lib/domLabel';
 function offerToBoard(event: KeyboardEvent, doc: Document, root: HTMLElement) {
   const unfocused = event.target === doc.body || event.target === doc.documentElement;
   if (!unfocused || event.defaultPrevented || !isGameKey(event) || doc.querySelector('dialog[open]')) return;
-  const board = root.querySelector<HTMLElement>('[data-game-board], canvas') ?? root;
+  const board = root.querySelector<HTMLElement>('[data-game-board]') ?? root.querySelector('canvas') ?? root;
   if (!boardInView(board.getBoundingClientRect(), window.innerHeight)) return;
   event.stopImmediatePropagation();
   const { key, code, location, repeat, shiftKey } = event;

@@ -144,5 +144,5 @@ export const pageLastModified = new Map([
   ['/games/proofreader-classic/', '2026-12-23'],
   ['/games/proofreader/', '2026-12-25'],
   ['/games/snake/', '2026-12-23'],
-  ['/games/tetris/', '2026-10-18'],
+  ['/games/tetris/', '2026-12-25'],
 ]);

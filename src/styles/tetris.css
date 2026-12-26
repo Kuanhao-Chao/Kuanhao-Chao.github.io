@@ -1,0 +1,91 @@
+/* Only what Tetris adds to the shared game frame: a column on each side of a tall board, and the row of
+   touch buttons under it. */
+.tetris .game-frame {
+  --side: 9rem;
+  --game-ratio: .5;
+  --game-chrome: 11.75rem;
+  --board: calc((100svh - var(--game-chrome)) * .5);
+  width: min(100%, calc(var(--board) + 2 * var(--side)));
+}
+.tetris-field { position: relative; display: grid; grid-template-columns: minmax(var(--side), 1fr) minmax(0, var(--board)) minmax(var(--side), 1fr); }
+.tetris-field :is(canvas, button) { -webkit-tap-highlight-color: transparent; }
+.tetris .game-stage { align-self: start; border-inline: 1px solid var(--color-rule); box-sizing: border-box; }
+
+.tetris-side { display: flex; flex-direction: column; gap: .6rem; min-width: 0; padding: .6rem; box-sizing: border-box; }
+.tetris-label, .tetris-hold > span:first-child { font: 600 .8rem/1.2 var(--font-body); color: var(--color-muted); text-align: center; }
+/* The canvas never sets the size of its own box. */
+.tetris-slot { position: relative; display: block; min-height: 0; }
+.tetris-slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tetris-side--right .tetris-slot { flex: 1 1 auto; }
+.tetris-hold { display: grid; gap: .1rem; padding: .4rem; border: 1px solid var(--color-rule); border-radius: .6rem; background: none; color: var(--color-ink); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tetris-hold:hover { border-color: var(--color-accent); }
+.tetris-hold .tetris-slot { height: 3.6rem; }
+.tetris-call { min-height: 3.9rem; margin: 0; font: 700 .95rem/1.3 var(--font-body); color: var(--color-ink); text-align: center; white-space: pre-line; opacity: 0; transition: opacity .25s; }
+.tetris-call[data-on='true'] { opacity: 1; transition: none; }
+.tetris-aim { margin: 0; font-size: .85rem; line-height: 1.35; text-align: center; color: var(--color-ink); }
+.tetris .tetris-side [hidden] { display: none; }
+.tetris-undo { padding-inline: .4rem; }
+.tetris-goals { display: grid; gap: .45rem; margin: auto 0 0; padding: 0; list-style: none; font-size: .78rem; line-height: 1.35; color: var(--color-muted); }
+.tetris-goals li { margin: 0; padding-left: 1.15rem; position: relative; }
+.tetris-goals li::before { content: ''; position: absolute; left: 0; top: .28em; width: .55rem; height: .55rem; border: 1.5px solid var(--color-muted); border-radius: 50%; box-sizing: content-box; }
+.tetris-goals li[data-met='true'] { color: var(--color-ink); }
+.tetris-goals li[data-met='true']::before { border-color: var(--color-accent); background: var(--color-accent); }
+.tetris-goals li > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.tetris-ways { display: grid; grid-template-columns: repeat(4, auto); gap: .35rem; flex: 1 0 100%; justify-content: center; }
+.tetris-ways[hidden] { display: none; }
+.tetris-ways .game-btn { min-width: 0; padding-inline: .45rem; font-size: .8rem; }
+.tetris-ways .game-btn[aria-pressed='true'] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)); color: var(--color-ink); }
+
+.tetris-keys { display: none; grid-column: 1 / -1; gap: .4rem; padding: .4rem; border-top: 1px solid var(--color-rule); }
+.tetris-key-group { display: contents; }
+.tetris-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem; min-width: 0; min-height: 3.4rem; padding: 0; border: 1px solid var(--color-rule); border-radius: .8rem; background: var(--color-surface); color: var(--color-ink); font: 600 .78rem/1.2 var(--font-body); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.tetris-key[data-down='true'] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
+
+.tetris-points { width: 100%; margin: .25rem 0 .75rem; font-size: .85rem; }
+.tetris-points caption { padding-bottom: .35rem; text-align: left; color: var(--color-muted); }
+.tetris-points th { font-weight: 400; text-align: left; }
+.tetris-points td { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .tetris .game-frame { --game-chrome: 16.1rem; }
+  .tetris-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .tetris .game-frame { --side: 3.9rem; width: 100%; }
+  .tetris-side { gap: .4rem; padding: .35rem; }
+  .tetris-hold { padding: .3rem .1rem; }
+  .tetris-hold .tetris-slot { height: 2.6rem; }
+  .tetris-goals { display: none; }
+  .tetris-call { font-size: .8rem; }
+  .tetris-aim { font-size: .75rem; }
+  .tetris-ways { grid-template-columns: repeat(2, minmax(0, 7.5rem)); }
+}
+/* The smallest phones: the labeled buttons say what the line about gestures would. */
+@media (max-width: 600px) and (max-height: 600px) { .tetris .game-card .game-keys { display: none; } }
+@container game-frame (max-width: 19.5rem) { .tetris .game-stat:nth-child(3) { display: none; } }
+/* A phone on its side: the buttons go where the thumbs are, and the board keeps the height. */
+@media (max-height: 500px) {
+  .tetris .game-frame { --side: 5rem; --game-chrome: 5rem; width: min(100%, calc(var(--board) + 2 * var(--side))); }
+  .tetris-side { gap: .3rem; padding: .35rem; }
+  .tetris-hold .tetris-slot { height: 2.4rem; }
+  .tetris-goals, .tetris .game-card-actions .tetris-ways { display: none; }
+  .tetris-call { min-height: 2.6rem; font-size: .8rem; }
+  .tetris-aim { font-size: .75rem; }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .tetris .game-frame { --keys: 5rem; width: min(100%, calc(var(--board) + 2 * var(--side) + 2 * var(--keys))); }
+  .tetris-field { grid-template-columns: var(--keys) minmax(3.9rem, 1fr) minmax(0, var(--board)) minmax(3.9rem, 1fr) var(--keys); }
+  .tetris-keys { display: contents; }
+  .tetris-key-group { display: grid; align-content: end; gap: .4rem; grid-row: 1; padding: .4rem; }
+  .tetris-key-group:first-child { grid-column: 1; }
+  .tetris-key-group:last-child { grid-column: 5; }
+  .tetris-side--left { grid-area: 1 / 2; }
+  .tetris .game-stage { grid-area: 1 / 3; }
+  .tetris-side--right { grid-area: 1 / 4; }
+}
+.tetris.game-focus-view > .game-frame { --game-chrome: 8.75rem; }
+@media (pointer: coarse), (max-width: 600px) { .tetris.game-focus-view > .game-frame { --game-chrome: 13.1rem; } }
+@media (max-height: 500px) { .tetris.game-focus-view > .game-frame { --game-chrome: 5.5rem; } }
+@media (max-height: 340px) { .tetris .game-card :is(.game-tip, .game-goals) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .tetris-call { transition: none; } }

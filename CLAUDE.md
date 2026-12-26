@@ -3367,8 +3367,8 @@ One token, `cloudflareAnalyticsToken` in `src/data/site.ts`, and one inline scri
 ### The browser games
 
 Engine in `src/lib/`, controller in `src/scripts/`, page in `src/pages/games/`, and a `window.__…` hook
-that the audits drive. December 2026 gave Dino Run, Genome Jumper, CRISPR Commander, Phage Defense
-and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyride) one frame; the other games still use
+that the audits drive. December 2026 gave Dino Run, Genome Jumper, CRISPR Commander, Phage Defense,
+Tetris and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyride) one frame; the other games still use
 `PageLayout`.
 
 - **The board comes first.** `GameLayout.astro` puts the title, then the board, then everything else, and
@@ -3392,7 +3392,7 @@ and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyride) one
   accessible name. `setLabel` on the button itself replaces everything in it, icon included.
 - **The start, pause and result cards are page text**, never drawn on the canvas, so they follow all six
   themes and a screen reader can read them.
-- **Dino Run, Genome Jumper, CRISPR Commander and Phage Defense draw with one kit**, `src/scripts/paperArt.ts`: each place
+- **Dino Run, Genome Jumper, CRISPR Commander, Phage Defense and Tetris draw with one kit**, `src/scripts/paperArt.ts`: each place
   is one hue mixed over the page's own background, and coral, amber and plum are kept for what can end a run.
   The first two logos use the same outlines as the characters. `docs/dino-run.md`, `docs/genome-jumper.md`
   and `docs/crispr-commander.md` hold the rules each game promises, and their tests play whole runs to check
@@ -3401,6 +3401,9 @@ and the four `ArcadeShell` games (both Proofreaders, Snake, Jetpack Joyride) one
 - **Phage Defense's board turns, its rules do not** (`docs/phage-defense.md`). On a phone the map stands
   upright: `place(x, y, upright)` turns a square into a point, and nothing else knows which way up it is.
   Color belongs to the phages alone; a defense shows what it works on by carrying their colors.
+- **Tetris has three canvases, and the board is not the first** (`docs/tetris.md`). Shared code that hands keys
+  to the board has to look for `[data-game-board]` before it falls back to the first canvas. Its puzzles are
+  solved by a search in the tests, so a changed board or piece list fails there if it can no longer be won.
 - **Proofreader (3D) mixes its colors with the same kit** and draws them flat. Its six buildings are data
   in `proofreaderLevels.ts`: a wall there is the wall you see and the wall you hit. `docs/proofreader-3d.md`
   has the rules and what went wrong once. It holds the mouse while you play, so a browser check that needs

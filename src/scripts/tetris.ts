@@ -1,54 +1,36 @@
 /**
- * Tetris DOM controller — Canvas-2D rendering (playfield + ghost + hold + next),
- * a gravity loop with lock delay, keyboard (DAS/ARR) and touch (gestures + an
- * on-screen control bar) input, HUD, and a view-transition-safe lifecycle.
- *
- * All rules live in the pure engine (`src/lib/tetris.ts`); this file only draws,
- * feeds input, and clocks it. `initTetris` is idempotent per canvas and returns a
- * `destroy()` that cancels the loop and removes every listener, so navigating away
- * under the global ClientRouter never leaks a second loop. Colours come from CSS
- * custom properties + a curated 7-hue piece palette, refreshed on `khc:theme-change`.
+ * Tetris controller: keys, touch, the clock, the page's own text, and what gets remembered.
+ * The rules live in `src/lib/tetris.ts` and the drawing in `tetrisArt.ts`.
  */
 import {
-  COLS,
-  ROWS,
-  PIECES,
-  createGame,
-  start as engineStart,
-  reset,
-  tryMove,
-  tryRotate,
-  softDrop as engineSoftDrop,
-  hardDrop as engineHardDrop,
-  hold as engineHold,
-  lockPiece,
-  ghostY,
-  collides,
-  gravityMs,
-  type GameState,
+  COLS, MARATHON_LINES, PUZZLES, SPRINT_LINES, ULTRA_MS,
+  advance, createGame, createPuzzle, goalsOf, keepGoing, pause, press, release, resume, start, takeBack,
+  type Action, type ClearEvent, type GameState, type Mode, type Puzzle,
 } from '../lib/tetris';
-import { isDarkTheme } from '../lib/theme';
-import { setLabel } from '../lib/domLabel';
+import { setButtonLabel, setLabel } from '../lib/domLabel';
+import { restartsRun } from '../lib/gameInput';
+import { createGameCard, showGoals, type CardGoal, type CardView, type Fact } from './gameCard';
+import { CLEAR_SECONDS, LANDED_SECONDS, createTetrisArt, type Cleared, type Landed } from './tetrisArt';
+
+/** The state as the page and its checks see it: an ended run is over, won or not. */
+type PublicState = Omit<GameState, 'status'> & { status: 'ready' | 'playing' | 'paused' | 'over'; won: boolean };
 
 interface TetrisTestApi {
-  state: () => GameState;
-  status: () => GameState['status'];
-  score: () => number;
-  lines: () => number;
-  level: () => number;
-  best: () => number;
+  state: () => PublicState;
   start: () => void;
   restart: () => void;
+  /** 'marathon', 'sprint', 'ultra', or 'puzzle-1' to 'puzzle-12'. */
+  load: (way: string) => void;
+  /** Lets this many milliseconds of play go by. */
+  tick: (ms?: number) => void;
+  press: (action: Action) => void;
+  release: (action: Action) => void;
   pause: () => void;
   resume: () => void;
-  move: (dir: number) => void;
-  rotate: (dir: 1 | -1) => void;
-  softDrop: () => void;
-  hardDrop: () => void;
-  hold: () => void;
-  setupLineClear: () => void;
-  isRunning: () => boolean;
+  endRun: () => void;
+  share: () => Promise<void>;
 }
+
 declare global {
   interface Window {
     __tetris?: TetrisTestApi;
@@ -56,599 +38,642 @@ declare global {
   }
 }
 
-const BEST_KEY = 'khc-tetris-best';
-const DAS = 130; // ms before horizontal auto-repeat
-const ARR = 32; // ms between auto-repeats
-const SOFT_MS = 28; // gravity interval while soft-dropping
-const LOCK_DELAY = 500; // ms grounded before a piece locks
-const MAX_LOCK_RESETS = 15; // move/rotate resets of the lock delay before forcing a lock
-
-// Curated muted, on-brand piece palette (I O T S Z J L), per theme.
-const PALETTE_LIGHT = ['#2f7d6a', '#c7a24b', '#8d6a9e', '#6f9a5e', '#c06b5a', '#4d7690', '#c98b3f'];
-const PALETTE_DARK = ['#5fb39a', '#e3c07a', '#b491c6', '#93c07f', '#db8f7e', '#7aa6c4', '#e0b46a'];
-
-const readBest = (): number => {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-};
-const writeBest = (n: number): void => {
-  try {
-    localStorage.setItem(BEST_KEY, String(n));
-  } catch {
-    /* storage disabled */
-  }
-};
-const cssVar = (name: string, fallback: string): string =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-
-const KEY_ACTIONS: Record<string, string> = {
-  ArrowLeft: 'left',
-  a: 'left',
-  ArrowRight: 'right',
-  d: 'right',
-  ArrowDown: 'soft',
-  s: 'soft',
-  ArrowUp: 'cw',
-  x: 'cw',
-  z: 'ccw',
-  Control: 'ccw',
-  ' ': 'hard',
-  Shift: 'hold',
-  c: 'hold',
-  p: 'pause',
-  Escape: 'pause',
-  Enter: 'primary',
-};
-
 export interface TetrisController {
   destroy: () => void;
 }
 
+/** The scoring changed in version 2, so there are new bests. The older one is kept, and shown. */
+const BEST_KEY = 'khc-tetris-best-v2';
+const OLDER_BEST_KEY = 'khc-tetris-best';
+const PROGRESS_KEY = 'khc-tetris-progress';
+const SOUND_KEY = 'khc-tetris-sound';
+/** A moment between the last piece and the result. */
+const END_MS = 550;
+const CALL_MS = 1700;
+
+const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* Nothing is remembered without storage. */ } };
+const readObject = (key: string): Record<string, unknown> => {
+  try { const saved: unknown = JSON.parse(read(key) ?? '{}'); return saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {}; } catch { return {}; }
+};
+
+const isInteractive = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && !!target.closest('a[href], button, input, select, textarea, [contenteditable="true"]');
+
+type Run = Exclude<Mode, 'puzzle'>;
+const RUNS: readonly Run[] = ['marathon', 'sprint', 'ultra'];
+const WAYS: Record<Run, { name: string; idea: string }> = {
+  marathon: { name: 'Marathon', idea: `Clear ${MARATHON_LINES} lines. The pieces fall faster after every ten.` },
+  sprint: { name: '40 lines', idea: `Clear ${SPRINT_LINES} lines as fast as you can. The speed never changes.` },
+  ultra: { name: 'Two minutes', idea: 'Score as much as you can before the time is up.' },
+};
+const TIPS: readonly string[] = [
+  'Keep one column open for the long piece. Four lines at once pay 800, and one line pays 100.',
+  'The pale shape shows where the piece will land.',
+  'Hold a piece that fits nowhere, and swap it back when it does.',
+  'Look at the next pieces before you place this one.',
+  'A flat stack takes every piece. Fill the deep gaps first.',
+];
+const KEYS: Record<string, Action> = {
+  arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowdown: 'soft', s: 'soft',
+  arrowup: 'cw', x: 'cw', w: 'cw', z: 'ccw', control: 'ccw', ' ': 'hard', shift: 'hold', c: 'hold',
+};
+
+const number = (value: number) => value.toLocaleString('en-US');
+const clockOf = (ms: number, tenths = false) => {
+  const all = tenths ? Math.floor(ms / 100) / 10 : Math.ceil(ms / 1000);
+  const rest = all % 60;
+  return `${Math.floor(all / 60)}:${tenths ? rest.toFixed(1).padStart(4, '0') : String(rest).padStart(2, '0')}`;
+};
+function aimOf({ aim, pieces }: Puzzle): string {
+  if (aim.kind === 'empty') return `Empty the board with ${pieces.length} pieces`;
+  if (aim.kind === 'lines') return `Clear ${aim.lines} lines`;
+  if (aim.kind === 'combo') return `Clear a line with ${aim.clears} pieces in a row`;
+  return aim.name === 'Tetris' ? 'Clear four lines at once' : `Clear ${aim.name.endsWith('triple') ? 'three' : 'two'} lines by turning a T into place`;
+}
+
 export function initTetris(root: ParentNode = document): TetrisController | null {
-  const canvasEl = root.querySelector<HTMLCanvasElement>('[data-tetris-canvas]');
-  if (!canvasEl) return null;
-  if (canvasEl.dataset.tetrisReady === 'true') return null;
-  canvasEl.dataset.tetrisReady = 'true';
-  const boardCtx = canvasEl.getContext('2d');
-  if (!boardCtx) return null;
-  const canvas: HTMLCanvasElement = canvasEl;
-  const g: CanvasRenderingContext2D = boardCtx;
+  const canvas = root.querySelector<HTMLCanvasElement>('[data-tetris-canvas]')!;
+  if (!canvas || canvas.dataset.tetrisReady === 'true') return null;
+  const ctx = canvas.getContext('2d')!;
+  if (!ctx) return null;
+  canvas.dataset.tetrisReady = 'true';
 
-  const holdCanvas = root.querySelector<HTMLCanvasElement>('[data-tetris-hold]');
-  const nextCanvas = root.querySelector<HTMLCanvasElement>('[data-tetris-next]');
-  const holdCtx = holdCanvas?.getContext('2d') ?? null;
-  const nextCtx = nextCanvas?.getContext('2d') ?? null;
-  const scoreEl = root.querySelector<HTMLElement>('[data-tetris-score]');
-  const linesEl = root.querySelector<HTMLElement>('[data-tetris-lines]');
-  const levelEl = root.querySelector<HTMLElement>('[data-tetris-level]');
-  const bestEl = root.querySelector<HTMLElement>('[data-tetris-best]');
-  const statusEl = root.querySelector<HTMLElement>('[data-tetris-status]');
-  const pauseBtn = root.querySelector<HTMLButtonElement>('[data-tetris-pause]');
-  const restartBtn = root.querySelector<HTMLButtonElement>('[data-tetris-restart]');
-  const controlBtns = Array.from(root.querySelectorAll<HTMLElement>('[data-tetris-btn]'));
+  const q = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-tetris-${name}]`);
+  const statusEl = q('status');
+  const callEl = q('call');
+  const holdCanvas = q<HTMLCanvasElement>('hold');
+  const nextCanvas = q<HTMLCanvasElement>('next');
+  const pauseBtn = q<HTMLButtonElement>('pause');
+  const soundBtn = q<HTMLButtonElement>('sound');
+  const undoBtn = q<HTMLButtonElement>('undo');
+  const shareBtn = q<HTMLButtonElement>('share');
+  const againBtn = q<HTMLButtonElement>('again');
+  const pick = q<HTMLSelectElement>('pick');
+  const ways = q('ways');
+  const stats = [...root.querySelectorAll<HTMLElement>('[data-tetris-stat]')];
+  const wayBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-tetris-way]')];
+  const moveBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-tetris-btn]')];
 
-  const seedParam = new URLSearchParams(location.search).get('seed');
-  const freshSeed = (): number =>
-    seedParam != null ? Number(seedParam) >>> 0 : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+  const abort = new AbortController();
+  const { signal } = abort;
+  const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  let still = motionQuery.matches;
 
-  let state: GameState = createGame(freshSeed());
-  let best = readBest();
+  // -------------------------------------------------------------- remembered
 
-  let palette = readPalette();
-  function readPalette(): string[] {
-    return isDarkTheme() ? PALETTE_DARK : PALETTE_LIGHT;
+  const whole = (value: unknown, most = Infinity) => Math.min(most, Math.max(0, Math.floor(Number(value)) || 0));
+  const bests = (() => { const saved = readObject(BEST_KEY); return { marathon: whole(saved.marathon), sprint: whole(saved.sprint), ultra: whole(saved.ultra) }; })();
+  /** For each run: which set of goals it is on, and which of the three are met. And a bit per puzzle solved. */
+  const progress = (() => {
+    const saved = readObject(PROGRESS_KEY);
+    const of = (run: Run) => { const pair = Array.isArray(saved[run]) ? (saved[run] as unknown[]) : []; return { tier: whole(pair[0], 2), met: whole(pair[1]) & 7 }; };
+    return { marathon: of('marathon'), sprint: of('sprint'), ultra: of('ultra'), puzzles: whole(saved.puzzles) & (2 ** PUZZLES.length - 1) };
+  })();
+  const saveProgress = () => write(PROGRESS_KEY, JSON.stringify({ ...Object.fromEntries(RUNS.map((run) => [run, [progress[run].tier, progress[run].met]])), puzzles: progress.puzzles }));
+  const solved = (index: number) => !!(progress.puzzles & (1 << index));
+  const solvedCount = () => PUZZLES.filter((_, i) => solved(i)).length;
+
+  const params = new URLSearchParams(location.search);
+  const askedSeed = params.get('seed');
+  const newSeed = () => (askedSeed === null ? (Math.random() * 2 ** 32) >>> 0 : Number(askedSeed) >>> 0);
+
+  /** 'marathon', 'sprint', 'ultra', or 'puzzle-1' and so on: also what the menu and links use. */
+  let way = 'marathon';
+  let seed = 0;
+  let game: GameState;
+  let bestBefore = 0;
+  let improved = false;
+  /** All three goals were met in this run, so the next ones are harder. */
+  let promoted = false;
+  let message = '';
+
+  const isRun = (mode: Mode): mode is Run => mode !== 'puzzle';
+  const over = () => game.status === 'won' || game.status === 'over';
+  const live = () => game.status === 'playing';
+
+  function setUp(next: string) {
+    const index = Number(/^puzzle-(\d+)$/.exec(next)?.[1]) - 1;
+    seed = newSeed();
+    if (PUZZLES[index]) { way = next; game = createPuzzle(index); }
+    else {
+      const run = RUNS.find((one) => one === next) ?? 'marathon';
+      way = run;
+      game = createGame(run, seed, progress[run].tier);
+      bestBefore = bests[run];
+    }
+    improved = promoted = false;
+    message = '';
+    cleared = landed = null;
+    gray = 0;
+    call('');
   }
-  const boardBg = () => cssVar('--color-surface', '#ffffff');
-  const gridColor = () => cssVar('--color-rule', '#e5e4df');
 
-  // ---- rendering ---------------------------------------------------------
-  let cell = 20;
-  const ro = new ResizeObserver(() => resize());
+  // ---------------------------------------------------------------- picture
 
-  function fitCanvas(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D, cw: number, ch: number) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    c.width = Math.round(cw * dpr);
-    c.height = Math.round(ch * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
+  const art = createTetrisArt(ctx);
+  let cleared: Cleared | null = null;
+  let landed: Landed | null = null;
+  let gray = 0;
+  let raf = 0;
+  let last = 0;
+  let endedAt = 0;
+  let dirty = true;
+  let size = { w: 1, h: 1 };
 
   function resize() {
-    const rect = canvas.getBoundingClientRect();
-    cell = Math.max(1, Math.min(rect.width / COLS, rect.height / ROWS));
-    fitCanvas(canvas, g, cell * COLS, cell * ROWS);
-    if (holdCanvas && holdCtx) fitCanvas(holdCanvas, holdCtx, holdCanvas.getBoundingClientRect().width, holdCanvas.getBoundingClientRect().height);
-    if (nextCanvas && nextCtx) fitCanvas(nextCanvas, nextCtx, nextCanvas.getBoundingClientRect().width, nextCanvas.getBoundingClientRect().height);
+    const bounds = canvas.getBoundingClientRect();
+    size = { w: Math.max(1, bounds.width), h: Math.max(1, bounds.height) };
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(size.w * dpr);
+    canvas.height = Math.round(size.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     render();
+    beside = '';
   }
-
-  function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-    const rr = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rr);
-    ctx.arcTo(x + w, y + h, x, y + h, rr);
-    ctx.arcTo(x, y + h, x, y, rr);
-    ctx.arcTo(x, y, x + w, y, rr);
-    ctx.closePath();
-  }
-
-  function drawCell(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string, alpha = 1, ghost = false) {
-    const pad = Math.max(1, size * 0.07);
-    ctx.globalAlpha = alpha;
-    if (ghost) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(1, size * 0.08);
-      roundRect(ctx, cx + pad, cy + pad, size - 2 * pad, size - 2 * pad, size * 0.18);
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = color;
-      roundRect(ctx, cx + pad, cy + pad, size - 2 * pad, size - 2 * pad, size * 0.18);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
   function render() {
-    const W = COLS * cell;
-    const H = ROWS * cell;
-    g.clearRect(0, 0, W, H);
-    g.fillStyle = boardBg();
-    g.fillRect(0, 0, W, H);
-    // grid
-    g.strokeStyle = gridColor();
-    g.globalAlpha = 0.45;
-    g.lineWidth = 1;
-    g.beginPath();
-    for (let x = 1; x < COLS; x++) {
-      g.moveTo(Math.round(x * cell) + 0.5, 0);
-      g.lineTo(Math.round(x * cell) + 0.5, H);
-    }
-    for (let y = 1; y < ROWS; y++) {
-      g.moveTo(0, Math.round(y * cell) + 0.5);
-      g.lineTo(W, Math.round(y * cell) + 0.5);
-    }
-    g.stroke();
-    g.globalAlpha = 1;
+    dirty = false;
+    art.draw({ game, width: size.w, height: size.h, still, cleared, landed, gray });
+  }
+  /** The two small canvases change once a piece, not once a frame. */
+  let beside = '';
+  function drawBeside() {
+    const now = `${game.hold}/${game.canHold}/${game.queue.slice(0, 5)}`;
+    if (now === beside) return;
+    beside = now;
+    if (holdCanvas) art.pieces(holdCanvas, game.hold === null ? [] : [game.hold], 1, !game.canHold);
+    if (nextCanvas) art.pieces(nextCanvas, game.queue, 5);
+  }
 
-    // locked cells
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        const v = state.board[y][x];
-        if (v !== 0) drawCell(g, x * cell, y * cell, cell, palette[v - 1]);
+  /** What just happened, in words beside the board. */
+  let callTimer = 0;
+  function call(text: string) {
+    if (!callEl) return;
+    clearTimeout(callTimer);
+    callEl.dataset.on = String(!!text);
+    if (!text) return;
+    setLabel(callEl, text);
+    callTimer = window.setTimeout(() => { callEl.dataset.on = 'false'; }, CALL_MS);
+  }
+
+  // ------------------------------------------------------------------ sound
+
+  let soundOn = read(SOUND_KEY) === 'true';
+  let audio: AudioContext | null = null;
+  function tone(from: number, to: number, seconds: number, volume = 0.05, wait = 0) {
+    if (!soundOn) return;
+    audio ??= new AudioContext();
+    void audio.resume().catch(() => {});
+    const now = audio.currentTime + wait;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(from, now);
+    oscillator.frequency.exponentialRampToValueAtTime(to, now + seconds);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + seconds + 0.02);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + seconds + 0.03);
+  }
+
+  // ------------------------------------------------------------------- loop
+
+  function nameOf({ name, combo, backToBack, perfect, points }: ClearEvent): string {
+    const lines = [backToBack ? 'Back-to-back' : '', name === 'Single' ? '' : name, combo > 0 ? `${combo + 1} in a row` : '', perfect ? 'Empty board' : ''].filter(Boolean);
+    return [...lines, ...(game.mode === 'marathon' || game.mode === 'ultra' ? [`+${number(points)}`] : [])].join('\n');
+  }
+  /** Turns what the rules report into pictures, sounds and words. */
+  function react() {
+    for (const event of game.events.splice(0)) {
+      if (event.type === 'lock') {
+        landed = { piece: event.piece, fell: event.fell, age: 0 };
+        cleared = null;
+        tone(event.fell ? 150 : 190, 90, 0.07, 0.05);
+      } else if (event.type === 'clear') {
+        if (event.rows.length) cleared = { rows: event.rows, cut: event.cut, age: 0 };
+        call(nameOf(event));
+        const steps = Math.max(1, event.rows.length) + (event.name.includes('T-spin') ? 1 : 0);
+        for (let i = 0; i < steps; i++) tone(392 * 1.25 ** i, 440 * 1.25 ** i, 0.12, 0.05, i * 0.07);
+        // The rest is read from the board: every line announced would be a stream of talk.
+        if (event.name === 'Tetris' || event.name.includes('T-spin') || event.perfect) message = nameOf(event).replaceAll('\n', ', ');
+      } else {
+        message = `Level ${event.level}. The pieces fall faster.`;
+        tone(523, 1046, 0.25, 0.05, 0.2);
+      }
+      dirty = true;
+    }
+    if (over() && !endedAt) finish();
+  }
+  function finish() {
+    endedAt = performance.now();
+    const won = game.status === 'won';
+    if (game.puzzle !== null) {
+      if (won) progress.puzzles |= 1 << game.puzzle;
+    } else if (isRun(game.mode)) {
+      const goals = progress[game.mode];
+      if (goals.tier === game.tier) {
+        goalsOf(game).forEach((goal, i) => { if (goal.met) goals.met |= 1 << i; });
+        if (goals.met === 7 && goals.tier < 2) { goals.tier += 1; goals.met = 0; promoted = true; }
       }
     }
-
-    if (state.status === 'playing' || state.status === 'paused') {
-      // ghost
-      const gy = ghostY(state);
-      const color = palette[state.current.type];
-      for (const [ox, oy] of PIECES[state.current.type].cells[state.current.rotation]) {
-        const y = gy + oy;
-        if (y >= 0) drawCell(g, (state.current.x + ox) * cell, y * cell, cell, color, 0.9, true);
-      }
-      // current piece
-      for (const [ox, oy] of PIECES[state.current.type].cells[state.current.rotation]) {
-        const y = state.current.y + oy;
-        if (y >= 0) drawCell(g, (state.current.x + ox) * cell, y * cell, cell, color);
-      }
-    }
-
-    renderMini(holdCtx, holdCanvas, state.hold);
-    renderMini(nextCtx, nextCanvas, state.queue.slice(0, 3));
+    saveProgress();
+    labelMenu();
+    recordBest();
+    if (won) [523, 659, 784].forEach((note, i) => tone(note, note * 1.01, 0.22, 0.05, i * 0.12));
+    else if (game.puzzle === null) tone(240, 80, 0.5, 0.05);
   }
-
-  function renderMini(ctx: CanvasRenderingContext2D | null, c: HTMLCanvasElement | null, types: number | null | number[]) {
-    if (!ctx || !c) return;
-    const w = c.getBoundingClientRect().width;
-    const h = c.getBoundingClientRect().height;
-    ctx.clearRect(0, 0, w, h);
-    const list = types === null ? [] : Array.isArray(types) ? types : [types];
-    if (!list.length) return;
-    const slotH = h / Math.max(1, list.length);
-    const mc = Math.min(w / 4.5, slotH / 3.5); // mini cell size
-    list.forEach((type, i) => {
-      const cells = PIECES[type].cells[0];
-      const xs = cells.map((p) => p[0]);
-      const ys = cells.map((p) => p[1]);
-      const bw = (Math.max(...xs) - Math.min(...xs) + 1) * mc;
-      const bh = (Math.max(...ys) - Math.min(...ys) + 1) * mc;
-      const ox = (w - bw) / 2 - Math.min(...xs) * mc;
-      const oy = i * slotH + (slotH - bh) / 2 - Math.min(...ys) * mc;
-      for (const [px, py] of cells) drawCell(ctx, ox + px * mc, oy + py * mc, mc, palette[type]);
-    });
+  /** A score counts as it is made; a time only once the last line is gone. */
+  function recordBest() {
+    if (!isRun(game.mode)) return;
+    const { mode } = game;
+    const result = mode === 'sprint' ? (game.status === 'won' ? game.time : 0) : game.score;
+    if (!result || (mode === 'sprint' && bests.sprint ? result >= bests.sprint : result <= bests[mode])) return;
+    bests[mode] = result;
+    improved = true;
+    write(BEST_KEY, JSON.stringify(bests));
   }
+  const showsResult = () => over() && performance.now() - endedAt >= END_MS;
 
-  // ---- HUD ---------------------------------------------------------------
-  function statusMessage(): string {
-    if (state.status === 'ready') return 'Press an arrow, Space, or tap to start';
-    if (state.status === 'over') return `Game over — ${state.lines} lines, ${state.score} pts. Tap or Enter to play again`;
-    if (paused) return 'Paused — press P or tap to resume';
-    return 'Playing — clear lines to level up';
+  /** True while something on the board is still changing. */
+  function moveEffects(seconds: number): boolean {
+    const busy = !!cleared || !!landed || (game.status === 'over' && gray < 1);
+    if (cleared && (cleared.age += seconds) > CLEAR_SECONDS) cleared = null;
+    if (landed && (landed.age += seconds) > LANDED_SECONDS) landed = null;
+    if (game.status === 'over') gray = still ? 1 : Math.min(1, gray + seconds / 0.4);
+    return busy;
   }
-  function updateHud() {
-    if (scoreEl) scoreEl.textContent = String(state.score);
-    if (linesEl) linesEl.textContent = String(state.lines);
-    if (levelEl) levelEl.textContent = String(state.level);
-    if (bestEl) bestEl.textContent = String(best);
-    if (statusEl) statusEl.textContent = statusMessage();
-    if (pauseBtn) {
-      setLabel(pauseBtn, paused ? 'Resume' : 'Pause');
-      pauseBtn.disabled = state.status !== 'playing';
-    }
-  }
-  function syncBest() {
-    if (state.score > best) {
-      best = state.score;
-      writeBest(best);
-    }
-  }
-
-  // ---- loop --------------------------------------------------------------
-  let raf = 0;
-  let lastTs = 0;
-  let paused = false;
-  let gravAcc = 0;
-  let lockTimer = 0;
-  let lockResets = 0;
-  const held = { left: false, right: false, soft: false };
-  let dasTimer = 0;
-  let arrTimer = 0;
-
-  const grounded = () => collides(state.board, { ...state.current, y: state.current.y + 1 });
-
-  function resetLock() {
-    if (grounded() && lockResets < MAX_LOCK_RESETS) {
-      lockTimer = 0;
-      lockResets++;
-    }
-  }
-  function lockNow() {
-    lockPiece(state);
-    syncBest();
-    gravAcc = 0;
-    lockTimer = 0;
-    lockResets = 0;
-    render();
-    updateHud();
-  }
-
-  function frame(ts: number) {
+  function frame(now: number) {
     raf = requestAnimationFrame(frame);
-    if (state.status !== 'playing' || paused) {
-      lastTs = ts;
+    // A page that was asleep does not play the time it missed.
+    const passed = last ? Math.min(100, Math.max(0, now - last)) : 0;
+    last = now;
+    const pieces = game.pieces;
+    if (live()) advance(game, passed);
+    react();
+    if (pieces !== game.pieces) recordBest();
+    const effects = game.status !== 'paused' && moveEffects(passed / 1000);
+    if ((live() && game.puzzle === null) || effects || dirty) render();
+    updatePage();
+  }
+
+  // ------------------------------------------------------------------- page
+
+  const puzzleTitle = (index: number) => `${index + 1}. ${PUZZLES[index].name}`;
+  const titleOf = () => (game.puzzle === null ? WAYS[game.mode as Run].name : puzzleTitle(game.puzzle));
+  function goalRows(): CardGoal[] {
+    if (!isRun(game.mode)) return [];
+    const saved = progress[game.mode];
+    return goalsOf(game).map((goal, i) => ({ label: goal.text, note: '', met: goal.met || promoted || (saved.tier === game.tier && !!(saved.met & (1 << i))) }));
+  }
+  const bestText = (run: Run) => (!bests[run] ? '–' : run === 'sprint' ? clockOf(bests.sprint, true) : number(bests[run]));
+
+  /** The last one is dropped on a phone, where there is no room for it. */
+  function statRows(): (Fact | null)[] {
+    if (game.puzzle !== null) return [['Puzzle', `${game.puzzle + 1}/${PUZZLES.length}`], ['Pieces', String(piecesLeft())], null, ['Solved', String(solvedCount())]];
+    const best: Fact = ['Best', bestText(game.mode as Run)];
+    if (game.mode === 'sprint') return [['Time', clockOf(game.time, true)], ['Lines', `${Math.min(game.lines, SPRINT_LINES)}/${SPRINT_LINES}`], ['Pieces', String(game.pieces)], best];
+    if (game.mode === 'ultra') return [['Time left', clockOf(Math.max(0, ULTRA_MS - game.time))], ['Score', number(game.score)], ['Lines', String(game.lines)], best];
+    return [['Score', number(game.score)], ['Lines', String(game.lines)], ['Level', String(game.level)], best];
+  }
+  const piecesLeft = () => (over() ? 0 : 1) + game.queue.length + (game.hold === null ? 0 : 1);
+
+  function cardView(): CardView | null {
+    if (game.status === 'ready') {
+      if (game.puzzle !== null) return { state: 'ready', title: titleOf(), detail: PUZZLES[game.puzzle].idea, primary: 'Start', goals: [{ label: aimOf(PUZZLES[game.puzzle]), note: '', met: false }] };
+      return { state: 'ready', title: titleOf(), detail: WAYS[game.mode as Run].idea, primary: 'Start', goals: goalRows() };
+    }
+    if (game.status === 'paused') return { state: 'paused', title: 'Paused', detail: `${titleOf()}. ${game.puzzle === null ? WAYS[game.mode as Run].idea : PUZZLES[game.puzzle].idea}`, primary: 'Resume' };
+    if (!showsResult()) return null;
+    return game.puzzle === null ? runResult(game.mode as Run) : puzzleResult(game.puzzle);
+  }
+  function puzzleResult(index: number): CardView {
+    const won = game.status === 'won';
+    const all = solvedCount() === PUZZLES.length;
+    return {
+      state: 'over',
+      title: won ? 'Solved' : 'Not quite',
+      detail: won ? (all ? `All ${PUZZLES.length} puzzles are solved.` : `${solvedCount()} of ${PUZZLES.length} puzzles solved.`) : `${aimOf(PUZZLES[index])}.`,
+      primary: won ? (index < PUZZLES.length - 1 ? 'Next puzzle' : 'First puzzle') : 'Try again',
+      tip: won ? undefined : PUZZLES[index].idea,
+    };
+  }
+  function runResult(mode: Run): CardView {
+    const won = game.status === 'won';
+    const newBest = improved && bestBefore > 0;
+    const main: Fact = mode === 'sprint' ? ['Time', clockOf(game.time, true)] : ['Score', number(game.score)];
+    const second: Fact = mode === 'marathon' ? ['Level', String(game.level)] : mode === 'sprint' ? ['Pieces', String(game.pieces)] : ['Lines', String(game.lines)];
+    const ended = mode === 'marathon' ? `All ${MARATHON_LINES} lines. You can stop here or go on.` : mode === 'sprint' ? `${SPRINT_LINES} lines cleared.` : 'Time is up.';
+    return {
+      state: 'over',
+      title: newBest ? 'New best!' : won ? (mode === 'ultra' ? 'Time' : 'You made it') : 'Stacked to the top',
+      detail: won ? ended : `You cleared ${game.lines} ${game.lines === 1 ? 'line' : 'lines'}${mode === 'sprint' ? ` of ${SPRINT_LINES}` : ''}.`,
+      primary: won && mode === 'marathon' ? 'Keep going' : 'Play again',
+      facts: [main, second, ['Best', bestText(mode)]],
+      goals: goalRows(),
+      tip: promoted ? 'Next time there are three harder goals.' : won ? undefined : TIPS[game.pieces % TIPS.length],
+    };
+  }
+
+  const card = createGameCard(root, onPrimary);
+  let announced = '';
+  function statusText(): string {
+    if (message) return message;
+    if (game.status === 'ready') return 'Ready when you are.';
+    if (game.status === 'paused') return 'Paused';
+    if (over()) return game.puzzle !== null ? (game.status === 'won' ? 'Solved' : 'No pieces left') : `Run over · ${game.mode === 'sprint' && game.status === 'won' ? clockOf(game.time, true) : `${number(game.score)} points`}`;
+    return game.puzzle === null ? WAYS[game.mode as Run].idea : `${aimOf(PUZZLES[game.puzzle])}.`;
+  }
+  function labelMenu() {
+    for (const option of pick?.options ?? []) {
+      const index = Number(/^puzzle-(\d+)$/.exec(option.value)?.[1]) - 1;
+      if (PUZZLES[index]) setLabel(option, `${puzzleTitle(index)}${solved(index) ? ' · solved' : ''}`);
+    }
+    if (pick) pick.value = way;
+  }
+
+  function updatePage() {
+    const rows = statRows();
+    stats.forEach((stat, i) => {
+      const row = rows[i];
+      stat.hidden = !row;
+      if (!row) return;
+      setLabel(stat.firstElementChild, row[0]);
+      setLabel(stat.lastElementChild, row[1]);
+    });
+    card.show(cardView());
+    const text = statusText();
+    if (statusEl && text !== announced) { announced = text; statusEl.textContent = text; }
+    drawBeside();
+
+    const puzzle = game.puzzle === null ? null : PUZZLES[game.puzzle];
+    const aim = q('aim');
+    if (aim) { aim.hidden = !puzzle; if (puzzle) setLabel(aim, aimOf(puzzle)); }
+    showGoals(q('goals'), goalRows());
+    if (undoBtn) { undoBtn.hidden = !puzzle; undoBtn.disabled = !game.past.length || game.status === 'ready'; }
+    if (ways) ways.hidden = game.status !== 'ready';
+    for (const button of wayBtns) button.setAttribute('aria-pressed', String(button.dataset.tetrisWay === game.mode));
+
+    if (soundBtn) { setButtonLabel(soundBtn, soundOn ? 'Sound on' : 'Sound off'); soundBtn.setAttribute('aria-pressed', String(soundOn)); }
+    if (pauseBtn) {
+      const paused = game.status === 'paused';
+      pauseBtn.disabled = !live() && !paused;
+      pauseBtn.dataset.active = String(paused);
+      setButtonLabel(pauseBtn, paused ? 'Resume' : 'Pause');
+    }
+    const shows = showsResult();
+    if (shareBtn) shareBtn.hidden = shareBtn.disabled = !shows || game.puzzle !== null;
+    if (againBtn) {
+      // The second answer to a result: once more from the start, or one piece back.
+      const again = shows && ((game.status === 'won' && (game.mode === 'marathon' || !!puzzle)) || (game.status === 'over' && !!puzzle));
+      againBtn.hidden = againBtn.disabled = !again;
+      setLabel(againBtn, puzzle && game.status === 'over' ? 'Undo' : 'Play again');
+    }
+  }
+  const refresh = () => { render(); updatePage(); };
+
+  // ------------------------------------------------------------------ input
+
+  function begin() {
+    if (game.status === 'ready') start(game);
+    else if (game.status === 'paused') resume(game);
+    else return;
+    message = '';
+    canvas.focus({ preventScroll: true });
+    refresh();
+  }
+  /** Puts a way to play on the board, waiting for Start. */
+  function load(next: string) {
+    endedAt = 0;
+    letGo();
+    setUp(next);
+    if (pick) pick.value = way;
+    refresh();
+  }
+  function restart() { load(way); begin(); }
+  function setPaused(next: boolean) {
+    if (!next) { if (game.status === 'paused') begin(); return; }
+    if (!live()) return;
+    letGo();
+    pause(game);
+    refresh();
+  }
+  function onPrimary() {
+    if (!over()) { begin(); return; }
+    if (game.status === 'won' && game.puzzle !== null) {
+      load(`puzzle-${((game.puzzle + 1) % PUZZLES.length) + 1}`);
+      canvas.focus({ preventScroll: true });
+    } else if (game.status === 'won' && game.mode === 'marathon') {
+      endedAt = 0;
+      message = '';
+      keepGoing(game);
+      canvas.focus({ preventScroll: true });
+      refresh();
+    } else restart();
+  }
+  function undo() {
+    if (game.puzzle === null || !game.past.length) return;
+    takeBack(game);
+    endedAt = gray = 0;
+    cleared = landed = null;
+    message = '';
+    call('');
+    canvas.focus({ preventScroll: true });
+    refresh();
+  }
+
+  /** Every move goes through here. Before the start or on pause, any of them only starts the game. */
+  function act(action: Action) {
+    if (game.status === 'ready' || game.status === 'paused') { begin(); return; }
+    if (!live()) return;
+    message = '';
+    press(game, action);
+    if (action === 'hard') recordBest();
+    react();
+    dirty = true;
+  }
+  const tap = (action: Action) => { act(action); release(game, action); };
+  /** Keys and buttons that are down, so that each one is let go of once. */
+  const down = new Set<Action>();
+  function letGo() {
+    for (const action of down) release(game, action);
+    down.clear();
+    for (const button of moveBtns) button.dataset.down = 'false';
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const key = event.key.toLowerCase();
+    if (isInteractive(event.target) || event.metaKey || event.altKey || (event.ctrlKey && !(key in KEYS))) return;
+    if (over()) {
+      if (key === 'u' && game.puzzle !== null && showsResult()) { event.preventDefault(); undo(); return; }
+      if (key !== 'enter' && key !== ' ') return;
+      event.preventDefault();
+      if (restartsRun(event, card.age(event.timeStamp))) onPrimary();
       return;
     }
-    const dt = lastTs ? ts - lastTs : 0;
-    lastTs = ts;
-
-    // horizontal DAS / ARR
-    const dir = held.left && !held.right ? -1 : held.right && !held.left ? 1 : 0;
-    if (dir !== 0) {
-      dasTimer += dt;
-      if (dasTimer >= DAS) {
-        arrTimer += dt;
-        while (arrTimer >= ARR) {
-          arrTimer -= ARR;
-          if (tryMove(state, dir, 0)) resetLock();
-        }
-      }
-    } else {
-      dasTimer = 0;
-      arrTimer = 0;
-    }
-
-    // gravity / lock delay
-    if (grounded()) {
-      lockTimer += dt;
-      if (lockTimer >= LOCK_DELAY || lockResets >= MAX_LOCK_RESETS) lockNow();
-    } else {
-      lockTimer = 0;
-      lockResets = 0;
-      const interval = held.soft ? Math.min(SOFT_MS, gravityMs(state.level)) : gravityMs(state.level);
-      gravAcc += dt;
-      let moved = false;
-      let guard = 0;
-      while (gravAcc >= interval && !grounded() && guard++ < 30) {
-        gravAcc -= interval;
-        if (held.soft) engineSoftDrop(state);
-        else tryMove(state, 0, 1);
-        moved = true;
-      }
-      if (moved) {
-        render();
-        updateHud();
-      }
-    }
+    const action = KEYS[key];
+    // Shift and Control are used on their way to something else, so they never start a game.
+    if (!live() && (key === 'shift' || key === 'control' || event.ctrlKey)) return;
+    if (!action && !['enter', 'p', 'escape', 'u', 'backspace'].includes(key)) return;
+    if (key === 'escape' && !live() && game.status !== 'paused') return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (key === 'p' || key === 'escape') { if (live()) setPaused(true); else begin(); }
+    else if (key === 'u' || key === 'backspace') { if (live()) undo(); }
+    else if (!live()) begin();
+    else if (action) { act(action); down.add(action); }
+    updatePage();
+  }
+  function onKeyUp(event: KeyboardEvent) {
+    const action = KEYS[event.key.toLowerCase()];
+    if (action && down.delete(action)) release(game, action);
   }
 
-  // ---- actions -----------------------------------------------------------
-  function beginPlay() {
-    engineStart(state);
-    lastTs = 0;
-    gravAcc = 0;
-    lockTimer = 0;
-    lockResets = 0;
-    paused = false;
-    updateHud();
+  /** Dragging moves the piece a column at a time. Once that piece has landed, the finger starts afresh. */
+  let drag: { id: number; x: number; y: number; from: [number, number]; at: number; pieces: number; moved: boolean; trail: [number, number][] } | null = null;
+  function onPointerDown(event: PointerEvent) {
+    if (event.button !== 0 || drag) return;
+    canvas.focus({ preventScroll: true });
+    if (!live()) return;
+    canvas.setPointerCapture(event.pointerId);
+    const { clientX: x, clientY: y } = event;
+    drag = { id: event.pointerId, x, y, from: [x, y], at: event.timeStamp, pieces: game.pieces, moved: false, trail: [[event.timeStamp, y]] };
   }
-  function togglePause() {
-    if (state.status !== 'playing') return;
-    paused = !paused;
-    if (!paused) lastTs = 0;
-    render();
-    updateHud();
-  }
-  function doRestart() {
-    reset(state, freshSeed());
-    beginPlay();
-    render();
-  }
-  function primary() {
-    if (state.status === 'ready') beginPlay();
-    else if (state.status === 'over') doRestart();
-    else togglePause();
-  }
-  function act(action: string) {
-    if (state.status === 'ready' && action !== 'pause' && action !== 'primary') beginPlay();
-    switch (action) {
-      case 'left':
-        if (tryMove(state, -1, 0)) resetLock();
-        break;
-      case 'right':
-        if (tryMove(state, 1, 0)) resetLock();
-        break;
-      case 'soft':
-        engineSoftDrop(state);
-        break;
-      case 'cw':
-        if (tryRotate(state, 1)) resetLock();
-        break;
-      case 'ccw':
-        if (tryRotate(state, -1)) resetLock();
-        break;
-      case 'hard':
-        engineHardDrop(state);
-        syncBest();
-        break;
-      case 'hold':
-        engineHold(state);
-        break;
-      case 'pause':
-        togglePause();
-        return;
-      case 'primary':
-        primary();
-        return;
+  function onPointerMove(event: PointerEvent) {
+    if (!drag || drag.id !== event.pointerId || !live() || drag.pieces !== game.pieces) return;
+    const step = Math.max(16, size.w / COLS);
+    const { clientX: x, clientY: y } = event;
+    drag.trail.push([event.timeStamp, y]);
+    if (drag.trail.length > 6) drag.trail.shift();
+    const sideways = Math.abs(x - drag.from[0]) > Math.abs(y - drag.from[1]);
+    if (sideways || drag.moved) for (let left = Math.trunc((x - drag.x) / step); left; left -= Math.sign(left)) {
+      tap(left < 0 ? 'left' : 'right');
+      drag.x += Math.sign(left) * step;
+      drag.moved = true;
     }
-    render();
-    updateHud();
+    for (; y - drag.y >= step && drag.pieces === game.pieces; drag.y += step) { tap('soft'); drag.moved = true; }
+    if (y < drag.y) drag.y = Math.max(y, drag.from[1]);
+  }
+  function onPointerUp(event: PointerEvent) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { from, at, pieces, moved, trail } = drag;
+    drag = null;
+    if (event.type === 'pointercancel' || !live() || pieces !== game.pieces) return;
+    const [dx, dy] = [event.clientX - from[0], event.clientY - from[1]];
+    const [then, y] = trail[0];
+    const speed = (event.clientY - y) / Math.max(1, event.timeStamp - then);
+    if (dy > 40 && speed > 0.7 && dy > Math.abs(dx)) tap('hard');
+    else if (dy < -40 && speed < -0.5 && -dy > Math.abs(dx)) tap('hold');
+    else if (!moved && Math.hypot(dx, dy) < 12 && event.timeStamp - at < 400) tap('cw');
+    updatePage();
   }
 
-  // ---- input -------------------------------------------------------------
-  const isInteractive = (t: EventTarget | null) =>
-    t instanceof HTMLElement && !!t.closest('a[href], button, input, select, textarea, [contenteditable="true"]');
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (isInteractive(e.target)) return;
-    const action = KEY_ACTIONS[e.key] ?? KEY_ACTIONS[e.key.toLowerCase?.() ?? e.key];
-    if (!action) return;
-    e.preventDefault();
-    if (e.repeat && (action === 'cw' || action === 'ccw' || action === 'hard' || action === 'hold')) return;
-    if (action === 'left') {
-      held.left = true;
-      dasTimer = 0;
-      arrTimer = 0;
-    } else if (action === 'right') {
-      held.right = true;
-      dasTimer = 0;
-      arrTimer = 0;
-    } else if (action === 'soft') {
-      held.soft = true;
+  async function shareResult() {
+    if (!over() || game.puzzle !== null) return;
+    const url = new URL(`/games/tetris/?mode=${game.mode}&seed=${seed}`, location.origin).href;
+    const text = game.mode === 'sprint'
+      ? game.status === 'won' ? `I cleared ${SPRINT_LINES} lines in ${clockOf(game.time, true)} in Tetris.` : `I cleared ${game.lines} of ${SPRINT_LINES} lines in Tetris.`
+      : `I scored ${number(game.score)} with ${game.lines} lines in Tetris${game.mode === 'ultra' ? ', in two minutes' : ''}.`;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Tetris', text, url }); message = 'Result shared: the same pieces, for a friend.'; }
+      else { await navigator.clipboard.writeText(`${text} ${url}`); message = 'Result copied: the same pieces, for a friend.'; }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      message = `Challenge link: ${url}`;
     }
-    act(action);
-  }
-  function onKeyUp(e: KeyboardEvent) {
-    const action = KEY_ACTIONS[e.key] ?? KEY_ACTIONS[e.key.toLowerCase?.() ?? e.key];
-    if (action === 'left') held.left = false;
-    else if (action === 'right') held.right = false;
-    else if (action === 'soft') held.soft = false;
+    if (canvas.isConnected) updatePage();
   }
 
-  // Touch gestures on the board.
-  let touch: { id: number; x: number; y: number; t: number; moved: number } | null = null;
-  const activeTouch = (e: TouchEvent): Touch | null =>
-    touch ? (Array.from(e.changedTouches).find((t) => t.identifier === touch!.id) ?? null) : null;
-  function onTouchStart(e: TouchEvent) {
-    if (touch) return; // a gesture is already tracked; ignore extra fingers
-    const t = e.changedTouches[0];
-    touch = { id: t.identifier, x: t.clientX, y: t.clientY, t: Date.now(), moved: 0 };
-  }
-  function onTouchMove(e: TouchEvent) {
-    e.preventDefault();
-    const t = activeTouch(e);
-    if (!t || !touch) return;
-    const dx = t.clientX - touch.x;
-    // step-move horizontally as the finger crosses cell widths
-    const steps = Math.trunc(dx / Math.max(18, cell));
-    if (steps !== 0) {
-      if (state.status === 'ready') beginPlay();
-      const s = Math.sign(steps);
-      for (let i = 0; i < Math.abs(steps); i++) if (tryMove(state, s, 0)) resetLock();
-      touch.x += steps * Math.max(18, cell);
-      touch.moved += Math.abs(steps);
-      render();
-      updateHud();
-    }
-  }
-  function onTouchEnd(e: TouchEvent) {
-    const t = activeTouch(e);
-    if (!t || !touch) return;
-    e.preventDefault();
-    const dx = t.clientX - touch.x;
-    const dy = t.clientY - touch.y;
-    const dt = Date.now() - touch.t;
-    const moved = touch.moved;
-    touch = null;
-    if (state.status !== 'playing') {
-      primary();
-      return;
-    }
-    if (moved === 0 && Math.abs(dx) < 16 && Math.abs(dy) < 16 && dt < 250) {
-      act('cw'); // tap → rotate
-    } else if (moved === 0 && Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) {
-      act(dy > 0 ? 'hard' : 'hold'); // vertical flick (no horizontal steps) → hard drop / hold
-    }
-  }
-
-  // On-screen control bar. Pointer events drive touch/mouse (with hold-to-repeat
-  // for left/right/soft); `click` covers keyboard, assistive tech (VoiceOver /
-  // TalkBack double-tap), and switch activation — deduped so a touch tap that
-  // already fired via pointerdown doesn't run the action twice.
-  const btnHandlers: Array<{
-    el: HTMLElement;
-    down: (e: Event) => void;
-    onClick: () => void;
-    up?: () => void;
-  }> = [];
-  let lastPointerAt = 0;
-  for (const el of controlBtns) {
-    const action = el.dataset.tetrisBtn!;
-    const repeatable = action === 'left' || action === 'right' || action === 'soft';
-    const down = (e: Event) => {
-      e.preventDefault();
-      lastPointerAt = Date.now();
-      if (action === 'left') {
-        held.left = true;
-        dasTimer = 0;
-      } else if (action === 'right') {
-        held.right = true;
-        dasTimer = 0;
-      } else if (action === 'soft') {
-        held.soft = true;
-      }
+  const click = (name: string, run: () => void) => q(name)?.addEventListener('click', () => { run(); updatePage(); }, { signal });
+  const keySurface: EventTarget = canvas.closest('[data-game-root]') ?? window;
+  keySurface.addEventListener('keydown', onKeyDown as EventListener, { signal });
+  // A key can be let go of anywhere.
+  window.addEventListener('keyup', onKeyUp, { signal });
+  canvas.addEventListener('pointerdown', onPointerDown, { signal });
+  canvas.addEventListener('pointermove', onPointerMove, { signal });
+  for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, onPointerUp, { signal });
+  for (const button of moveBtns) {
+    const action = button.dataset.tetrisBtn as Action;
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
       act(action);
-    };
-    const onClick = () => {
-      if (Date.now() - lastPointerAt < 700) return; // a pointer sequence already handled it
-      act(action);
-    };
-    const up = () => {
-      if (action === 'left') held.left = false;
-      else if (action === 'right') held.right = false;
-      else if (action === 'soft') held.soft = false;
-    };
-    el.addEventListener('pointerdown', down);
-    el.addEventListener('click', onClick);
-    if (repeatable) {
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointerleave', up);
-      el.addEventListener('pointercancel', up);
-    }
-    btnHandlers.push({ el, down, onClick, up: repeatable ? up : undefined });
+      down.add(action);
+      button.dataset.down = 'true';
+      updatePage();
+    }, { signal });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const)
+      button.addEventListener(type, () => { button.dataset.down = 'false'; if (down.delete(action)) release(game, action); }, { signal });
+    // A press from the keyboard or a screen reader has no pointer.
+    button.addEventListener('click', (event) => { if (!event.detail) { tap(action); updatePage(); } }, { signal });
+    button.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
   }
+  for (const button of wayBtns) button.addEventListener('click', () => {
+    const next = button.dataset.tetrisWay!;
+    const open = PUZZLES.findIndex((_, i) => !solved(i));
+    load(next === 'puzzle' ? `puzzle-${Math.max(0, open) + 1}` : next);
+  }, { signal });
+  click('pause', () => setPaused(live()));
+  click('restart', restart);
+  click('again', () => { if (game.puzzle !== null && game.status === 'over') undo(); else restart(); });
+  click('undo', undo);
+  click('sound', () => { soundOn = !soundOn; write(SOUND_KEY, String(soundOn)); });
+  pick?.addEventListener('change', () => load(pick.value), { signal });
+  q('share')?.addEventListener('click', () => void shareResult(), { signal });
+  motionQuery.addEventListener('change', () => { still = motionQuery.matches; dirty = true; }, { signal });
+  // Nothing moves by itself in a puzzle, so there is nothing to pause.
+  const leave = () => { letGo(); if (game.puzzle === null) setPaused(true); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); }, { signal });
+  window.addEventListener('blur', leave, { signal });
+  document.addEventListener('khc:theme-change', () => { art.refresh(); beside = ''; refresh(); }, { signal });
+  void document.fonts?.ready.then(() => { dirty = true; beside = ''; });
 
-  const onPause = () => togglePause();
-  const onRestart = () => doRestart();
-  const onTheme = () => {
-    palette = readPalette();
-    render();
-  };
-  const onHide = () => {
-    if (document.hidden && state.status === 'playing') {
-      paused = true;
-      render();
-      updateHud();
-    }
-  };
-  const onBlur = () => {
-    held.left = held.right = held.soft = false;
-    if (state.status === 'playing') {
-      paused = true;
-      render();
-      updateHud();
-    }
-  };
+  const earlier = whole(read(OLDER_BEST_KEY));
+  const earlierEl = q('earlier');
+  if (earlierEl && earlier) { earlierEl.hidden = false; setLabel(earlierEl, `Your best in the earlier version: ${number(earlier)}.`); }
 
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  canvas.addEventListener('touchstart', onTouchStart, { passive: true });
-  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
-  canvas.addEventListener('touchend', onTouchEnd, { passive: false });
-  pauseBtn?.addEventListener('click', onPause);
-  restartBtn?.addEventListener('click', onRestart);
-  document.addEventListener('visibilitychange', onHide);
-  window.addEventListener('blur', onBlur);
-  document.addEventListener('khc:theme-change', onTheme);
-  ro.observe(canvas);
-
+  setUp(params.get('mode') ?? 'marathon');
+  labelMenu();
+  const observer = new ResizeObserver(() => { resize(); drawBeside(); });
+  for (const one of [canvas, holdCanvas, nextCanvas]) if (one) observer.observe(one);
+  updatePage();
   resize();
-  updateHud();
   raf = requestAnimationFrame(frame);
 
   window.__tetrisInstances = (window.__tetrisInstances ?? 0) + 1;
   window.__tetris = {
-    state: () => state,
-    status: () => state.status,
-    score: () => state.score,
-    lines: () => state.lines,
-    level: () => state.level,
-    best: () => best,
-    start: () => primary(),
-    restart: () => doRestart(),
-    pause: () => {
-      paused = true;
-      updateHud();
+    state: () => ({ ...game, status: over() ? 'over' : (game.status as 'ready' | 'playing' | 'paused'), won: game.status === 'won' }),
+    start: begin,
+    restart,
+    load,
+    tick: (ms = 1000 / 60) => { advance(game, ms); react(); recordBest(); settleEnd(); refresh(); },
+    press: (action) => { act(action); settleEnd(); refresh(); },
+    release: (action) => release(game, action),
+    pause: () => setPaused(true),
+    resume: begin,
+    endRun: () => {
+      begin();
+      while (live()) press(game, 'hard');
+      react();
+      settleEnd();
+      refresh();
     },
-    resume: () => {
-      paused = false;
-      lastTs = 0;
-      updateHud();
-    },
-    move: (dir: number) => act(dir < 0 ? 'left' : 'right'),
-    rotate: (dir: 1 | -1) => act(dir === 1 ? 'cw' : 'ccw'),
-    softDrop: () => act('soft'),
-    hardDrop: () => act('hard'),
-    hold: () => act('hold'),
-    setupLineClear: () => {
-      if (state.status === 'ready') beginPlay();
-      state.board[ROWS - 1] = new Array(COLS).fill(0).map((_, x) => (x === 4 || x === 5 ? 0 : 1));
-      state.current = { type: 1, rotation: 0, x: 4, y: ROWS - 2 }; // O piece over the gap
-      render();
-      updateHud();
-    },
-    isRunning: () => raf !== 0 && state.status === 'playing' && !paused,
+    share: shareResult,
   };
+  /** Stepped by hand there is no last moment to wait for. */
+  function settleEnd() { if (over()) endedAt = performance.now() - END_MS; }
 
-  function destroy() {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    ro.disconnect();
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('keyup', onKeyUp);
-    canvas.removeEventListener('touchstart', onTouchStart);
-    canvas.removeEventListener('touchmove', onTouchMove);
-    canvas.removeEventListener('touchend', onTouchEnd);
-    pauseBtn?.removeEventListener('click', onPause);
-    restartBtn?.removeEventListener('click', onRestart);
-    document.removeEventListener('visibilitychange', onHide);
-    window.removeEventListener('blur', onBlur);
-    document.removeEventListener('khc:theme-change', onTheme);
-    for (const { el, down, onClick, up } of btnHandlers) {
-      el.removeEventListener('pointerdown', down);
-      el.removeEventListener('click', onClick);
-      if (up) {
-        el.removeEventListener('pointerup', up);
-        el.removeEventListener('pointerleave', up);
-        el.removeEventListener('pointercancel', up);
-      }
-    }
-    delete canvas.dataset.tetrisReady;
-    window.__tetrisInstances = Math.max(0, (window.__tetrisInstances ?? 1) - 1);
-    if (window.__tetris && window.__tetrisInstances === 0) delete window.__tetris;
-  }
-
-  return { destroy };
+  return {
+    destroy() {
+      cancelAnimationFrame(raf);
+      clearTimeout(callTimer);
+      abort.abort();
+      observer.disconnect();
+      card.destroy();
+      void audio?.close().catch(() => {});
+      delete canvas.dataset.tetrisReady;
+      window.__tetrisInstances = Math.max(0, (window.__tetrisInstances ?? 1) - 1);
+      if (window.__tetris && window.__tetrisInstances === 0) delete window.__tetris;
+    },
+  };
 }

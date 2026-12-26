@@ -8,6 +8,7 @@ import { newAuditContext } from './lib/builtSiteBrowser.mjs';
 import { startPreview } from './lib/previewServer.mjs';
 import { driveProofreader3D } from './lib/proofreaderAgent.mjs';
 import { driveProofreaderClassic } from './lib/proofreaderClassicAgent.mjs';
+import { checkTetris } from './lib/tetrisPage.mjs';
 import { centerControl, waitForPageReady, clickControl } from './lib/gameAuditUi.mjs';
 import { checkDinoPauseResume, checkPhagePlacement, checkGenomeKeyboardSteering, winFirstPhageMission } from './lib/gameAuditActions.mjs';
 
@@ -140,12 +141,13 @@ const games = [
     slug: 'tetris',
     title: 'Tetris',
     linkName: 'Tetris',
-    query: '',
+    // The square piece never turns, so the check needs to know which pieces come.
+    query: '?seed=2026',
     global: '__tetris',
     instances: '__tetrisInstances',
     canvas: '[data-tetris-canvas]',
     controls:
-      '[data-tetris-pause], [data-tetris-restart], [data-tetris-btn="left"], [data-tetris-btn="cw"], [data-tetris-btn="right"], [data-tetris-btn="soft"], [data-tetris-btn="hard"], [data-tetris-btn="hold"]',
+      '[data-tetris-btn], [data-tetris-way], [data-tetris-pause], [data-tetris-sound], [data-tetris-restart], [data-tetris-pick]',
     drive: driveTetris,
   },
 ];
@@ -155,7 +157,7 @@ function selectedGames() {
     .split(',')
     .map((slug) => slug.trim().toLowerCase())
     .filter(Boolean);
-  if (filter.length === 0) return ci ? games.filter((game) => !['snake', 'tetris', 'jetpack-joyride'].includes(game.slug)) : games;
+  if (filter.length === 0) return ci ? games.filter((game) => !['snake', 'jetpack-joyride'].includes(game.slug)) : games;
   const unknown = filter.filter((slug) => !games.some((game) => game.slug === slug));
   if (unknown.length) throw new Error(`Unknown GAME_UI_AUDIT_GAMES: ${unknown.join(',')}`);
   const chosen = games.filter((game) => filter.includes(game.slug));
@@ -862,43 +864,7 @@ async function driveSnake(page, scope, profile) {
 }
 
 async function driveTetris(page, scope, profile) {
-  const canvas = page.locator('[data-tetris-canvas]');
-  await expect(scope, () => canvas.isVisible(), 'Tetris canvas is not visible');
-
-  // Start
-  await page.evaluate(() => window.__tetris?.start());
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__tetris?.state().status === 'playing'),
-    'Tetris did not enter playing state'
-  );
-
-  // Move and rotate
-  await page.locator('[data-tetris-btn="left"]').click();
-  await page.locator('[data-tetris-btn="cw"]').click();
-
-  // Hard drop
-  await page.locator('[data-tetris-btn="hard"]').click();
-  await expect(
-    scope,
-    () => page.evaluate(() => (window.__tetris?.score() ?? 0) > 0),
-    'Hard drop did not award score'
-  );
-
-  // Pause / resume
-  const pauseBtn = page.locator('[data-tetris-pause]');
-  await pauseBtn.click();
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__tetris?.isRunning() === false),
-    'Pause did not pause Tetris'
-  );
-  await pauseBtn.click();
-  await expect(
-    scope,
-    () => page.evaluate(() => window.__tetris?.isRunning() === true),
-    'Resume did not resume Tetris'
-  );
+  await checkTetris(page, (condition, message) => expect(scope, condition, message), profile.touch);
 }
 
 async function captureFailure(page, game, prefix) {

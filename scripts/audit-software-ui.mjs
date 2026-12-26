@@ -58,6 +58,7 @@ const headerSizes = {
   'Jetpack Joyride': 42,
   'CRISPR Commander': 42,
   'Phage Defense': 42,
+  Tetris: 42,
   'Chinese Chess': 62,
   BayRoute: 54,
   '100-Floor Descent': 64,
