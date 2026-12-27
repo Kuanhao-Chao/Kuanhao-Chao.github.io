@@ -43,7 +43,9 @@
 .br [hidden] { display: none; }
 
 /* ---- the map ---- */
-.br-map path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* `:where` keeps this weaker than the classes below. In Safari it also reaches the <use> copies, and took
+   the houses' colour away. */
+:where(.br-map) path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .br-map .br-green { fill: var(--br-green); }
 .br-map .br-water { fill: var(--br-water); }
 .br-edge { stroke: var(--br-edge); stroke-width: calc(var(--br-road-w) + 3px); }

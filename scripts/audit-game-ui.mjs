@@ -676,6 +676,9 @@ async function driveBayRoute(page, scope) {
   await expect(scope, !(await page.evaluate(() => performance.getEntriesByType('resource').some(({ name }) => /bayRouteExplorer|leaflet/i.test(name)))), 'the city explorer was fetched before it was opened');
   const touching = await bayRoute.crowded(page);
   await expect(scope, touching.length === 0, `names, junctions or numbers touch: ${touching.slice(0, 4).join('; ')}`);
+  // Safari colours a <use> copy by the place of its original, so a rule for the map's own paths can empty it.
+  const plain = await page.evaluate(() => ['.br-walls', '.br-top', '.br-crown'].filter((part) => getComputedStyle(document.querySelector(part)).fill === 'none'));
+  await expect(scope, plain.length === 0, `no colour in Safari for ${plain.join(', ')}`);
 
   // A slow route first: the search has to win, and the map must not count as solved.
   await bayRoute.open(page, 'direct');
