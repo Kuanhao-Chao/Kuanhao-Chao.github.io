@@ -104,7 +104,7 @@ With Diffusion chosen, each section has its own drawing in the space beside the 
 | ------- | ------- | ------------- |
 | Research | `research` | A helix that turns into a signal track: from sequence to function |
 | Publications | `motif` | The Rap1 binding motif, each letter as tall as JASPAR MA0359.3 has it |
-| Software | `open` | Nucleosomes in a row. One side packs together, and the other opens |
+| Software | `nucleosome` | One nucleosome from above, to scale: DNA round a histone core |
 | Posts | `fork` | DNA being copied. Each copy keeps one old strand and gains a new one, in copper |
 | Papers | `citations` | Papers from left to right in time, each citing older ones |
 | Deep Dives | `manhattan` | A genome-wide association plot |
@@ -114,7 +114,9 @@ With Diffusion chosen, each section has its own drawing in the space beside the 
 | News | `chromosome` | A chromosome of two copies |
 | Every other page | `helix` | A double helix |
 
-Only the Rap1 letters are real data. The rest are illustrations with invented sizes and numbers, and nothing on the page says otherwise. The DNA goes round each nucleosome 1.65 times, as on the homepage, and nothing sits on the open stretch.
+Only the Rap1 letters are real data, and only the nucleosome is to scale. The rest are illustrations with invented sizes and numbers, and nothing on the page says otherwise.
+
+**The nucleosome** (`duplex`, `inView`) has the sizes of `chromatinModel.ts`. A test ties them together, because an import would put that whole model on every page (`audit:load` found it). Take the sizes from there, but not the direction: `nucleosomeSuperhelix`, `wrappingPath` and `bDnaStrand` come out mirrored on the Chromatin page, and its test measures the angle in x and z, which runs backwards when y points up (found December 2026, not fixed yet). The DNA is 2 nm thick, a right-handed double helix of 10.5 base pairs a turn. It goes 1.65 times round to the left at a radius of 4.18 nm, and from both ends it runs straight on. Where it crosses itself, only the upper DNA is drawn. The core is a disc of 6.4 nm, the space inside the DNA; the eight histones are not drawn one by one, and no histone tails or H1 are shown. Linker DNA in a cell also bends, and here it is straight. The wound part is 43.5 nm long instead of 50, because a smooth path leaves out the kinks of real nucleosomal DNA (`superhelixContourNm`). It replaced a row of eleven nucleosomes that packed and opened (December 2026): the owner found that too busy, and the DNA between two of them grew from 3 nm to 34 nm, which DNA cannot do. Its dots appear where they stay (`still`), at most 2,500 of them, within 3 seconds.
 
 - `src/lib/titleArt.ts` holds the drawings as pure functions of a box and the time. `src/scripts/titleArt.ts` finds the room and draws. `src/components/TitleArt.astro` is in `BaseLayout`, and it loads the script when the browser is idle and only with Diffusion chosen.
 - **It takes no room in the layout.** `findRoom` measures the words near the title and uses what is free: a large box beside the introduction, or one row beside the title on a phone. Where there is too little room, or something else stands there, there is no drawing. Articles have one only from 1180px on.

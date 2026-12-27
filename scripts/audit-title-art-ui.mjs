@@ -20,7 +20,7 @@ const THEMES = ['light', 'dark', 'nord', 'monokai', 'cyberdeck', 'parchment'];
 const SECTIONS = {
   '/research/': 'research',
   '/publications/': 'motif',
-  '/software/': 'open',
+  '/software/': 'nucleosome',
   '/posts/': 'fork',
   '/papers/': 'citations',
   '/deep_dives/': 'manhattan',

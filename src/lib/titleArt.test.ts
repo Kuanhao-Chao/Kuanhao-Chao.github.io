@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { WRAP } from './diffusionModel';
+import { BP_PER_TURN, BP_RISE_NM, DNA_DIAMETER_NM, NUCLEOSOME_CORE_BP, OCTAMER_RADIUS_NM, SUPERHELICAL_TURNS, SUPERHELIX_PITCH_NM, SUPERHELIX_RADIUS_NM } from './chromatinModel';
 import { MOTIF_COLUMNS } from './morphFinale';
 import {
-  buildArt, citations, DRAWINGS, drawingFor, grainAt, openChromatin, PEAK, RAP1, SETTLED, signalAt, TURNS, wound,
+  buildArt, citations, DRAWINGS, drawingFor, duplex, grainAt, inView, NUCLEOSOME, PEAK, RAP1, SETTLED, signalAt,
   type Drawing,
 } from './titleArt';
 
@@ -12,7 +12,7 @@ const EVERY = DRAWINGS.flatMap((name) => BOXES.map(([w, h]) => [name, w, h] as [
 
 describe('which page gets which drawing', () => {
   it.each([
-    ['/research/', 'research'], ['/research/gene-expression/', 'research'], ['/publications/', 'motif'], ['/software/', 'open'],
+    ['/research/', 'research'], ['/research/gene-expression/', 'research'], ['/publications/', 'motif'], ['/software/', 'nucleosome'],
     ['/posts/', 'fork'], ['/posts/lifton/', 'fork'], ['/papers/borzoi/', 'citations'], ['/deep_dives/sc-pca/', 'manhattan'],
     ['/teaching/', 'network'], ['/algorithms/minimap2/', 'paths'], ['/talks/', 'signal'], ['/reports/', 'signal'],
     ['/news/', 'chromosome'], ['/cv/', 'helix'], ['/photos', 'helix'], ['/fun-lab/', 'helix'],
@@ -78,48 +78,117 @@ describe('the science in them', () => {
     expect(signalAt(PEAK)).toBe(Math.max(...track, signalAt(PEAK)));
   });
 
-  it('winds the DNA round each nucleosome as often as the homepage does', () => {
-    expect(TURNS).toBe(WRAP);
-    for (const way of [-1, 1] as const) {
-      const path = wound([40, 30], 12, way);
+  describe('the nucleosome', () => {
+    type Vec = readonly [number, number, number];
+    const less = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const HALF = NUCLEOSOME_CORE_BP / 2;
+    const range = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+    it('has the sizes of the Chromatin page', () => {
+      const page = {
+        bp: NUCLEOSOME_CORE_BP, turns: SUPERHELICAL_TURNS, radius: SUPERHELIX_RADIUS_NM, pitch: SUPERHELIX_PITCH_NM,
+        core: OCTAMER_RADIUS_NM, thick: DNA_DIAMETER_NM, twist: BP_PER_TURN, step: BP_RISE_NM,
+      };
+      expect(Object.keys(NUCLEOSOME).sort()).toEqual(Object.keys(page).sort());
+      for (const [name, size] of Object.entries(page)) expect(NUCLEOSOME[name as keyof typeof page], name).toBeCloseTo(size, 6);
+    });
+
+    it('goes round the core 1.65 times, to the left, at the measured radius and rise', () => {
       let round = 0;
-      let was = path(0);
-      for (let i = 1; i <= 400; i++) {
-        const now = path(i / 400);
-        const [a, b] = [was, now].map(([x, y]) => Math.atan2(y - 30, x - 40));
-        round += Math.atan2(Math.sin(b - a), Math.cos(b - a));
-        was = now;
+      for (const bp of range(-HALF, HALF - 0.5, 0.5)) {
+        const [a, b] = [duplex(bp).at, duplex(bp + 0.5).at];
+        const turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
+        // Looking down on it, DNA that comes nearer goes clockwise. That is a left-handed screw.
+        expect(b[2]).toBeGreaterThan(a[2]);
+        expect(turn).toBeLessThan(0);
+        expect(Math.hypot(a[0], a[1])).toBeCloseTo(SUPERHELIX_RADIUS_NM, 6);
+        round -= turn;
       }
-      expect(Math.abs(round) / (2 * Math.PI)).toBeCloseTo(TURNS, 0);
-      expect(Math.abs(Math.abs(round) / (2 * Math.PI) - TURNS)).toBeLessThan(0.08);
-    }
-  });
+      expect(round / (2 * Math.PI)).toBeCloseTo(SUPERHELICAL_TURNS, 6);
+      expect(duplex(HALF).at[2] - duplex(-HALF).at[2]).toBeCloseTo(SUPERHELICAL_TURNS * SUPERHELIX_PITCH_NM, 6);
+    });
 
-  const far = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  /** From each one to the nearest other. */
-  const nearest = (all: [number, number][]) => all.map((p, i) => Math.min(...all.filter((_, j) => j !== i).map((q) => far(p, q))));
+    it('is one length of DNA that runs straight on from each end of the turn', () => {
+      for (const side of [-1, 1]) {
+        const way = less(duplex(side * (HALF + 30)).at, duplex(side * HALF).at);
+        const last = less(duplex(side * HALF).at, duplex(side * (HALF - 0.01)).at);
+        expect(Math.hypot(...way)).toBeCloseTo(30 * BP_RISE_NM, 6);
+        expect(dot(way, last) / (Math.hypot(...way) * Math.hypot(...last))).toBeGreaterThan(0.99999);
+      }
+      for (const bp of range(-130, 130, 1)) expect(Math.hypot(...less(duplex(bp + 1).at, duplex(bp).at))).toBeLessThan(1.001 * BP_RISE_NM);
+    });
 
-  it.each(BOXES)('closes one side of the chromatin and leaves open DNA on the other, at %ix%i', (w, h) => {
-    const { size, before, after, closed, open } = openChromatin({ l: 5, r: w - 5, t: 5, b: h - 5 });
-    // First evenly spaced, with nothing touching.
-    const steps = before.slice(1).map((p, i) => far(p, before[i]));
-    expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.01);
-    expect(Math.min(...nearest(before))).toBeGreaterThan(2.1 * size);
-    expect(after).toHaveLength(before.length);
-    // Then one side is packed as tightly as it goes without overlap.
-    expect(closed).toBeGreaterThanOrEqual(5);
-    for (const gap of nearest(after.slice(0, closed))) {
-      expect(gap).toBeGreaterThan(1.9 * size);
-      expect(gap).toBeLessThan(2.4 * size);
-    }
-    // No nucleosome sits on the open stretch, which is much longer than a link was.
-    for (const [x] of after) expect(x + size < open[0] || x - size > open[1]).toBe(true);
-    expect(open[1] - open[0]).toBeGreaterThan(2.5 * (Math.max(...steps) - 2 * size));
-    expect(open[1] - open[0]).toBeGreaterThan(0.2 * w);
-    for (const [x, y] of [...before, ...after]) {
-      expect(Math.min(x, w - x)).toBeGreaterThan(size);
-      expect(Math.min(y, h - y)).toBeGreaterThan(size);
-    }
+    it('has two strands 2 nm apart at most, that turn to the right every 10.5 base pairs', () => {
+      for (const bp of range(-130, 130, 1.7))
+        for (const side of [0, 1] as const) {
+          const [now, next] = [duplex(bp), duplex(bp + 0.02)];
+          const [off, then] = [less(now.strands[side], now.at), less(next.strands[side], next.at)];
+          expect(2 * Math.hypot(...off)).toBeCloseTo(DNA_DIAMETER_NM, 6);
+          expect(dot(cross(off, then), less(next.at, now.at))).toBeGreaterThan(0);
+        }
+      // On the straight part, a whole turn later a strand is where it was.
+      const [a, b] = [duplex(90), duplex(90 + BP_PER_TURN)];
+      less(less(b.strands[0], b.at), less(a.strands[0], a.at)).forEach((v) => expect(v).toBeCloseTo(0, 6));
+    });
+
+    it('shows only the upper DNA where one part lies on another', () => {
+      let under = 0;
+      for (const bp of range(-130, 130, 1))
+        for (const side of [0, 1] as const) {
+          const [x, y] = duplex(bp).strands[side];
+          const above = range(bp + 40, 170, 0.5).some((other) => {
+            const { at } = duplex(other);
+            return at[2] > duplex(bp).at[2] + 1 && Math.hypot(at[0] - x, at[1] - y) < 0.97 * (DNA_DIAMETER_NM / 2);
+          });
+          if (above) {
+            under++;
+            expect(inView(bp, side)).toBe(false);
+          }
+        }
+      expect(under).toBeGreaterThan(80);
+      expect(range(20, 130, 1).every((bp) => inView(bp, 0) && inView(bp, 1))).toBe(true);
+    });
+
+    it.each(BOXES)('is calm and to scale at %ix%i', (w, h) => {
+      const made = buildArt('nucleosome', w, h);
+      expect(made.count).toBeLessThanOrEqual(2500);
+      const rest = Array.from({ length: made.count }, (_, i) => ({ ...grainAt(made, i, SETTLED), copper: made.shades[i] === 3 }));
+      for (let i = 0; i < made.count; i++) {
+        // It appears where it stays, within 3 seconds.
+        for (const t of [0.2, 0.9, 1.7, 2.4]) expect(grainAt(made, i, t)).toMatchObject({ x: rest[i].x, y: rest[i].y });
+        expect(grainAt(made, i, 3).alpha).toBe(rest[i].alpha);
+      }
+      const [core, dna] = [rest.filter((p) => p.copper), rest.filter((p) => !p.copper)];
+      const [left, right] = [Math.min(...core.map((p) => p.x)), Math.max(...core.map((p) => p.x))];
+      const [scale, middle] = [(right - left) / (2 * OCTAMER_RADIUS_NM), (left + right) / 2];
+      const height = (Math.min(...core.map((p) => p.y)) + Math.max(...core.map((p) => p.y))) / 2;
+      // The DNA lies round the core and not on it, and its outer edge is where it should be.
+      const reach = SUPERHELIX_RADIUS_NM + DNA_DIAMETER_NM / 2;
+      expect((Math.max(...dna.map((p) => p.x)) - middle) / scale).toBeGreaterThan(0.94 * reach);
+      expect((Math.max(...dna.map((p) => p.x)) - middle) / scale).toBeLessThan(1.1 * reach);
+      const over = dna.filter((p) => Math.hypot(p.x - middle, p.y - height) < 0.86 * OCTAMER_RADIUS_NM * scale);
+      expect(over.length / dna.length).toBeLessThan(0.01);
+    });
+
+    it('is drawn along the DNA, from one end to the other', () => {
+      const made = buildArt('nucleosome', 320, 170);
+      const seen = (t: number) => Array.from({ length: made.count }, (_, i) => ({ ...grainAt(made, i, t), dna: made.shades[i] !== 3 })).filter((p) => p.dna && p.alpha > 0.2);
+      // It comes in at the lower left and leaves at the upper left.
+      const early = seen(0.8);
+      expect(early.length).toBeGreaterThan(40);
+      expect(early.filter((p) => p.x < 0.6 * 320).length / early.length).toBeGreaterThan(0.9);
+      const late = (t: number) => seen(t).filter((p) => p.x < 90 && p.y < 70).length;
+      expect(late(1.5)).toBeLessThan(0.1 * late(SETTLED));
+      expect(late(SETTLED)).toBeGreaterThan(40);
+    });
+
+    it('has no bunches of dots', () => {
+      const made = buildArt('nucleosome', 320, 170);
+      const dots = Array.from({ length: made.count }, (_, i) => grainAt(made, i, SETTLED));
+      for (const a of dots) expect(dots.filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 1.5).length).toBeLessThan(9);
+    });
   });
 
   it('lets a paper cite only older ones', () => {

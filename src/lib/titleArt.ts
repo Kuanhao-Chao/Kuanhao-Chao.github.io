@@ -2,10 +2,11 @@
  * The small drawing beside a page's title: one per section, in the homepage's dust. It draws itself
  * once in SETTLED seconds and then rests. Everything here is a function of the box and the time.
  */
+import type { Vec3 } from './chromatinModel';
 import { coverage, polyline, random, SHADES, STROKES } from './dust';
 
 export const DRAWINGS = [
-  'helix', 'research', 'motif', 'open', 'fork', 'citations', 'manhattan', 'network', 'paths', 'signal', 'chromosome',
+  'helix', 'research', 'motif', 'nucleosome', 'fork', 'citations', 'manhattan', 'network', 'paths', 'signal', 'chromosome',
 ] as const;
 export type Drawing = (typeof DRAWINGS)[number];
 
@@ -17,7 +18,7 @@ const SECTIONS: Record<string, Drawing | null> = {
   'sonic-genome': null,
   research: 'research',
   publications: 'motif',
-  software: 'open',
+  software: 'nucleosome',
   posts: 'fork',
   papers: 'citations',
   deep_dives: 'manhattan',
@@ -63,6 +64,8 @@ interface Stroke {
   /** One colour of the four for the whole stroke. */
   shade?: number;
   grain?: number;
+  /** Its grains appear where they stay, without floating in. */
+  still?: boolean;
 }
 type Pen = (stroke: Stroke) => void;
 interface Box {
@@ -96,41 +99,51 @@ export const signalAt = (q: number) => coverage(PEAKS, 0, q);
 /** Where its tallest peak is, from 0 to 1. */
 export const PEAK = PEAKS[0].x;
 
-/** Turns of DNA round a nucleosome: 147 base pairs of it, as on the homepage. */
-export const TURNS = 1.65;
 type Spot = [number, number];
-type Ends = Pick<Box, 'l' | 'r' | 't' | 'b'>;
-/** DNA round one nucleosome: in on the left, TURNS times round, and out on the other side. */
-export const wound = ([x, y]: Spot, size: number, way: 1 | -1): Path => (u) => {
-  const a = -Math.PI * 0.98 + way * TURN * TURNS * u;
-  return [x + size * Math.cos(a) + (u - 0.5) * 0.3 * size, y + 0.94 * size * Math.sin(a)];
-};
 /** Even places in a disc. */
 const disc = ([x, y]: Spot, size: number): Path => (u) => [x + size * Math.sqrt(u) * Math.cos(220 * u), y + size * Math.sqrt(u) * Math.sin(220 * u)];
 
-/** Nucleosomes packed as tightly as they go, in units of the space between two of them, and not quite in line. */
-const PACK: Spot[] = [[0, 0.64], [0.1, -0.41], [0.55, -1.27], [1.05, -0.42], [0.95, 0.55], [1.05, 1.52], [1.93, 1.06], [1.95, 0.02], [1.52, -1.3]];
 /**
- * Invented. Nucleosomes in a row at first. Then `closed` of them pack together, two move away, and
- * the DNA between them is open: places for the proteins that switch genes on. Not to scale.
+ * A nucleosome, in nanometres and base pairs. The same numbers as in chromatinModel.ts, which a test
+ * checks. An import would put that whole model on every page.
  */
-export function openChromatin({ l, r, t, b }: Ends): { size: number; before: Spot[]; after: Spot[]; closed: number; open: Spot } {
-  const [wide, tall, mid] = [r - l, b - t, (t + b) / 2];
-  const flat = tall < 0.36 * wide || tall < 60;
-  const closed = !flat ? PACK.length : wide < 160 ? 5 : 7;
-  const count = closed + 2;
-  const size = Math.min(flat ? tall / 4.2 : tall / 8.4, (0.4 * wide) / (flat ? 2.4 + 1.15 * (closed - 1) : 6.4), (wide / count) * 0.62);
-  const step = wide / count;
-  const up = Math.min(0.95 * size, 0.5 * tall - 1.12 * size);
-  const before = Array.from({ length: count }, (_, i): Spot => [l + step * (i + 0.5), mid + (i % 2 ? 1 : -1) * up]);
-  const gap = 2.08 * size;
-  const packed = Array.from({ length: closed }, (_, i): Spot =>
-    flat ? [l + size * (1.4 + 1.15 * i), mid + (i % 2 ? 0.93 : -0.93) * size] : [l + 1.4 * size + gap * PACK[i][0], mid + gap * (PACK[i][1] - 0.11)]
-  );
-  const end = Math.max(...packed.map(([x]) => x)) + size;
-  const right = r - 1.4 * size;
-  const away: Spot[] = [[right - Math.max(3 * size, 0.2 * wide), mid - 0.4 * up], [right, mid + 0.4 * up]];
-  return { size, before, after: [...packed, ...away], closed, open: [end + 0.15 * size, away[0][0] - 1.15 * size] };
+export const NUCLEOSOME = { bp: 147, turns: 1.65, radius: 4.18, pitch: 2.39, core: 3.18, thick: 2, twist: 10.5, step: 0.34 };
+/** Base pairs from the middle of the wound DNA to each of its ends. */
+const WOUND = NUCLEOSOME.bp / 2;
+const add = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
+/**
+ * DNA on a nucleosome, in nanometres and at its real size, by base pairs from the middle of the wound
+ * part: x to the right, y up, z to the reader, who looks down on the core. It goes round to the left,
+ * and from both ends it runs straight on.
+ */
+export function duplex(bp: number): { at: Vec3; strands: [Vec3, Vec3] } {
+  const wound = clamp(bp, -WOUND, WOUND);
+  const turn = (TURN * NUCLEOSOME.turns) / NUCLEOSOME.bp;
+  const angle = Math.PI - turn * wound;
+  const out: Vec3 = [Math.cos(angle), Math.sin(angle), 0];
+  const rise = (NUCLEOSOME.pitch * NUCLEOSOME.turns) / NUCLEOSOME.bp;
+  const step = Math.hypot(NUCLEOSOME.radius * turn, rise);
+  const on: Vec3 = [(NUCLEOSOME.radius * turn * out[1]) / step, (-NUCLEOSOME.radius * turn * out[0]) / step, rise / step];
+  const side: Vec3 = [on[1] * out[2] - on[2] * out[1], on[2] * out[0] - on[0] * out[2], on[0] * out[1] - on[1] * out[0]];
+  const at = add([NUCLEOSOME.radius * out[0], NUCLEOSOME.radius * out[1], rise * wound], on, (bp - wound) * NUCLEOSOME.step);
+  // 0.375 of a turn between the strands makes one groove wide and the other narrow, as in chromatinModel.ts.
+  const strand = (offset: number): Vec3 => {
+    const a = TURN * (bp / NUCLEOSOME.twist + offset);
+    return add(add(at, out, (NUCLEOSOME.thick / 2) * Math.cos(a)), side, (NUCLEOSOME.thick / 2) * Math.sin(a));
+  };
+  return { at, strands: [strand(0), strand(0.375)] };
+}
+/** The middle line of the DNA at every base pair, as far as any drawing shows it. */
+const FAR = 170;
+let middle: Vec3[] | undefined;
+/** Whether a strand is in view there, or lies under DNA that is nearer to the reader. */
+export function inView(bp: number, side: 0 | 1): boolean {
+  const [x, y] = duplex(bp).strands[side];
+  middle ??= Array.from({ length: 2 * FAR + 1 }, (_, i) => duplex(i - FAR).at);
+  // The DNA only rises, so what covers it comes later. A turn is 89 base pairs.
+  for (let i = Math.ceil(bp) + 40 + FAR; i < middle.length; i++)
+    if ((middle[i][0] - x) ** 2 + (middle[i][1] - y) ** 2 < (NUCLEOSOME.thick / 2) ** 2) return false;
+  return true;
 }
 /** Invented: papers from left to right in time, each citing a few older ones that are close to it. */
 export function citations(): { papers: { x: number; y: number; cited: number }[]; links: [number, number][] } {
@@ -279,43 +292,41 @@ const draw: Record<Drawing, (pen: Pen, box: Box) => void> = {
     }
   },
 
-  open(pen, { l, r, t, b, k }) {
-    const { size, before, after, closed, open } = openChromatin({ l, r, t, b });
-    const last = before.length - 1;
-    const when = (i: number) => (0.95 * (i + 0.5)) / (last + 1);
-    // Those nearest to the opening go first.
-    const go = (i: number) => ({ move: [1.9 + 0.06 * Math.abs(i + 0.5 - closed), 1.35] as [number, number], loose: 0.1 });
-    const at = (all: Spot[], i: number) => wound(all[i], size, i % 2 ? -1 : 1);
-    const ends = (all: Spot[]): [Spot, Spot][] => [
-      [[l, (t + b) / 2], at(all, 0)(0)],
-      ...all.slice(1).map((_, i): [Spot, Spot] => [at(all, i)(1), at(all, i + 1)(0)]),
-      [at(all, last)(1), [r, (t + b) / 2]],
-    ];
-    const [was, now] = [ends(before), ends(after)];
-    for (let i = 0; i <= last; i++) {
-      const late = when(i);
-      pen({ path: at(before, i), to: at(after, i), ...go(i), n: 17 * size, from: late, till: late + 0.3, spread: 0.55 * k + 0.25 });
-      pen({ path: disc(before[i], 0.6 * size), to: disc(after[i], 0.6 * size), ...go(i), n: 1.6 * size * k + 10, from: late, till: late + 0.35, spread: 0.3, alpha: 0.5 });
-    }
-    for (const [i, link] of was.entries()) {
-      const late = when(i - 0.5);
-      const straight: Path = (u) => [mix(link[0][0], link[1][0], u), mix(link[0][1], link[1][1], u)];
-      const [from, to] = now[i];
-      const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      const next: Path = (u) => [mix(from[0], to[0], u), mix(from[1], to[1], u)];
-      if (i !== closed) {
-        pen({ path: straight, to: next, ...go(i - 0.5), n: 1.5 * long + 4, from: late, till: late + 0.3, spread: 0.5 * k + 0.2, alpha: i < closed ? 0.6 : 0.95 });
-        continue;
+  nucleosome(pen, { l, r, t, b }) {
+    const reach = NUCLEOSOME.radius + NUCLEOSOME.thick / 2;
+    // Pixels in a nanometre. The core stands at the right, and both ends of the DNA run off to the left.
+    const nm = Math.min((b - t) / (2 * reach + 0.4), (r - l) / 21);
+    const [cx, cy] = [r - (reach + 0.2) * nm, (t + b) / 2];
+    const page = ([x, y]: Vec3): Spot => [cx + nm * x, cy - nm * y];
+    const inside = (bp: number) => {
+      const [x, y] = page(duplex(bp).at);
+      return x > l + nm && y > t + nm && y < b - nm;
+    };
+    let end = WOUND;
+    while (end < FAR && inside(end + 1)) end++;
+    const when = (bp: number) => mix(0.1, 1.75, (bp + end) / (2 * end));
+    const still = true;
+    const half = NUCLEOSOME.twist / 2;
+    for (let from = -end; from < end; from += half)
+      for (const side of [0, 1] as const) {
+        const bps = Array.from({ length: 32 }, (_, i) => from + (half * i) / 31).filter((bp) => bp <= end && inView(bp, side));
+        // The near half of each turn is dark, and the far half light.
+        for (const near of [true, false]) {
+          const points = bps.map((bp) => duplex(bp)).filter(({ at, strands }) => strands[side][2] > at[2] === near).map(({ strands }) => page(strands[side]));
+          // Where a part between two others is out of view, the jump over it has no length.
+          const steps = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
+          const long = steps.reduce((sum, step) => sum + (step < 0.25 * nm ? step : 0), 0);
+          if (long < 0.3 * nm) continue;
+          // Both ends fade away: the DNA goes on.
+          const alpha = (near ? 1 : 0.42) * (0.15 + 0.85 * smooth((end - Math.abs(from + half / 2)) / 26));
+          const at: Path = (u) => points[Math.min(points.length - 1, Math.floor(u * points.length))];
+          pen({ path: at, n: (near ? 1.35 : 0.55) * long, from: when(from), till: when(from + half), spread: 0.035 * nm + 0.1, alpha, still });
+        }
       }
-      // The link that opens. With no nucleosome on it, both strands of the DNA are in view.
-      const pitch = 1.5 * size;
-      const strand = (side: 0 | 1): Path => (u) => {
-        const [x, y] = next(u);
-        return [x, y + 0.4 * size * smooth(u / 0.1) * smooth((1 - u) / 0.1) * Math.sin((TURN * (x - open[0])) / pitch + side * 2.5)];
-      };
-      for (const side of [0, 1] as const)
-        pen({ path: straight, to: strand(side), ...go(i - 0.5), n: 2.1 * long, from: late, till: late + 0.3, spread: 0.45 * k + 0.2, copper: true, alpha: 0.95 });
-    }
+    // The histone core, inside the DNA.
+    const size = NUCLEOSOME.core * nm;
+    pen({ path: disc([cx, cy], size), n: 16 * nm, from: when(-WOUND), till: when(-WOUND) + 0.5, spread: 0.2, alpha: 0.42, copper: true, still });
+    pen({ path: (u) => [cx + size * Math.cos(TURN * u), cy + size * Math.sin(TURN * u)], n: 9 * nm, from: when(-WOUND), till: when(-WOUND) + 0.5, spread: 0.2, alpha: 0.7, copper: true, still });
   },
 
   citations(pen, { l, r, t, b, k }) {
@@ -443,14 +454,14 @@ export function buildArt(name: Drawing, width: number, height: number): Art {
   const shades: number[] = [];
   const bell = () => Math.sqrt(-2 * Math.log(1 - chance() * 0.98)) * Math.cos(TURN * chance());
   const inside = ([x, y]: [number, number], dx: number, dy: number): [number, number] => [clamp(x + dx, 0.5, width - 0.5), clamp(y + dy, 0.5, height - 0.5)];
-  const pen: Pen = ({ path, to, move = [0, 0], loose = 0.5, n, from, till, spread = 0.6, alpha = 1, copper, shade: own, grain = 1 }) => {
+  const pen: Pen = ({ path, to, move = [0, 0], loose = 0.5, n, from, till, spread = 0.6, alpha = 1, copper, shade: own, grain = 1, still }) => {
     const count = Math.round(n);
     for (let i = 0; i < count; i++) {
       const u = count > 1 ? (i + chance()) / count : 0.5;
       const [dx, dy] = [spread * bell(), spread * bell()];
       const start = inside(path(u), dx, dy);
       const end = to ? inside(to(u), dx, dy) : start;
-      const drift = (4 + 7 * k) * (0.5 + chance());
+      const drift = still ? 0 : (4 + 7 * k) * (0.5 + chance());
       const way = TURN * chance();
       grains.push(
         ...start, ...end,
