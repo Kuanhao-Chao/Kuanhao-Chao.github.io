@@ -47,8 +47,6 @@ import {
   OCTAMER_RADIUS_NM,
   PROMETA_OUTER_LOOP_BP,
   REGIMES,
-  SUPERHELICAL_TURNS,
-  SUPERHELIX_RADIUS_NM,
   alignedWrappingPath,
   anchoredBeadsOnAString,
   bDnaBasePairs,
@@ -82,6 +80,7 @@ import {
   multiTadDomainGeometry,
   kinetochorePlates,
   mitoticChromosomeGeometry,
+  wrappingFrame,
   wrappingPath,
   zigzagFibre,
   type RegimeId,
@@ -483,7 +482,7 @@ function buildDuplex(): RegimeNode {
 
 // ── regime 1: the nucleosome, wrapping as you scrub ───────────────────────────
 
-function buildNucleosome(): RegimeNode {
+export function buildNucleosome(): RegimeNode {
   const group = new Group();
   const matA = standard(PALETTE.strandA);
   const matB = standard(PALETTE.strandB);
@@ -520,7 +519,8 @@ function buildNucleosome(): RegimeNode {
       // is perfectly vertical and matches the stretch fading out beside it. That is the whole
       // transition — zero pop, just the same duplex continuously wrapping around the octamer.
       wrapNow = smoothstep5(Math.min(1, Math.max(0, localT * 1.35)));
-      if (Math.abs(wrapNow - lastWrap) > 0.002) {
+      const rewrapped = Math.abs(wrapNow - lastWrap) > 0.002;
+      if (rewrapped) {
         const axis = alignedWrappingPath(wrapNow, SAMPLES);
         const { a, b } = duplexStrandsAlong(axis, NUCLEOSOME_CORE_BP);
         tubeA.update(a);
@@ -528,22 +528,9 @@ function buildNucleosome(): RegimeNode {
         lastWrap = wrapNow;
       }
       // histones fade in as the DNA finds them, and separate when exploded
-      if (Math.abs(ctx.explode - lastExplode) > 0.002 || Math.abs(wrapNow - lastExplode) > 1e9) {
-        const layout = histoneLayout(ctx.explode);
-        const alpha = 1 - smoothstep5(wrapNow);
-        const totalAngle = SUPERHELICAL_TURNS * 2 * Math.PI;
-        const angleMid = -0.5 * totalAngle;
-        const dyadAt: Vec3 = [
-          SUPERHELIX_RADIUS_NM * Math.cos(angleMid),
-          0,
-          SUPERHELIX_RADIUS_NM * Math.sin(angleMid),
-        ];
-        layout.forEach((h, i) => {
-          const px = h.at[0] - alpha * dyadAt[0];
-          const py = h.at[1] - alpha * dyadAt[1];
-          const pz = h.at[2] - alpha * dyadAt[2];
-          histoneMeshes[i].position.set(px, py, pz);
-        });
+      if (rewrapped || Math.abs(ctx.explode - lastExplode) > 0.002) {
+        const place = wrappingFrame(wrapNow);
+        histoneLayout(ctx.explode).forEach((h, i) => histoneMeshes[i].position.set(...place(h.at)));
         lastExplode = ctx.explode;
       }
       const appear = smoothstep5(Math.min(1, wrapNow * 2.2));

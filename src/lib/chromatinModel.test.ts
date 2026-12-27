@@ -80,6 +80,23 @@ const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b
 const radius = (p: Vec3) => Math.hypot(p[0], p[2]);
 
 /**
+ * Which way a curve twists, from the sign of its torsion: 1 for a right-handed screw and -1 for a
+ * left-handed one. The scene is right-handed (x right, y up, z towards the viewer), so an angle in the
+ * x-z plane that grows as y rises is LEFT-handed. Reading the angle alone is how both the duplex and the
+ * superhelix once came to be drawn as their mirror images while a test said they were right.
+ */
+const hand = (path: Vec3[]) => {
+  let sum = 0;
+  for (let i = 0; i + 3 < path.length; i += 1) {
+    const [a, b, c] = [0, 1, 2].map((n) => path[i + n + 1].map((v, d) => v - path[i + n][d]));
+    const twist =
+      (a[1] * b[2] - a[2] * b[1]) * c[0] + (a[2] * b[0] - a[0] * b[2]) * c[1] + (a[0] * b[1] - a[1] * b[0]) * c[2];
+    sum += Math.abs(twist) < 1e-12 ? 0 : Math.sign(twist);
+  }
+  return Math.sign(sum);
+};
+
+/**
  * These check the geometry against the structural literature and against closed forms, not
  * against the renderer. Nothing here imports Three.js, which is the point of the split: the
  * science is provable without a GPU.
@@ -156,6 +173,46 @@ describe('contour and compaction', () => {
   });
 });
 
+describe('which way things twist', () => {
+  // x = cos, y = sin, z rising is the ordinary right-handed screw.
+  const screw: Vec3[] = Array.from({ length: 60 }, (_, i) => [Math.cos(i / 5), Math.sin(i / 5), i / 10]);
+
+  it('is measured correctly on an ordinary screw and on its mirror image', () => {
+    expect(hand(screw)).toBe(1);
+    expect(hand(screw.map(([x, y, z]): Vec3 => [-x, y, z]))).toBe(-1);
+    expect(hand([...screw].reverse())).toBe(1);
+  });
+
+  it('is right-handed for both strands of the duplex, straight or wrapped', () => {
+    for (const strand of [0, 1] as const) expect(hand(bDnaStrand(52, strand, 6))).toBe(1);
+    const axis = Array.from({ length: 400 }, (_, i): Vec3 => [0, (i / 399) * 42 * BP_RISE_NM, 0]);
+    const { a, b } = duplexStrandsAlong(axis, 42);
+    expect([hand(a), hand(b)]).toEqual([1, 1]);
+  });
+
+  it('puts the second strand the same way round the first in both duplex drawings', () => {
+    // Seen from above, how far strand 1 is ahead of strand 0 along a right-handed turn.
+    const ahead = (p: Vec3, q: Vec3) => (Math.atan2(p[2], p[0]) - Math.atan2(q[2], q[0]) + 4 * Math.PI) % (2 * Math.PI);
+    const axis = Array.from({ length: 200 }, (_, i): Vec3 => [0, (i / 199) * 21 * BP_RISE_NM, 0]);
+    const { a, b } = duplexStrandsAlong(axis, 21);
+    expect(ahead(bDnaStrand(21, 0)[0], bDnaStrand(21, 1)[0])).toBeCloseTo(ahead(a[0], b[0]), 9);
+  });
+
+  it('is left-handed for the DNA round the histones, at every stage of the wrap', () => {
+    expect(hand(nucleosomeSuperhelix(160))).toBe(-1);
+    for (const wrapped of [0.3, 0.6, 1]) {
+      expect(hand(wrappingPath(wrapped, 220))).toBe(-1);
+      expect(hand(alignedWrappingPath(wrapped, 220))).toBe(-1);
+    }
+  });
+
+  it('is left-handed for both models of the 30 nm fibre', () => {
+    expect(hand(solenoidFibre(24))).toBe(-1);
+    // One of the zigzag's two stacks: every other nucleosome.
+    expect(hand(zigzagFibre(48).filter((_, i) => i % 2 === 0))).toBe(-1);
+  });
+});
+
 describe('B-form duplex', () => {
   it('holds every point on the duplex surface', () => {
     for (const strand of [0, 1] as const) {
@@ -201,24 +258,6 @@ describe('the nucleosome superhelix', () => {
 
   it('keeps every point at the superhelical radius', () => {
     for (const p of path) expect(radius(p)).toBeCloseTo(SUPERHELIX_RADIUS_NM, 10);
-  });
-
-  it('is LEFT-handed, opposite to the duplex wound along it', () => {
-    // azimuth decreases with t for a left-handed helix; the B-form strand above increases
-    const a0 = Math.atan2(path[0][2], path[0][0]);
-    const a1 = Math.atan2(path[1][2], path[1][0]);
-    let d = a1 - a0;
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    expect(d).toBeLessThan(0);
-
-    const s = bDnaStrand(4, 0, 8);
-    const b0 = Math.atan2(s[0][2], s[0][0]);
-    const b1 = Math.atan2(s[1][2], s[1][0]);
-    let e = b1 - b0;
-    while (e > Math.PI) e -= 2 * Math.PI;
-    while (e < -Math.PI) e += 2 * Math.PI;
-    expect(e).toBeGreaterThan(0);
   });
 
   it('makes exactly 1.65 turns and the matching rise', () => {
@@ -417,6 +456,16 @@ describe('duplex backbones along an arbitrary axis', () => {
 });
 
 describe('the exploded octamer', () => {
+  it('sits on the DNA it is wrapped by, at each histone\'s own place along it', () => {
+    const path = nucleosomeSuperhelix(1000);
+    for (const h of histoneLayout(0)) {
+      const dna = path[Math.round(h.dnaT * 1000)];
+      // On the line from the axis out to the DNA, at the same height.
+      expect(h.at[1]).toBeCloseTo(dna[1], 2);
+      expect(Math.atan2(h.at[2], h.at[0])).toBeCloseTo(Math.atan2(dna[2], dna[0]), 1);
+    }
+  });
+
   it('returns all eight histones assembled and separated alike', () => {
     expect(histoneLayout(0)).toHaveLength(8);
     expect(histoneLayout(1)).toHaveLength(8);

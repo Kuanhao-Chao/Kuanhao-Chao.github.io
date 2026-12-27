@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { tubesGeometry } from './chromatin.ts';
-import type { Vec3 } from '../lib/chromatinModel.ts';
+import type { Mesh } from 'three';
+import { buildNucleosome, tubesGeometry } from './chromatin.ts';
+import { alignedWrappingPath, histoneLayout, smoothstep5, SUPERHELIX_RADIUS_NM, type Vec3 } from '../lib/chromatinModel.ts';
 
 /**
  * `tubesGeometry` concatenates many tube paths into one buffer so the metaphase array costs two
@@ -100,5 +101,33 @@ describe('tubesGeometry', () => {
     expect(idx.array).toBeInstanceOf(Uint32Array);
     const verts = big.getAttribute('position').count;
     for (let i = 0; i < idx.count; i += 97) expect(idx.getX(i)).toBeLessThan(verts);
+  });
+});
+
+describe('the nucleosome scene', () => {
+  const ctx = { scrub: 0, explode: 0, fibreModel: 'solenoid', highlightTarget: null, elapsed: 0, reducedMotion: false } as const;
+  const layout = histoneLayout(0);
+  const seat = Math.hypot(layout[0].at[0], layout[0].at[2]);
+
+  // The page once worked their places out a single time, so whoever played it from the start saw the
+  // histones stay beside the finished wrap.
+  it('keeps every histone against the DNA it binds while the wrap goes on', () => {
+    const node = buildNucleosome();
+    let checked = 0;
+    for (const localT of [0, 0.3, 0.4, 0.5, 0.6, 1, 0.45]) {
+      node.frame?.(1, localT, ctx);
+      const wrapped = smoothstep5(Math.min(1, localT * 1.35));
+      const dna = alignedWrappingPath(wrapped, 1000);
+      const histones = node.group.children.slice(2) as Mesh[];
+      layout.forEach(({ dnaT }, i) => {
+        if (Math.abs(dnaT - 0.5) > wrapped / 2) return; // the DNA has not reached this one yet
+        const [x, y, z] = dna[Math.round(dnaT * 1000)];
+        const { position: p } = histones[i];
+        expect(Math.hypot(p.x - x, p.y - y, p.z - z)).toBeCloseTo(SUPERHELIX_RADIUS_NM - seat, 1);
+        checked += 1;
+      });
+    }
+    expect(checked).toBeGreaterThan(30);
+    node.dispose();
   });
 });

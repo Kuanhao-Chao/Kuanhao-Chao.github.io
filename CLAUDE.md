@@ -696,6 +696,12 @@ The science the model refuses to smooth over, each with a test:
   independently encode, and a test ties the two together. It is also 4× the smoother animation:
   wrapping from one end leaves a 50 nm tail whose tip sweeps 5.2 nm per 1% of wrap.
 - **H2A–H2B dimers explode as units**, not as four loose spheres. A dimer dissociates whole.
+- **Check which way a coil twists by its torsion, never by its angle.** The scene is right-handed (x right, y up,
+  z towards the viewer), so an angle in the x–z plane that grows as y rises is LEFT-handed. Until December 2026 both the
+  duplex and the superhelix were drawn as mirror images, and a test that compared the two angles agreed. `hand` in
+  `chromatinModel.test.ts` is checked on an ordinary screw first. Every place on the wrap comes from `superhelixAt`. The DNA and the
+  histones both move through `wrappingFrame`; the page once placed the histones a single time, before the DNA had wrapped,
+  so anyone who played it from the start saw them beside the finished ring.
 - **The mitotic geometry is forced by published numbers, not fitted.** Outer loops set the
   chromatid width (400 kb → half of 700 nm), and a 12 Mb helical turn must rise
   10,000 × 12/249 = 482 nm or the chromosome fails to reconstruct its own 10 µm length. Both are

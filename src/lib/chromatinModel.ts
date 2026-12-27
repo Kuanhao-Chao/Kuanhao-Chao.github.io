@@ -174,6 +174,13 @@ export function coreParticleEnvelope(): { diameterNm: number; heightNm: number }
 // ── Parametric paths ──────────────────────────────────────────────────────────
 
 /**
+ * How far round the axis a backbone is after `bp` base pairs. The scene is right-handed (x right, y up,
+ * z towards the viewer), so a right-handed helix turns from x towards MINUS z as it rises.
+ */
+const duplexAngle = (bp: number) => (-bp / BP_PER_TURN) * 2 * Math.PI;
+const GROOVE = 2 * Math.PI * 0.375;
+
+/**
  * One strand of the B-form duplex, sampled every `samplesPerBp` steps.
  *
  * `phase` offsets the strand around the axis: the two strands of B-DNA are not diametrically
@@ -187,12 +194,12 @@ export function bDnaStrand(
 ): Vec3[] {
   if (bpCount <= 0) throw new RangeError('bDnaStrand needs at least one base pair');
   const radius = DNA_DIAMETER_NM / 2;
-  const phase = strand === 0 ? 0 : 2 * Math.PI * 0.375;
+  const phase = strand === 0 ? 0 : -GROOVE;
   const steps = Math.max(1, Math.round(bpCount * samplesPerBp));
   const out: Vec3[] = [];
   for (let i = 0; i <= steps; i += 1) {
     const bp = (i / steps) * bpCount;
-    const angle = (bp / BP_PER_TURN) * 2 * Math.PI + phase;
+    const angle = duplexAngle(bp) + phase;
     out.push([radius * Math.cos(angle), bp * BP_RISE_NM, radius * Math.sin(angle)]);
   }
   return out;
@@ -203,8 +210,8 @@ export function bDnaBasePairs(bpCount: number): { a: Vec3; b: Vec3 }[] {
   const radius = DNA_DIAMETER_NM / 2;
   const out: { a: Vec3; b: Vec3 }[] = [];
   for (let bp = 0; bp < bpCount; bp += 1) {
-    const angle = (bp / BP_PER_TURN) * 2 * Math.PI;
-    const other = angle + 2 * Math.PI * 0.375;
+    const angle = duplexAngle(bp);
+    const other = angle - GROOVE;
     const y = bp * BP_RISE_NM;
     out.push({
       a: [radius * Math.cos(angle), y, radius * Math.sin(angle)],
@@ -214,28 +221,32 @@ export function bDnaBasePairs(bpCount: number): { a: Vec3; b: Vec3 }[] {
   return out;
 }
 
+const SUPERHELIX_ANGLE = SUPERHELICAL_TURNS * 2 * Math.PI;
+const SUPERHELIX_RISE_NM = SUPERHELICAL_TURNS * SUPERHELIX_PITCH_NM;
+
 /**
- * The path nucleosomal DNA takes around the octamer: a left-handed superhelix of 1.65 turns.
+ * A point `t` of the way along the DNA round the octamer, from 0 to 1 with the dyad at 0.5.
  *
- * Left-handed means the angle *decreases* with t, which is the opposite sense to the
- * right-handed B-form duplex wound along it — the two chiralities are a real feature of the
- * structure and not a sign convention to be chosen for convenience.
+ * Left-handed, the opposite of the right-handed duplex that follows it. Both are real features of the
+ * structure. In this scene (x right, y up, z towards the viewer) an angle that GROWS as y rises is the
+ * left-handed one. Everything that needs a place on this path asks here.
  */
+export function superhelixAt(t: number, radiusNm = SUPERHELIX_RADIUS_NM): Vec3 {
+  const angle = t * SUPERHELIX_ANGLE;
+  return [radiusNm * Math.cos(angle), (t - 0.5) * SUPERHELIX_RISE_NM, radiusNm * Math.sin(angle)];
+}
+
+/** The direction the path is going at `t`, one unit long. */
+function superhelixTangentAt(t: number): Vec3 {
+  const angle = t * SUPERHELIX_ANGLE;
+  const round = SUPERHELIX_RADIUS_NM * SUPERHELIX_ANGLE;
+  const len = Math.hypot(round, SUPERHELIX_RISE_NM);
+  return [(-round * Math.sin(angle)) / len, SUPERHELIX_RISE_NM / len, (round * Math.cos(angle)) / len];
+}
+
+/** The path nucleosomal DNA takes around the octamer: a left-handed superhelix of 1.65 turns. */
 export function nucleosomeSuperhelix(samples = 160): Vec3[] {
-  const out: Vec3[] = [];
-  const totalAngle = SUPERHELICAL_TURNS * 2 * Math.PI;
-  const totalRise = SUPERHELICAL_TURNS * SUPERHELIX_PITCH_NM;
-  for (let i = 0; i <= samples; i += 1) {
-    const t = i / samples;
-    const angle = -t * totalAngle;
-    const y = (t - 0.5) * totalRise;
-    out.push([
-      SUPERHELIX_RADIUS_NM * Math.cos(angle),
-      y,
-      SUPERHELIX_RADIUS_NM * Math.sin(angle),
-    ]);
-  }
-  return out;
+  return Array.from({ length: samples + 1 }, (_, i) => superhelixAt(i / samples));
 }
 
 /**
@@ -256,8 +267,6 @@ export function histoneLayout(
 ): { name: string; group: string; dnaT: number; at: Vec3; radiusNm: number }[] {
   const e = Math.min(1, Math.max(0, explode));
   const seat = OCTAMER_RADIUS_NM - HISTONE_SUBUNIT_RADIUS_NM;
-  const totalAngle = SUPERHELICAL_TURNS * 2 * Math.PI;
-  const totalRise = SUPERHELICAL_TURNS * SUPERHELIX_PITCH_NM;
 
   // mean position of each dimer, so its two subunits move together rather than apart
   const meanT: Record<string, number> = {};
@@ -267,39 +276,31 @@ export function histoneLayout(
   }
 
   return HISTONE_SUBUNITS.map((h) => {
-    const angle = -h.dnaT * totalAngle;
-    const y = (h.dnaT - 0.5) * totalRise;
-    const seatPos: Vec3 = [seat * Math.cos(angle), y, seat * Math.sin(angle)];
+    const seatPos = superhelixAt(h.dnaT, seat);
+    const y = seatPos[1];
     if (e === 0) {
       return { name: h.name, group: h.group, dnaT: h.dnaT, at: seatPos, radiusNm: HISTONE_SUBUNIT_RADIUS_NM };
     }
 
     if (h.group === 'tetramer') {
       // expands in place: it is the last thing to come apart, so it stays at the centre
-      const out = seat + e * 4.0;
+      const [x, , z] = superhelixAt(h.dnaT, seat + e * 4.0);
       return {
         name: h.name,
         group: h.group,
         dnaT: h.dnaT,
-        at: [out * Math.cos(angle), y + e * 0.7 * Math.sign(y || 1), out * Math.sin(angle)] as Vec3,
+        at: [x, y + e * 0.7 * Math.sign(y || 1), z] as Vec3,
         radiusNm: HISTONE_SUBUNIT_RADIUS_NM,
       };
     }
 
-    const mt = meanT[h.group];
-    const ma = -mt * totalAngle;
-    const my = (mt - 0.5) * totalRise;
-    const travel = e * 11;
+    const [dx, my, dz] = superhelixAt(meanT[h.group], e * 11);
     const lift = e * 5.0 * Math.sign(my || 1);
     return {
       name: h.name,
       group: h.group,
       dnaT: h.dnaT,
-      at: [
-        seatPos[0] + Math.cos(ma) * travel,
-        seatPos[1] + lift,
-        seatPos[2] + Math.sin(ma) * travel,
-      ] as Vec3,
+      at: [seatPos[0] + dx, y + lift, seatPos[2] + dz] as Vec3,
       radiusNm: HISTONE_SUBUNIT_RADIUS_NM,
     };
   });
@@ -325,35 +326,14 @@ export function histoneLayout(
  */
 export function wrappingPath(wrapped: number, samples = 220): Vec3[] {
   const w = Math.min(1, Math.max(0, wrapped));
-  const totalAngle = SUPERHELICAL_TURNS * 2 * Math.PI;
-  const totalRise = SUPERHELICAL_TURNS * SUPERHELIX_PITCH_NM;
   const straightNm = contourLengthNm(NUCLEOSOME_CORE_BP);
-
-  const at = (u: number): Vec3 => {
-    const angle = -u * totalAngle;
-    return [
-      SUPERHELIX_RADIUS_NM * Math.cos(angle),
-      (u - 0.5) * totalRise,
-      SUPERHELIX_RADIUS_NM * Math.sin(angle),
-    ];
-  };
-  const tangentAt = (u: number): Vec3 => {
-    const angle = -u * totalAngle;
-    const d: [number, number, number] = [
-      SUPERHELIX_RADIUS_NM * Math.sin(angle) * totalAngle,
-      totalRise,
-      -SUPERHELIX_RADIUS_NM * Math.cos(angle) * totalAngle,
-    ];
-    const len = Math.hypot(d[0], d[1], d[2]) || 1;
-    return [d[0] / len, d[1] / len, d[2] / len];
-  };
 
   const lo = 0.5 - w / 2;
   const hi = 0.5 + w / 2;
-  const loAt = at(lo);
-  const loDir = tangentAt(lo);
-  const hiAt = at(hi);
-  const hiDir = tangentAt(hi);
+  const loAt = superhelixAt(lo);
+  const loDir = superhelixTangentAt(lo);
+  const hiAt = superhelixAt(hi);
+  const hiDir = superhelixTangentAt(hi);
 
   const out: Vec3[] = [];
   for (let i = 0; i <= samples; i += 1) {
@@ -365,82 +345,39 @@ export function wrappingPath(wrapped: number, samples = 220): Vec3[] {
       const d = (u - hi) * straightNm;
       out.push([hiAt[0] + hiDir[0] * d, hiAt[1] + hiDir[1] * d, hiAt[2] + hiDir[2] * d]);
     } else {
-      out.push(at(u));
+      out.push(superhelixAt(u));
     }
   }
   return out;
 }
 
 /**
- * Aligned wrapping path that guarantees exact C2 continuous morphing from the vertical straight
- * B-form duplex (at wrapped=0) into the 1.65-turn nucleosome superhelix (at wrapped=1).
- *
- * At wrapped=0, the path is an exact vertical line along the Y-axis from -L/2 to +L/2.
- * As wrapped increases, the central section smoothly wraps into the superhelix while the coordinate
- * frame rotates smoothly from vertical alignment to the canonical Luger 1997 orientation.
+ * How the whole particle is moved and turned while the DNA wraps: at 0 the DNA at the dyad runs straight
+ * up through the origin, like the duplex before it, and at 1 the particle stands in its own place
+ * (Luger 1997). The DNA and the histones both go through this, so they stay together.
+ */
+export function wrappingFrame(wrapped: number): (p: Vec3) => Vec3 {
+  const alpha = 1 - smoothstep5(Math.min(1, Math.max(0, wrapped)));
+  const dyad = superhelixAt(0.5);
+  const [tx, ty, tz] = superhelixTangentAt(0.5);
+  // The turn that takes the dyad's direction to straight up, about an axis lying flat.
+  const flat = Math.hypot(tx, tz);
+  const [kx, kz] = [-tz / flat, tx / flat];
+  const angle = alpha * Math.atan2(flat, ty);
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return (p) => {
+    const [x, y, z] = [0, 1, 2].map((n) => p[n] - alpha * dyad[n]);
+    const along = (kx * x + kz * z) * (1 - c);
+    return [x * c - kz * y * s + kx * along, y * c + (kz * x - kx * z) * s, z * c + kx * y * s + kz * along];
+  };
+}
+
+/**
+ * The duplex axis part-way through wrapping, starting from the vertical duplex at 0 and ending in the
+ * finished superhelix at 1, with nothing jumping on the way.
  */
 export function alignedWrappingPath(wrapped: number, samples = 220): Vec3[] {
-  const w = Math.min(1, Math.max(0, wrapped));
-  const raw = wrappingPath(w, samples);
-  if (w >= 0.999) return raw;
-
-  const totalAngle = SUPERHELICAL_TURNS * 2 * Math.PI;
-  const totalRise = SUPERHELICAL_TURNS * SUPERHELIX_PITCH_NM;
-  const angleMid = -0.5 * totalAngle;
-  const dyadAt: Vec3 = [
-    SUPERHELIX_RADIUS_NM * Math.cos(angleMid),
-    0,
-    SUPERHELIX_RADIUS_NM * Math.sin(angleMid),
-  ];
-  const dyadTangentRaw: [number, number, number] = [
-    SUPERHELIX_RADIUS_NM * Math.sin(angleMid) * totalAngle,
-    totalRise,
-    -SUPERHELIX_RADIUS_NM * Math.cos(angleMid) * totalAngle,
-  ];
-  const len = Math.hypot(dyadTangentRaw[0], dyadTangentRaw[1], dyadTangentRaw[2]) || 1;
-  const dyadTan: Vec3 = [dyadTangentRaw[0] / len, dyadTangentRaw[1] / len, dyadTangentRaw[2] / len];
-
-  // Rotation taking dyadTan onto [0, 1, 0]
-  const target: Vec3 = [0, 1, 0];
-  const rotAxisRaw: Vec3 = [
-    dyadTan[1] * target[2] - dyadTan[2] * target[1],
-    dyadTan[2] * target[0] - dyadTan[0] * target[2],
-    dyadTan[0] * target[1] - dyadTan[1] * target[0],
-  ];
-  const rotSin = Math.hypot(rotAxisRaw[0], rotAxisRaw[1], rotAxisRaw[2]);
-  const rotCos = dyadTan[0] * target[0] + dyadTan[1] * target[1] + dyadTan[2] * target[2];
-  const rotAngle = Math.atan2(rotSin, rotCos);
-  const rotAxis: Vec3 = rotSin > 1e-6
-    ? [rotAxisRaw[0] / rotSin, rotAxisRaw[1] / rotSin, rotAxisRaw[2] / rotSin]
-    : [1, 0, 0];
-
-  // Alpha factor: 1 at w=0 (fully vertical), 0 at w=1 (canonical)
-  const alpha = 1 - smoothstep5(w);
-  const currentRotAngle = alpha * rotAngle;
-  const c = Math.cos(currentRotAngle);
-  const s = Math.sin(currentRotAngle);
-  const k = rotAxis;
-  const shift: Vec3 = [-alpha * dyadAt[0], -alpha * dyadAt[1], -alpha * dyadAt[2]];
-
-  const rotate = (p: Vec3): Vec3 => {
-    const px = p[0] + shift[0];
-    const py = p[1] + shift[1];
-    const pz = p[2] + shift[2];
-    if (Math.abs(currentRotAngle) < 1e-6) return [px, py, pz];
-    const kd = k[0] * px + k[1] * py + k[2] * pz;
-    const kxp: Vec3 = [
-      k[1] * pz - k[2] * py,
-      k[2] * px - k[0] * pz,
-      k[0] * py - k[1] * px,
-    ];
-    return [
-      px * c + kxp[0] * s + k[0] * kd * (1 - c),
-      py * c + kxp[1] * s + k[1] * kd * (1 - c),
-      pz * c + kxp[2] * s + k[2] * kd * (1 - c),
-    ];
-  };
-
-  return raw.map(rotate);
+  return wrappingPath(wrapped, samples).map(wrappingFrame(wrapped));
 }
 
 /**
@@ -571,7 +508,6 @@ export function duplexStrandsAlong(
 ): { a: Vec3[]; b: Vec3[] } {
   if (axis.length < 2) throw new RangeError('duplexStrandsAlong needs at least two axis points');
   const r = DNA_DIAMETER_NM / 2;
-  const minorOffset = 2 * Math.PI * 0.375;
 
   const sub = (p: Vec3, q: Vec3): Vec3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
   const norm = (v: Vec3): Vec3 => {
@@ -628,7 +564,7 @@ export function duplexStrandsAlong(
       p[2] + r * (Math.cos(ang) * n[2] + Math.sin(ang) * bn[2]),
     ];
     a.push(place(phase));
-    b.push(place(phase + minorOffset));
+    b.push(place(phase + GROOVE));
   }
   return { a, b };
 }
