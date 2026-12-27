@@ -29,20 +29,22 @@ const CHANGE = 4;
 const SHAPES = ['helix', 'chromosome', 'cell', 'network', 'signal'];
 const FLAG = 'diffusion-1';
 /** Shares of the first screen, in percent. */
-const LIMIT = { cover: 2.5, rest: 4, change: 5, fill: 35 };
-/** The cell and the network are drawn round the photo, so they may fill more of the space there. */
-const ROUND = { cell: 55, network: 55 };
+const LIMIT = { cover: 2.5, rest: 4, change: 5 };
+/** Share of the space round the photo. The network goes all round it, and the small laptop has little space there. */
+const FILL = { desktop: { cell: 35, network: 55, other: 35 }, laptop: { cell: 35, network: 65, other: 40 } };
 /** The first two shapes have to leave two of the four corners round the photo quiet. */
 const QUIET = ['helix', 'chromosome'];
-/** The cell was once so large and pale that it was hard to tell what it was. Its lines have to stay nearly as dark as the helix's. */
+/** The cell was once so large and pale that it was hard to tell what it was. The cells have to stay small, and nearly as dark as the helix. */
 const CELL_INK = 0.9;
 /** The least distance between dust and text, in pixels. */
-const CLEAR = { desktop: 24, phone: 6 };
+const CLEAR = { desktop: 24, laptop: 24, tablet: 6, phone: 6 };
 const CANVAS = '[data-hero-dust]';
 const TEXT =
   '.hero-title, .hero-role, .hero-lead, .hero-actions a, .hero-bio p, .hero-name, .hero-terminal, .hero-socials li';
 const PROFILES = {
   desktop: { viewport: { width: 1440, height: 790 } },
+  laptop: { viewport: { width: 1024, height: 768 } },
+  tablet: { viewport: { width: 820, height: 1180 }, hasTouch: true },
   phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
 };
 
@@ -146,6 +148,10 @@ function measure(drawn, empty, { text, photo, left }) {
     on[i] = 1;
     strength[Math.max(...[0, 1, 2].map((c) => Math.abs(drawn.data[i * 3 + c] - empty.data[i * 3 + c])))]++;
     covered++;
+  }
+  for (let i = width + 1; i < on.length - width - 1; i++) {
+    // One pixel on its own is an icon drawn a little differently, not dust.
+    if (!on[i] || ![1, width - 1, width, width + 1].some((d) => on[i - d] || on[i + d])) continue;
     const [x, y] = [i % width, Math.floor(i / width)];
     for (const [l, t, r, b] of text) {
       const away = Math.hypot(Math.max(l - x, x - r, 0), Math.max(t - y, y - b, 0));
@@ -197,12 +203,14 @@ async function drawing(browser, engine, profile, theme) {
       const text = [...document.querySelectorAll(selector)].map((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
-        const r = (el.matches('.hero-terminal, a') ? el : range).getBoundingClientRect();
+        // A closed box still has a range round its hidden words.
+        const r = (el.matches('.hero-terminal, .hero-name, a') ? el : range).getBoundingClientRect();
         return [r.left, r.top, r.right, r.bottom];
       });
       const p = document.querySelector('.hero-portrait img').getBoundingClientRect();
-      const left = Math.round(document.querySelector('.hero-bio').getBoundingClientRect().right + 8);
-      return { text: text.filter((r) => r[1] < innerHeight), photo: [p.left, p.top, p.right, p.bottom], left: innerWidth < 700 ? 0 : left };
+      const words = document.querySelector('.hero-bio').getBoundingClientRect();
+      const beside = words.right < p.left;
+      return { text: text.filter((r) => r[1] < innerHeight), photo: [p.left, p.top, p.right, p.bottom], left: beside ? Math.round(words.right + 8) : 0, beside };
     }, TEXT);
     const show = (visible) =>
       page.evaluate(([s, v]) => void (document.querySelector(s).style.visibility = v ? '' : 'hidden'), [CANVAS, visible]);
@@ -226,9 +234,9 @@ async function drawing(browser, engine, profile, theme) {
         assert.equal(m.onText, 0, `dust on text: ${note}`);
         assert.ok(m.nearest >= CLEAR[profile], `too close to text: ${note}`);
         if (shape === 'cell') assert.ok(m.ink >= CELL_INK * ink.helix, `paler than the helix (${ink.helix}): ${note}`);
+        if (boxes.beside) assert.ok(m.fill <= (FILL[profile][shape] ?? FILL[profile].other), note);
         if (profile === 'desktop') {
-          assert.ok(m.fill <= (ROUND[shape] ?? LIMIT.fill), note);
-          if (shape in ROUND) assert.ok(Math.min(...m.sides) >= 8, `not on every side of the photo: ${note}`);
+          if (shape === 'network') assert.ok(Math.min(...m.sides) >= 8, `not on every side of the photo: ${note}`);
           if (QUIET.includes(shape)) assert.ok(m.corners.filter((c) => c < 12).length >= 2, note);
         }
         return note;
@@ -567,6 +575,7 @@ try {
           drawing(browser, engine, 'desktop', 'light').then(() => drawing(browser, engine, 'phone', 'dark')),
           drawing(browser, engine, 'desktop', 'dark').then(() => drawing(browser, engine, 'phone', 'light')),
         ]);
+        await Promise.all([drawing(browser, engine, 'laptop', 'light'), drawing(browser, engine, 'tablet', 'dark')]);
         await Promise.all([layout(browser, engine), type(browser, engine)]);
         await controls(browser, engine, 'desktop');
         await controls(browser, engine, 'phone');

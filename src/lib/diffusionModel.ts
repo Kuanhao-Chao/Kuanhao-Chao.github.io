@@ -89,9 +89,15 @@ export function unit(space: Space): number {
 const isRound = (s: Space) => s.photoW === s.photoH;
 const isWide = (s: Space) => s.right - s.left > 1.25 * (s.bottom - s.top);
 
-/** The helix runs corner to corner behind a tall photo and side to side behind a round one. */
+/** 0 where the page has room beside a tall photo, and 1 where it has next to none (about 1024 pixels wide). */
+const narrow = (space: Space) => (isWide(space) ? 0 : clamp((208 - space.right) / 50));
+
+/**
+ * The helix runs corner to corner behind a tall photo and side to side behind a round one. Where the page is narrow it is
+ * steeper, or the page's edge would cut it off just above the photo.
+ */
 export function helixAxis(space: Space): [number, number, number] {
-  const angle = isWide(space) ? 0.1 : 0.96;
+  const angle = isWide(space) ? 0.1 : mix(0.96, 1.3, narrow(space));
   return [Math.cos(angle), -Math.sin(angle), 0];
 }
 
@@ -99,15 +105,16 @@ export function helixAxis(space: Space): [number, number, number] {
 export function spin(shape: number, seconds: number, space: Space): [number, number, number, number] {
   const at = wrap(seconds, CYCLE);
   if (shape === HELIX) return [...helixAxis(space), (TURN * at) / 40];
-  // The two round shapes turn a few degrees back and forth. The network and the signal are flat.
+  // The chromosome turns a few degrees back and forth, and the cells hardly at all. The network and the signal are flat.
   if (shape === CHROMOSOME) return [0, 0.985, 0.17, 0.2 * Math.sin((TURN * at) / 20)];
-  if (shape === CELL) return [0.35, 0.937, 0, 0.13 * Math.sin((TURN * at) / 24)];
+  if (shape === CELL) return [0.35, 0.937, 0, 0.014 * Math.sin((TURN * at) / 24)];
   return [0, 1, 0, 0];
 }
 /** The point each shape turns about. */
 export function pivot(shape: number, space: Space): Vec {
   if (shape !== CHROMOSOME && shape !== CELL) return [0, 0, 0];
-  const { x, y } = placesOf(space)[shape === CELL ? 'cell' : 'chromosome'];
+  const places = placesOf(space);
+  const { x, y } = shape === CELL ? places.cells[0] : places.chromosome;
   return [x, y, 0];
 }
 
@@ -137,7 +144,7 @@ interface Row {
   phase?: number;
   /** Part of the chromosome's body, which becomes the nucleus. */
   core?: boolean;
-  /** In the cell: 1 for the nucleus and 0.5 for the other parts, which become the network's nodes. */
+  /** In the cells: 1 for the main nucleus and 0.5 for the other parts, which become the network's nodes. */
   mark?: number;
   /** In the network: one of the nodes nearest to the cell. */
   node?: boolean;
@@ -155,7 +162,7 @@ function helix(space: Space, r: () => number): Row[] {
   const d = helixAxis(space);
   // `side` is the direction across the axis, chosen so that the turn is right-handed.
   const side = [-d[1], d[0]];
-  const radius = (wide ? 54 : 62) * k;
+  const radius = wide ? 54 * k : Math.max(62 * k, 43 * narrow(space));
   const pitch = radius * 3.3;
   const reach = helixReach(space);
   const at = (s: number, phase: number, out = 1): Vec => {
@@ -209,25 +216,38 @@ export interface Disc {
   y: number;
   radius: number;
 }
-export interface Places {
-  /** `tall` is its height against its width. */
-  cell: Disc & { tall: number };
+export interface Cell extends Disc {
+  /** Each cell has the same uneven outline, turned by its own angle. */
+  turn: number;
   nucleus: Disc;
+}
+/** A mitochondrion. `radius` is half its length. */
+export interface Bean extends Disc {
+  tilt: number;
+}
+type Way = [direction: number, far: number, bend: number];
+export interface Places {
+  /** The main cell, which has parts, and two plain ones. */
+  cells: Cell[];
+  /** Which side of the main nucleus its folds of membrane are on, in radians. */
+  folds: number | null;
+  beans: Bean[];
+  /** Free ways out of the main nucleus: a direction, how far out it goes, and how much it bends. */
+  ways: Way[];
   /** The chromosome's middle, and the length of 1 in its own frame. */
   chromosome: Disc;
 }
-const NUCLEUS = 0.29;
 /** How far the chromosome leans, in radians. */
 export const TILT = 0.3;
 
-/** Where the cell, its nucleus and the chromosome go. The photo is inside the cell, and the other two are in full view. */
+/** Where the cells with their parts and the chromosome go. All of them are worked out once for each space. */
 const known = new WeakMap<Space, Places>();
 export function placesOf(space: Space): Places {
   let places = known.get(space);
-  if (!places) known.set(space, (places = findPlaces(space)));
+  if (!places) known.set(space, (places = { ...cellPlaces(space), chromosome: chromosomePlace(space) }));
   return places;
 }
-function findPlaces(space: Space): Places {
+function chromosomePlace(space: Space): Disc {
   const round = isRound(space);
   // The chromosome: all of it in view, close to the photo.
   const outline: [number, number][] = [];
@@ -257,53 +277,162 @@ function findPlaces(space: Space): Places {
         if (far < least && fits(x, y, size)) [least, chromosome] = [far, { x, y, radius: size }];
       }
   }
-  chromosome ??= { x: space.right / 2, y: space.top / 2, radius: 8 };
-  return { ...cellPlace(space, chromosome), chromosome };
+  return chromosome ?? { x: space.right / 2, y: space.top / 2, radius: 8 };
 }
+/** How far a cell's edge is from its middle in one direction. The two poses (1 and -1) are at most 2% apart. */
+function edgeOut({ radius, turn }: Omit<Cell, 'nucleus'>, a: number, pose: number): number {
+  const b = a + turn;
+  return radius * (1 + 0.026 * Math.cos(2 * b - 0.8 + 0.1 * pose) + 0.018 * Math.cos(3 * b + 1.1) + 0.008 * Math.cos(5 * b) + 0.006 * pose * Math.cos(2 * b + 1));
+}
+/** A place on a cell's edge, or a share `q` of the way out to it. */
+export function cellEdge(cell: Omit<Cell, 'nucleus'>, a: number, pose: number, q = 1): [number, number] {
+  const out = q * edgeOut(cell, a, pose);
+  return [cell.x + out * Math.cos(a), cell.y + out * Math.sin(a)];
+}
+/** Directions spread evenly round a circle. */
+const around = (count: number) => Array.from({ length: count }, (_, i) => (i / count) * TURN);
+
 /**
- * How far the cell's edge is from its centre in each direction, against its radius and before it is
- * stretched. It is a rounded box, uneven like a real cell, with room for the photo. The two poses (1
- * and -1) swell in different places.
+ * The best place in a box, on a grid: of the places `may` allows, the one nearest to where it is wanted.
  */
-export function rim(a: number, pose: number): number {
-  const box = 0.9 * (Math.abs(Math.cos(a)) ** 2.7 + Math.abs(Math.sin(a)) ** 2.7) ** (-1 / 2.7);
-  return box * (1 + 0.035 * Math.cos(2 * a - 0.8 + 0.1 * pose) + 0.03 * Math.cos(3 * a + 1.1 + 0.12 * pose) + 0.012 * Math.cos(5 * a + 0.4 * pose));
+function nearest([l, t, r, b]: readonly number[], steps: number, [wx, wy]: readonly number[], may: (x: number, y: number) => boolean) {
+  let best: [number, number] | null = null;
+  let least = Infinity;
+  for (let i = 0; i <= steps; i++)
+    for (let j = 0; j <= steps; j++) {
+      const [x, y] = [mix(l, r, i / steps), mix(t, b, j / steps)];
+      const far = Math.hypot(x - wx, y - wy);
+      if (far < least && may(x, y)) [least, best] = [far, [x, y]];
+    }
+  return best;
 }
-/** The cell fills the room round the photo. Its nucleus is in full view, above the photo or beside it. */
-function cellPlace(space: Space, chromosome: Disc): Omit<Places, 'chromosome'> {
+
+/**
+ * Three cells: one at the photo's upper right, which a corner of the photo may cover, and two smaller ones where
+ * there is room beside it. They are sized by the photo, so they look the same on every screen, and never stretched.
+ */
+function cellPlaces(space: Space): Omit<Places, 'chromosome'> {
+  const { photoW: w, photoH: h } = space;
   const round = isRound(space);
-  const { l, t, b } = roomOf(space);
-  const [from, r] = [l - 4, Math.min(space.right, 1.1 * space.photoW + 176) - 10];
-  const edge = Array.from({ length: 72 }, (_, i) => {
-    const [a, far] = [(i / 72) * TURN, rim((i / 72) * TURN, 0)];
-    return [far * Math.cos(a), far * Math.sin(a)];
-  });
-  const [xs, ys] = [0, 1].map((d) => edge.map((p) => p[d]));
-  const radius = (r - from) / (Math.max(...xs) - Math.min(...xs));
-  const high = (b - t) / (Math.max(...ys) - Math.min(...ys));
-  const cell = { x: from - Math.min(...xs) * radius, y: t - Math.min(...ys) * high, radius, tall: high / radius };
-  // Above the photo where that leaves it a good size, and beside it otherwise.
-  const cap = NUCLEUS * Math.min(radius, high);
-  for (let size = cap; size > 2; size *= 0.95) {
-    const floor = round ? space.photoH : size > 0.6 * cap ? -space.photoH : 0;
-    let best: [number, Disc] | null = null;
-    for (let i = 0; i <= 40; i++)
-      for (let j = 0; j <= 40; j++) {
-        const [x, y] = [mix(from, r, i / 40), mix(t, b, j / 40)];
-        const far = Math.hypot(x - chromosome.x, y - chromosome.y);
-        if (y > floor || (best && far >= best[0])) continue;
-        if (fromPhoto(space, x, y) < 1.16 * size + 3) continue;
-        const clear = edge.every(([px, py]) => Math.hypot(cell.x + 0.93 * radius * px - x, cell.y + 0.93 * high * py - y) > 1.12 * size);
-        if (clear && inCell(cell, x, y) < 0.9) best = [far, { x, y, radius: size }];
-      }
-    if (best) return { cell, nucleus: best[1] };
-  }
-  return { cell, nucleus: { x: r / 2, y: t / 2, radius: 2 } };
+  // Clear of the menu, the words, the end of the first screen and the edge of the page.
+  const box = round
+    ? [space.left + 10, space.top + 7, space.right - 12, space.bottom - 20]
+    : [-0.7 * w, space.top + 16, space.right - 12, Math.min(0.86 * space.bottom, 1.6 * h)];
+  const pause = round ? [w, h + 2] : [w - 8, h + 22];
+  const cells: Cell[] = [];
+  const add = (size: number, wanted: readonly [number, number], hidden = 0) => {
+    for (let radius = size; radius > 0.18 * w; radius *= 0.96) {
+      const [l, t, r, b] = [box[0] + radius, box[1] + radius, box[2] - radius, box[3] - radius];
+      if (r < l || b < t) continue;
+      const spot = nearest([l, t, r, b], 44, wanted, (x, y) => {
+        if (Math.hypot(x - pause[0], y - pause[1]) < radius * 1.04 + 12) return false;
+        if (cells.some((c) => Math.hypot(c.x - x, c.y - y) < c.radius + radius + 9)) return false;
+        if (!hidden) return fromPhoto(space, x, y) > 1.04 * radius + 5;
+        let behind = 0;
+        for (let i = 0; i < 90; i++) {
+          const q = radius * Math.sqrt((i + 0.5) / 90);
+          if (fromPhoto(space, x + q * Math.cos(2.4 * i), y + q * Math.sin(2.4 * i)) < 0) behind++;
+        }
+        return Math.abs(behind / 90 - hidden) < 0.045;
+      });
+      if (!spot) continue;
+      const [x, y] = spot;
+      cells.push({ x, y, radius, turn: radius, nucleus: { x: x + 0.08 * radius, y: y - 0.06 * radius, radius: 0.36 * radius } });
+      return;
+    }
+  };
+  if (round) add(0.84 * w, [2 * w, -0.2 * h]);
+  else add(0.74 * w, [1.05 * w, -1.25 * h], 0.12);
+  // A page measured before its styles arrive may have no room at all.
+  const [x, y] = [space.right / 2, space.top / 2];
+  if (!cells.length) cells.push({ x, y, radius: 6, turn: 0, nucleus: { x, y, radius: 2 } });
+  const { radius } = cells[0];
+  add(0.6 * radius, round ? [-1.75 * w, -0.45 * h] : [1.6 * w, 0.12 * h]);
+  add(0.43 * radius, round ? [-1.9 * w, 0.62 * h] : [1.25 * w, 0.98 * h]);
+  return { cells, ...partsOf(space, cells[0]) };
 }
-/** How far out a place in the cell is: 0 in the middle and 1 at the edge. */
-function inCell(cell: Places['cell'], x: number, y: number): number {
-  const [dx, dy] = [x - cell.x, (y - cell.y) / cell.tall];
-  return Math.hypot(dx, dy) / (rim(Math.atan2(dy, dx), 0) * cell.radius);
+
+/** Folds of membrane round one side of the nucleus: `f` counts them from the inside and `u` runs along one. */
+function fold({ x, y, radius }: Disc, count: number, side: number, f: number, u: number): [number, number] {
+  const a = side + (2 * u - 1) * (0.8 - 0.12 * f);
+  const out = (1.24 + (count < 3 ? 0.2 : 0.17) * f + 0.028 * Math.sin(8 * a + f)) * radius;
+  return [x + out * Math.cos(a), y + out * Math.sin(a)];
+}
+/** The way of a copper dot out of the nucleus. */
+function wayOut({ x, y, radius }: Disc, [a, far, bend]: Way, u: number): [number, number] {
+  const [out, b] = [mix(1.06 * radius, far, u), a + bend * Math.sin(Math.PI * u)];
+  return [x + out * Math.cos(b), y + out * Math.sin(b)];
+}
+/** On a phone the main cell has room for fewer parts. */
+const isSmall = (cell: Disc) => cell.radius < 70;
+const foldsIn = (cell: Disc) => (isSmall(cell) ? 2 : 3);
+
+/** Places the main cell's nucleus, folds, mitochondria and cargo. What does not fit is left out. */
+function partsOf(space: Space, cell: Cell): Pick<Places, 'folds' | 'beans' | 'ways'> {
+  const { x: cx, y: cy, radius: size } = cell;
+  const k = unit(space);
+  const all = [cx - size, cy - size, cx + size, cy + size];
+  // The nucleus: in full view and well inside, a little off the middle, which leaves one larger room for the rest.
+  for (let radius = 0.4 * size; radius > 2; radius *= 0.95) {
+    const spot = nearest(all, 40, [cx + 0.1 * size, cy - 0.16 * size], (x, y) =>
+      Math.hypot(x - cx, y - cy) + radius < 0.84 * size && fromPhoto(space, x, y) > radius + 5
+    );
+    if (!spot) continue;
+    cell.nucleus = { x: spot[0], y: spot[1], radius };
+    break;
+  }
+  const n = cell.nucleus;
+  /** Distance to the cell's edge or the photo's, below 0 outside. The cell is so nearly round that the way out from its middle is the shortest. */
+  const free = (x: number, y: number) =>
+    Math.min(fromPhoto(space, x, y), edgeOut(cell, Math.atan2(y - cy, x - cx), 0) - Math.hypot(x - cx, y - cy));
+
+  // The folds go where the nucleus has the most room.
+  const count = foldsIn(cell);
+  let folds: number | null = null;
+  let most = 3 * k;
+  for (const side of around(48)) {
+    const room = Math.min(...[0, 0.25, 0.5, 0.75, 1].map((u) => free(...fold(n, count, side, count - 1, u))));
+    if (room > most) [folds, most] = [side, room];
+  }
+  // Mitochondria, spread through the rest of the room, along the edge.
+  const span = (isSmall(cell) ? 0.16 : 0.14) * size;
+  const spots: [number, number, number][] = [];
+  for (let i = 0; i <= 46; i++)
+    for (let j = 0; j <= 46; j++) {
+      const [x, y] = [mix(all[0], all[2], i / 46), mix(all[1], all[3], j / 46)];
+      const turned = folds === null ? Math.PI : Math.abs(wrap(Math.atan2(y - n.y, x - n.x) - folds + Math.PI, TURN) - Math.PI);
+      const keep = n.radius * (turned < 1.05 ? 1.24 + 0.18 * count : 1.12) + 0.85 * span;
+      const room = free(x, y);
+      if (room > 1.02 * span + 2.5 * k && Math.hypot(x - n.x, y - n.y) > keep) spots.push([x, y, room]);
+    }
+  const beans: Bean[] = [];
+  while (beans.length < (isSmall(cell) ? 2 : 4)) {
+    let best: [number, number] | null = null;
+    let top = -Infinity;
+    for (const [x, y, room] of spots) {
+      const apart = Math.min(7 * span, ...beans.map((bean) => Math.hypot(bean.x - x, bean.y - y)));
+      if (beans.length && apart < 2.3 * span) continue;
+      if (apart + 1.2 * room > top) [top, best] = [apart + 1.2 * room, [x, y]];
+    }
+    if (!best) break;
+    const [x, y] = best;
+    beans.push({ x, y, radius: span * (0.94 + 0.04 * beans.length), tilt: Math.atan2(y - cy, x - cx) + Math.PI / 2 + 0.25 * Math.sin(5 * beans.length + 1) });
+  }
+  // Cargo goes out where nothing is in the way.
+  const ways: Way[] = [];
+  const open = around(48).map((a): [number, number] => {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    let far = 1.06 * n.radius;
+    while (far < 3.2 * n.radius && free(n.x + (far + 2) * c, n.y + (far + 2) * s) > 4 * k) far += 2;
+    const blocked = beans.some(({ x, y }) => (x - n.x) * c + (y - n.y) * s > 0 && Math.abs((y - n.y) * c - (x - n.x) * s) < 1.5 * span + 3);
+    return [a, blocked ? 0 : far];
+  });
+  for (const [a, far] of open.sort((p, q) => q[1] - p[1])) {
+    const way: Way = [a, far, ways.length ? 0.12 : -0.12];
+    while (way[1] > 1.25 * n.radius && [0.4, 0.6, 0.8, 0.9, 1].some((u) => free(...wayOut(n, way, u)) < 4 * k)) way[1] -= 2;
+    if (ways.length < (isSmall(cell) ? 1 : 2) && way[1] > 1.25 * n.radius && ways.every(([b]) => Math.cos(a - b) < 0.35)) ways.push(way);
+  }
+  return { folds, beans, ways };
 }
 /** What flat art may use of the space, a little inside its ends: clear of the words on the left, and out to the screen's edge. */
 function roomOf(s: Space): { l: number; r: number; t: number; b: number } {
@@ -311,187 +440,105 @@ function roomOf(s: Space): { l: number; r: number; t: number; b: number } {
   return { l: Math.min(s.left + 80, -s.photoW - 16), r: (s.edge ?? s.right) - 18, t: s.top + 24, b: Math.max(0.87 * s.bottom, s.photoH + 4) };
 }
 
-function cell(space: Space, r: () => number): Row[] {
-  const { cell: c, nucleus: n } = placesOf(space);
+/** Soft cells: a dense edge that thins out inwards, and the parts drawn as fine lines. */
+function cell(space: Space, r: () => number, dense = 1): Row[] {
+  const { cells, folds, beans, ways } = placesOf(space);
+  const [main, ...others] = cells;
+  const n = main.nucleus;
   const k = unit(space);
-  const size = c.radius;
   const rows: Row[] = [];
   const add = (at: (u: number, pose: number) => Vec, more: Partial<Row>) =>
     rows.push({ at: (u) => at(u, 1), alt: (u) => at(u, -1), spread: 0.7 * k, ...more });
-  const edge = (a: number, pose: number, q = 1): Vec => [
-    c.x + q * size * rim(a, pose) * Math.cos(a),
-    c.y + q * size * c.tall * rim(a, pose) * Math.sin(a),
-    18 * k,
-  ];
-  const isSeen = ([x, y]: Vec) => fromPhoto(space, x, y) > -4;
-  /** Rows laid evenly along a loop. Those behind the photo are left out, and the others share their dust. */
-  const arcs = (count: number, long: number, at: (a: number, pose: number, i: number) => Vec, more: Partial<Row>) => {
-    const starts = Array.from({ length: 240 }, (_, i) => (i / 240) * TURN).filter((a) =>
-      [0.1, 0.5, 0.9].some((u) => isSeen(at(a + u * long, 0, 0)))
-    );
-    for (let i = 0; i < count; i++) {
-      const start = starts[Math.floor(((i + r()) / count) * starts.length)] ?? 0;
-      add((u, pose) => at(start + u * long, pose, i), more);
-    }
-  };
 
-  // The membrane is a double line.
-  arcs(92, 0.9, (a, pose) => edge(a, pose), { spread: 0.95 * k, alpha: 1.3 });
-  arcs(42, 0.9, (a, pose) => edge(a, pose, 1 - (4.6 * k) / size), { spread: 0.7 * k, alpha: 0.85 });
-
-  // A faint fill streams slowly round the nucleus.
-  const between = (a: number, t: number, pose: number, from = 1.14): Vec => {
-    const [x, y] = edge(a, pose);
-    const far = Math.hypot(x - n.x, y - n.y) || 1;
-    const out = mix((from * n.radius) / far, 1, t);
-    return [n.x + (x - n.x) * out, n.y + (y - n.y) * out, 0];
-  };
-  const layers = 5;
-  for (let i = 0; i < layers; i++) {
-    const t = 0.92 * Math.sqrt((i + 0.5) / layers);
-    arcs(6, 0.8, (a, pose) => between(a, t, pose), { spread: 0.05 * size, alpha: 0.4, pace: 5, phase: i });
-  }
-
-  // The nucleus: its edge, the DNA inside in small loops like the chromosome's, and a denser spot.
-  const inside = (x: number, y: number, pose: number, lift = 0): Vec => {
-    const dome = Math.sqrt(Math.max(0, 1 - x * x - y * y));
-    return [n.x + n.radius * x + 0.022 * n.radius * pose, n.y + n.radius * y - 0.016 * n.radius * pose, (34 + 48 * dome + lift) * k];
-  };
-  const uneven = (a: number) => 1 + 0.03 * Math.cos(2 * a + 1) + 0.02 * Math.cos(3 * a);
-  const core = { mark: 1, closed: true };
-  for (let i = 0; i < 30; i++) {
-    const start = r() * TURN;
-    add((u, pose) => {
-      const a = start + u * TURN;
-      return inside(uneven(a) * Math.cos(a), uneven(a) * Math.sin(a), pose);
-    }, { ...core, spread: 0.9 * k, pace: -2, alpha: 1.1 });
-  }
-  for (let i = 0; i < 76; i++) {
-    const [a, q, turn, long] = [2.4 * i + 0.5 * r(), 0.88 * Math.sqrt((i + 0.5) / 76), r() * TURN, 0.13 + 0.07 * r()];
-    const [cx, cy] = [Math.cos(a) * q, Math.sin(a) * q];
-    add((u, pose) => {
-      const [x, y] = [long * (Math.sin(Math.PI * u) - 0.5), 0.55 * long * Math.sin(u * TURN)];
-      const b = turn + 0.5 * pose;
-      return inside(cx + x * Math.cos(b) - y * Math.sin(b), cy + x * Math.sin(b) + y * Math.cos(b), pose);
-    }, { ...core, alpha: 0.72, spread: 0.6 * k, phase: r() * TURN });
-  }
-  for (let i = 0; i < 20; i++) {
-    const q = 0.23 * Math.sqrt((i + r()) / 20);
-    add((u, pose) => inside(0.3 + q * Math.cos(u * TURN), -0.22 + q * Math.sin(u * TURN), pose, 8), { ...core, spread: 0.035 * n.radius });
-  }
-
-  // Free places for the parts: in view, inside the edge and clear of the nucleus.
-  const span = 0.125 * Math.min(size, size * c.tall);
-  const free = (x: number, y: number, room: number) => {
-    const q = inCell(c, x, y);
-    const inner = ((0.95 - q) / (q || 1)) * Math.hypot(x - c.x, y - c.y);
-    return Math.min(fromPhoto(space, x, y), inner) - room;
-  };
-  // Folds of membrane wrap the side of the nucleus that has the most room.
-  const fold = (b: number, f: number, u: number): [number, number] => {
-    const a = b + (2 * u - 1) * (0.95 - 0.13 * f);
-    const out = (1.2 + 0.16 * f + 0.03 * Math.sin(8 * a + f)) * n.radius;
-    return [n.x + out * Math.cos(a), n.y + out * Math.sin(a)];
-  };
-  let side = 0;
-  let most = -Infinity;
-  for (let i = 0; i < 24; i++) {
-    const b = (i / 24) * TURN;
-    const room = Math.min(...[0, 0.25, 0.5, 0.75, 1].map((u) => free(...fold(b, 2, u), 0)));
-    if (room > most) [side, most] = [b, room];
-  }
-  for (let f = 0; f < 3; f++)
-    for (let i = 0; i < 11 - f; i++) {
-      const [long, start] = [0.5, (i + 0.5) / (11 - f)];
-      add((u, pose) => {
-        const [x, y] = fold(side, f, clamp(start * (1 + long) - long + u * long));
-        return [x + 0.022 * n.radius * pose, y - 0.016 * n.radius * pose, 40 * k];
-      }, { alpha: 0.95, spread: 0.6 * k });
-    }
-
-  const spots: Vec[] = [];
-  for (let i = 1; i < 14; i++)
-    for (let j = 0; j < 30; j++) {
-      const [q, a] = [(i / 14) * size, (j / 30) * TURN];
-      const [x, y] = [c.x + q * Math.cos(a), c.y + q * c.tall * Math.sin(a)];
-      const turned = Math.abs(wrap(Math.atan2(y - n.y, x - n.x) - side + Math.PI, TURN) - Math.PI);
-      const keep = n.radius * (turned < 1.25 ? 1.62 : 1.16) + 0.95 * span;
-      if (free(x, y, 0.8 * span) > 0 && Math.hypot(x - n.x, y - n.y) > keep) spots.push([x, y, 0]);
-    }
-  const taken: Vec[] = [];
-  const take = (worth: (p: Vec, room: number) => number): Vec | null => {
-    let best: Vec | null = null;
-    let top = -Infinity;
-    for (const p of spots) {
-      const room = Math.min(...taken.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1])), 9 * span);
-      if (taken.length && room < 2.05 * span) continue;
-      const now = worth(p, room);
-      if (now > top) [best, top] = [p, now];
-    }
-    if (best) taken.push(best);
-    return best;
-  };
-  // The stack (Golgi) is near the nucleus: a few curved sacs, with small bubbles beside them.
-  const stack = take((p) => -Math.hypot(p[0] - n.x, p[1] - n.y));
-  if (stack) {
-    const away = Math.atan2(stack[1] - n.y, stack[0] - n.x);
-    const at = (x: number, y: number, pose: number, phase: number): Vec => [
-      stack[0] + x * Math.cos(away) - y * Math.sin(away) + 0.012 * size * pose * Math.cos(phase),
-      stack[1] + x * Math.sin(away) + y * Math.cos(away) + 0.012 * size * pose * Math.sin(phase),
-      30 * k,
-    ];
-    for (let s = 0; s < 4; s++) {
-      const [x, half] = [(s - 1.5) * 0.4 * span, span * (0.95 - 0.13 * Math.abs(s - 1.2))];
-      for (let i = 0; i < 5; i++)
-        add((u, pose) => {
-          const y = Math.sin(u * TURN);
-          return at(x - 0.34 * span * y * y + 0.05 * span * Math.cos(u * TURN), half * y, pose, 1);
-        }, { mark: 0.5, closed: true, spread: 0.5 * k, alpha: 0.9 });
-    }
-    for (const [x, y] of [[1.05, -0.7], [1.2, 0.1], [0.95, 0.85]])
-      add((u, pose) => at(span * (x + 0.1 * Math.cos(u * TURN)), span * (y + 0.1 * Math.sin(u * TURN)), pose, 1), {
-        mark: 0.5, closed: true, spread: 0.4 * k, alpha: 0.9,
-      });
-  }
-  // Mitochondria: beans with one wavy line inside, spread through the rest of the room.
-  for (let m = 0; m < 6; m++) {
-    const place = take((_, room) => room);
-    if (!place) break;
-    const [x, y] = place;
-    const tilt = Math.atan2(y - c.y, x - c.x) + Math.PI / 2 + 0.9 * (r() - 0.5);
-    const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
-    const [scale, phase, z] = [span * (0.92 + 0.16 * r()), r() * TURN, mix(8, 52, (m * 0.37 + 0.2) % 1) * k];
-    const bean = (px: number, py: number, pose: number): Vec => {
-      const bent = py + 0.24 * Math.cos(1.35 * px) - 0.12;
-      const [dx, dy] = [0.02 * size * pose * cos, 0.02 * size * pose * sin];
-      return [x + scale * (px * cos - bent * sin) + dx, y + scale * (px * sin + bent * cos) + dy, z];
+  const membrane = (c: Cell, plain: boolean) => {
+    // Rows of about the same length on every cell, so the edges are equally dense. None is laid where the photo hides it.
+    const share = dense * Math.min(0.75, c.radius / 150);
+    const long = clamp(110 / c.radius, 0.35, 1.4);
+    const arcs = (count: number, q: number, more: Partial<Row>) => {
+      const starts = around(240).filter((a) => [0.1, 0.5, 0.9].some((u) => fromPhoto(space, ...cellEdge(c, a + u * long, 0, q)) > -3));
+      const some = Math.max(1, Math.round((count * share * starts.length) / 240));
+      for (let i = 0; i < some; i++) {
+        const start = starts[Math.floor(((i + r()) / some) * starts.length)] ?? 0;
+        add((u, pose) => [...cellEdge(c, start + u * long, pose, q), 18 * k], more);
+      }
     };
-    const more = { mark: 0.5, phase };
-    for (let i = 0; i < 11; i++) {
-      const start = r() * TURN;
-      add((u, pose) => bean(Math.cos(start + u * TURN), 0.47 * Math.sin(start + u * TURN), pose), { ...more, closed: true, spread: 0.6 * k });
+    const small = c.radius < 83;
+    arcs(small ? 104 : 80, 1, { spread: (small ? 0.9 : 1.15) * k, alpha: 1.15 });
+    for (let i = 0; i < 9; i++) {
+      const t = (i + 0.6) / 9;
+      arcs((plain ? 13 : 17) * (1 - 0.6 * t), 1 - 0.42 * t ** 1.5, { spread: 0.022 * c.radius + 0.6, alpha: 0.72 * (1 - t) ** 1.1 + 0.1, phase: i, pace: 4 });
     }
-    for (let i = 0; i < 3; i++)
-      add((u, pose) => bean(0.72 * Math.sin(u * TURN), 0.19 * Math.sin(3.2 * Math.PI * Math.sin(u * TURN)), pose), {
-        ...more, closed: true, spread: 0.5 * k, alpha: 0.75,
-      });
+  };
+  // A nucleus: its edge, its DNA in small loops like the chromosome's, and in the main cell one denser spot.
+  // Only the main one is the chromosome's (mark 1). The others come into view with their cells.
+  const nucleus = (c: Disc, isMain: boolean) => {
+    const inside = (x: number, y: number, pose: number, lift = 0): Vec => [
+      c.x + c.radius * x + 0.018 * c.radius * pose,
+      c.y + c.radius * y - 0.012 * c.radius * pose,
+      (34 + 30 * Math.sqrt(Math.max(0, 1 - x * x - y * y)) + lift) * k,
+    ];
+    const uneven = (a: number) => 1 + 0.025 * Math.cos(2 * a + 1) + 0.015 * Math.cos(3 * a);
+    const core = { mark: isMain ? 1 : 0.5, closed: true };
+    const share = (isMain ? 1 : 0.8) * clamp(c.radius / 60, 0.42, 1);
+    for (let i = 0; i < 28 * share; i++) {
+      const start = r() * TURN;
+      add((u, pose) => {
+        const a = start + u * TURN;
+        return inside(uneven(a) * Math.cos(a), uneven(a) * Math.sin(a), pose);
+      }, { ...core, spread: 1.1 * k, pace: -2, alpha: 1.05 });
+    }
+    const loops = Math.round(84 * share);
+    for (let i = 0; i < loops; i++) {
+      const [a, q, turn, long] = [2.4 * i + 0.5 * r(), 0.86 * Math.sqrt((i + 0.5) / loops), r() * TURN, 0.13 + 0.07 * r()];
+      const [cx, cy] = [Math.cos(a) * q, Math.sin(a) * q];
+      add((u, pose) => {
+        const [x, y] = [long * (Math.sin(Math.PI * u) - 0.5), 0.55 * long * Math.sin(u * TURN)];
+        const b = turn + 0.2 * pose;
+        return inside(cx + x * Math.cos(b) - y * Math.sin(b), cy + x * Math.sin(b) + y * Math.cos(b), pose);
+      }, { ...core, alpha: 0.66, spread: 0.6 * k, phase: r() * TURN });
+    }
+    for (let i = 0; isMain && i < 18 * share; i++) {
+      const q = 0.21 * Math.sqrt((i + r()) / (18 * share));
+      add((u, pose) => inside(0.3 + q * Math.cos(u * TURN), -0.22 + q * Math.sin(u * TURN), pose, 8), { ...core, spread: 0.03 * c.radius });
+    }
+  };
+  membrane(main, false);
+  nucleus(n, true);
+  for (const c of others) {
+    membrane(c, true);
+    nucleus(c.nucleus, false);
   }
 
-  // Cargo on its way from the nucleus to the edge, where the way is in view.
-  const ways = Array.from({ length: 36 }, (_, i) => (i / 36) * TURN)
-    .map((a) => [a, [0.1, 0.4, 0.7, 0.95].reduce((sum, t) => sum + Math.min(12, fromPhoto(space, ...(between(a, t, 0).slice(0, 2) as [number, number]))), 0)])
-    .sort((a, b) => b[1] - a[1]);
-  const used: number[] = [];
-  for (const [a] of ways) {
-    if (used.length === 3) break;
-    if (used.some((b) => Math.cos(a - b) > 0.62)) continue;
-    const i = used.push(a) - 1;
-    add((u, pose) => {
-      const [x, y] = between(a + 0.2 * u * (i % 2 ? 1 : -1), 0.93 * u, pose, 1.1);
-      return [x, y, 40 * k];
-    }, { kind: KIND.cargo, mark: 0.5, pace: 15 + 2 * i, phase: (0.3 + i * 0.37) % 1, spread: 0.6 * k });
+  const count = foldsIn(main);
+  for (let f = 0; folds !== null && f < count; f++) {
+    const many = Math.round((10 - f) * clamp(n.radius / 50, 0.45, 1));
+    for (let i = 0; i < many; i++) {
+      const [long, start] = [0.5, (i + 0.5) / many];
+      add((u, pose) => {
+        const [x, y] = fold(n, count, folds, f, clamp(start * (1 + long) - long + u * long));
+        return [x + 0.018 * n.radius * pose, y - 0.012 * n.radius * pose, 40 * k];
+      }, { mark: 0.5, alpha: 0.9, spread: 0.55 * k });
+    }
   }
-  return rows;
+  // Mitochondria: beans with one wavy line inside.
+  for (const { x, y, radius, tilt } of beans) {
+    const [cos, sin, phase] = [Math.cos(tilt), Math.sin(tilt), r() * TURN];
+    const bean = (px: number, py: number, pose: number): Vec => {
+      const bent = py + 0.2 * Math.cos(1.35 * px) - 0.1;
+      return [x + radius * (px * cos - bent * sin) + 1.2 * k * pose * cos, y + radius * (px * sin + bent * cos) + 1.2 * k * pose * sin, 40 * k];
+    };
+    const more = { mark: 0.5, phase, closed: true };
+    for (let i = 0; i < (isSmall(main) ? 5 : 8); i++) {
+      const start = r() * TURN;
+      add((u, pose) => bean(Math.cos(start + u * TURN), 0.48 * Math.sin(start + u * TURN), pose), { ...more, spread: 0.55 * k, alpha: 0.95 });
+    }
+    for (let i = 0; radius > 9 && i < 2; i++)
+      add((u, pose) => bean(0.72 * Math.sin(u * TURN), 0.19 * Math.sin(3.2 * Math.PI * Math.sin(u * TURN)), pose), { ...more, spread: 0.45 * k, alpha: 0.75 });
+  }
+  for (const [i, way] of ways.entries())
+    add((u) => [...wayOut(n, way, u), 40 * k], { kind: KIND.cargo, mark: 0.5, pace: 14 + 3 * i, phase: 0.3 + 0.45 * i, spread: 0.5 * k });
+  // Very large cells need more rows than there are. Their edges get fewer.
+  return rows.length > ROWS ? cell(space, r, 0.9 * dense) : rows;
 }
 
 /** A curve through the points, measured along its length. */
@@ -864,8 +911,8 @@ function network(space: Space): Row[] {
         rows.push({ at: round(at), alt: round(moved(at)), closed: true, spread: 0.6 * k, alpha: 0.95, a: layer / last, b: layer / last, kind });
       }
     }
-  // The cell's parts become the nodes nearest to it.
-  const { x, y } = placesOf(space).cell;
+  // The cells' parts become the nodes nearest to the main cell.
+  const { x, y } = placesOf(space).cells[0];
   const far = (row: Row) => Math.hypot(row.at(0)[0] - x, row.at(0)[1] - y);
   for (const row of [...rows].sort((a, b) => far(a) - far(b)).slice(0, 30)) row.node = true;
 
@@ -1055,7 +1102,7 @@ export function buildShapes(space: Space): Float32Array[] {
 
 /** What the first changes need to know: the nucleus's middle, half the helix's length, and which change it is. */
 export function pathOf(now: Now, space: Space): [number, number, number, number] {
-  const { x, y } = placesOf(space).nucleus;
+  const { x, y } = placesOf(space).cells[0].nucleus;
   return [x, y, helixReach(space), now.from];
 }
 
@@ -1066,6 +1113,12 @@ export interface Dust {
   seed: Float32Array;
   /** Per grain: a fixed random direction, normally distributed. */
   scatter: Float32Array;
+}
+
+/** How many times ROWS grains a screen gets. A tablet touched by a finger has a computer's room and a phone's power. */
+export function dustLayers(width: number, height: number, coarse: boolean): number {
+  if (width < 700 || (coarse && Math.min(width, height) < 600)) return 22;
+  return coarse ? 45 : 60;
 }
 
 /** The grains themselves. They are the same in every shape and on every screen. */

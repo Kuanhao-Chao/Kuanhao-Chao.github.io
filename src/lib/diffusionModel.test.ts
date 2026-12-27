@@ -19,15 +19,17 @@ import {
   beads,
   buildDust,
   buildShapes,
+  cellEdge,
+  dustLayers,
   fromEdge,
   fromPhoto,
   helixAxis,
   netOf,
   nowAt,
   peaksOf,
+  pivot,
   placesOf,
   pointAt,
-  rim,
   routesOf,
   spin,
   waveFront,
@@ -50,6 +52,30 @@ const EVERY = {
   TABLET: { left: -320, right: 320, top: -138, bottom: 132, photoW: 96, photoH: 96, edge: 384 },
   SMALL_PHONE: { left: -160, right: 160, top: -68, bottom: 64, photoW: 52, photoH: 52, edge: 160 },
 } satisfies Record<string, Space>;
+/** The room on 15 screens, with the bottom of the first screen and the middle of the pause button. Measured on the live page. */
+const tall = (photoW: number, photoH: number, left: number, right: number, top: number, bottom: number, fold: number) => ({
+  space: { left, right, top, bottom, photoW, photoH, edge: right } as Space, fold, pause: [photoW - 8, photoH + 22],
+});
+const round = (photo: number, left: number, right: number, top: number, bottom: number, fold: number, below = -4) => ({
+  space: { left, right, top, bottom, photoW: photo, photoH: photo, edge: right } as Space, fold, pause: [photo, photo + below],
+});
+const SCREENS = {
+  '1920x1080': tall(144, 180, -304, 420, -382, 399, 629),
+  '1536x864': tall(144, 180, -304, 352, -381, 399, 414),
+  '1440x790': tall(144, 180, -304, 304, -378, 399, 343),
+  '1366x768': tall(137, 171, -311, 260, -377, 398, 322),
+  '1280x720': tall(128, 160, -320, 208, -374, 395, 277),
+  '1180x820': tall(118, 148, -310, 158, -376, 393, 375),
+  '1024x768': tall(102, 128, -170, 142, -370, 380, 329),
+  '1024x1366': tall(102, 128, -170, 142, -370, 380, 927),
+  '820x1180': round(96, -320, 320, -141, 132, 970, 8),
+  '768x1024': round(96, -320, 320, -138, 132, 817, 8),
+  '844x390': round(80, -128, 138, -132, 136, 189, 8),
+  '430x932': round(60, -215, 215, -76, 72, 803),
+  '390x664': round(60, -195, 195, -76, 72, 535),
+  '360x640': round(60, -180, 180, -76, 72, 511),
+  '320x568': round(52, -160, 160, -68, 64, 447),
+};
 const SIGNAL = SHAPES.length - 1;
 /** A row's points in its first pose, and its traits. */
 const rowsOf = (shape: Float32Array) =>
@@ -62,6 +88,16 @@ const dust = buildDust(4);
 
 const at = (space: Space, shapes: Float32Array[], i: number, seconds: number) =>
   pointAt(dust, shapes, i, { now: nowAt(seconds), seconds, space });
+
+describe('the dust', () => {
+  it('has twice as many grains on a tablet as on a phone, and more on a computer', () => {
+    for (const [width, height] of [[390, 664], [320, 568], [430, 932], [844, 390], [932, 430]]) expect(dustLayers(width, height, true)).toBe(22);
+    for (const [width, height] of [[768, 1024], [820, 1180], [1024, 768], [1366, 1024], [744, 1133]]) expect(dustLayers(width, height, true)).toBe(45);
+    for (const [width, height] of [[1440, 790], [1024, 768], [1280, 550], [1920, 1080]]) expect(dustLayers(width, height, false)).toBe(60);
+    // A narrow window on a computer has the phone's layout.
+    expect(dustLayers(500, 900, false)).toBe(22);
+  });
+});
 
 describe('the loop', () => {
   it('rests on each shape in turn, then becomes the next', () => {
@@ -78,7 +114,7 @@ describe('the loop', () => {
     expect(nowAt(-1)).toEqual(nowAt(ROUTES * LOOP_SECONDS - 1));
   });
 
-  it.each(Object.entries(SPACES))('never makes a grain jump: %s', (_, space) => {
+  it.each(Object.entries({ ...SPACES, SMALL_LAPTOP: EVERY.SMALL_LAPTOP, TABLET: EVERY.TABLET }))('never makes a grain jump: %s', (_, space) => {
     const shapes = buildShapes(space);
     const step = 1 / 60;
     let jump = 0;
@@ -162,7 +198,7 @@ describe('the shapes', () => {
   it('draws a right-handed double helix', () => {
     // Follow one strand. Toward the reader is +z and y is down, so on a right-handed helix the
     // turn from one point to the next, seen along the axis, is clockwise on screen.
-    for (const space of [DESKTOP, PHONE]) {
+    for (const space of [DESKTOP, PHONE, SCREENS['1024x768'].space]) {
       const [helix] = buildShapes(space);
       const [x, y] = helixAxis(space);
       let turns = 0;
@@ -200,44 +236,183 @@ describe('the shapes', () => {
     }
   });
 
-  it.each(Object.entries(EVERY))('keeps the photo inside the cell and all of its nucleus in view: %s', (name, space) => {
-    const { cell, nucleus } = placesOf(space);
-    /** How far out a place is, where the cell's edge is at 1. */
-    const out = (x: number, y: number) => {
-      const [dx, dy] = [x - cell.x, (y - cell.y) / cell.tall];
-      return Math.hypot(dx, dy) / (cell.radius * rim(Math.atan2(dy, dx), 0));
-    };
-    let seen = 0;
-    const sides = new Set<string>();
-    for (let i = 0; i < 360; i++) {
-      const a = (i / 180) * Math.PI;
-      const [x, y] = [Math.cos(a), Math.sin(a)];
-      const [ex, ey] = [cell.x + cell.radius * rim(a, 0) * x, cell.y + cell.tall * cell.radius * rim(a, 0) * y];
-      // The edge may go behind the photo, but never off the page or into the text.
-      if (fromPhoto(space, ex, ey) > 0) {
-        seen++;
-        expect(Math.min(ex - space.left, space.right - ex, ey - space.top, space.bottom - ey)).toBeGreaterThan(0);
-        if (Math.abs(ey) < space.photoH) sides.add(ex < 0 ? 'left' : 'right');
-        if (Math.abs(ex) < space.photoW) sides.add(ey < 0 ? 'above' : 'below');
+  describe.each(Object.entries(SCREENS))('the cells on a screen of %s', (_, { space, fold, pause }) => {
+    const { cells, beans, folds } = placesOf(space);
+    const [main, ...others] = cells;
+    const round = space.photoW === space.photoH;
+    const ANGLES = Array.from({ length: 120 }, (_, i) => (i / 60) * Math.PI);
+    const outline = (cell: (typeof cells)[number], pose = 0) => ANGLES.map((a) => cellEdge(cell, a, pose));
+    const size = (points: number[][], d: number) => Math.max(...points.map((p) => p[d])) - Math.min(...points.map((p) => p[d]));
+    const near = (points: readonly number[][], x: number, y: number) => Math.min(...points.map((p) => Math.hypot(p[0] - x, p[1] - y)));
+    const [first, second] = buildShapes(space).slice(CELL * POSES, CELL * POSES + 2).map(rowsOf);
+    /** The rows of the parts, in both poses, that belong to the main cell. */
+    const parts = [first, second].map((rows) =>
+      rows.filter(({ mark, kind, points: [[x, y]] }) => mark > 0 && kind === KIND.plain && Math.hypot(x - main.x, y - main.y) < 1.1 * main.radius)
+    );
+
+    it('are one with its parts and two plain ones, all small and round', () => {
+      expect(cells).toHaveLength(3);
+      for (const cell of cells) {
+        const [wide, high] = [0, 1].map((d) => size(outline(cell), d));
+        expect(wide).toBeLessThan(1.1 * 2 * space.photoW);
+        expect(wide / high).toBeGreaterThan(0.88);
+        expect(wide / high).toBeLessThan(1.14);
       }
-      const [nx, ny] = [nucleus.x + nucleus.radius * x, nucleus.y + nucleus.radius * y];
-      expect(fromPhoto(space, nx, ny)).toBeGreaterThan(0);
-      expect(out(nx, ny)).toBeLessThan(1);
-    }
-    expect(seen / 360).toBeGreaterThan(0.6);
-    if (['DESKTOP', 'LARGE', 'LAPTOP'].includes(name)) expect(nucleus.y).toBeLessThan(-space.photoH);
-    expect([...sides].sort()).toEqual(['above', 'below', 'left', 'right']);
-    const rows = rowsOf(buildShapes(space)[CELL * POSES]);
-    expect(rows.filter(({ kind }) => kind === KIND.cargo)).toHaveLength(3);
-    expect(rows.filter(({ mark }) => mark === 1).length).toBeGreaterThan(100);
+      expect(main.radius).toBeGreaterThan(1.2 * others[0].radius);
+      expect(others[0].radius).toBeGreaterThan(1.2 * others[1].radius);
+      expect(others[1].radius).toBeGreaterThan(12);
+      cells.forEach((a, i) => cells.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius + 5)));
+    });
+
+    it('have uneven outlines, each its own', () => {
+      const far = cells.map((cell) => outline(cell).map(([x, y]) => Math.hypot(x - cell.x, y - cell.y) / cell.radius));
+      for (const v of far) expect(Math.max(...v.slice(0, 60).map((n, i) => Math.abs(n - v[i + 60])))).toBeGreaterThan(0.02);
+      expect(Math.max(...far[0].map((n, i) => Math.abs(n - far[1][i])))).toBeGreaterThan(0.02);
+    });
+
+    it('stay on the first screen, clear of the menu, the words, the photo and the pause button', () => {
+      for (const cell of cells) {
+        for (const [x, y] of [...outline(cell, 1), ...outline(cell, -1)]) {
+          expect(x).toBeLessThan(space.right - 4);
+          expect(y).toBeGreaterThan(space.top + 3);
+          expect(y).toBeLessThan(Math.min(fold, space.bottom) - 5);
+          expect(x).toBeGreaterThan(round ? space.left + 5 : -space.photoW);
+        }
+        expect(near(outline(cell), pause[0], pause[1])).toBeGreaterThan(7);
+        expect(Math.hypot(cell.x - pause[0], cell.y - pause[1])).toBeGreaterThan(cell.radius);
+      }
+      // Only the main one may go behind the photo, and only with a corner.
+      for (const cell of others) for (const [x, y] of outline(cell)) expect(fromPhoto(space, x, y)).toBeGreaterThan(3);
+      let hidden = 0;
+      for (let i = 0; i < 2000; i++) {
+        const [a, q] = [2.4 * i, main.radius * Math.sqrt(i / 2000)];
+        if (fromPhoto(space, main.x + q * Math.cos(a), main.y + q * Math.sin(a)) < 0) hidden++;
+      }
+      expect(hidden / 2000).toBeLessThan(0.2);
+    });
+
+    it('show every nucleus whole, well inside its cell', () => {
+      for (const cell of cells) {
+        const { x, y, radius } = cell.nucleus;
+        expect(radius / cell.radius).toBeGreaterThan(0.33);
+        expect(radius / cell.radius).toBeLessThan(0.42);
+        for (const a of ANGLES) expect(fromPhoto(space, x + radius * Math.cos(a), y + radius * Math.sin(a))).toBeGreaterThan(3);
+        expect(near(outline(cell), x, y) - radius).toBeGreaterThan(0.08 * cell.radius);
+      }
+    });
+
+    it('keep every part in view, off the edge and off the other parts', () => {
+      expect(beans.length).toBeGreaterThanOrEqual(main.radius > 60 ? 3 : 1);
+      expect(beans.length).toBeLessThanOrEqual(main.radius > 60 ? 4 : 2);
+      expect(folds).not.toBeNull();
+      const edge = [-1, 1].flatMap((pose) => outline(main, pose));
+      /** Every third point of some rows is enough: they are 3 pixels apart at most. */
+      const some = (rows: { points: number[][] }[]) => rows.flatMap(({ points }) => points.filter((_, i) => i % 3 === 0));
+      const least = (points: number[][], far: (x: number, y: number) => number) => Math.min(...points.map(([x, y]) => far(x, y)));
+      const fromNucleus = (x: number, y: number) => Math.hypot(x - main.nucleus.x, y - main.nucleus.y) - main.nucleus.radius;
+      for (const rows of parts) {
+        expect(rows.length).toBeGreaterThan(40);
+        const all = some(rows);
+        expect(least(all, (x, y) => main.radius - Math.hypot(x - main.x, y - main.y))).toBeGreaterThan(0);
+        expect(least(all, (x, y) => near(edge, x, y))).toBeGreaterThan(2);
+        expect(least(all, (x, y) => fromPhoto(space, x, y))).toBeGreaterThan(1.5);
+        const outside = rows.filter(({ mark }) => mark < 1);
+        const middle = (points: number[][], d: number) => points.reduce((sum, p) => sum + p[d], 0) / points.length;
+        const of = beans.map((bean) =>
+          some(outside.filter(({ closed, points }) => closed && Math.hypot(middle(points, 0) - bean.x, middle(points, 1) - bean.y) < 0.5 * bean.radius))
+        );
+        for (const [i, points] of of.entries()) {
+          expect(points.length).toBeGreaterThan(40);
+          expect(least(points, fromNucleus)).toBeGreaterThan(1.5);
+          for (const other of of.slice(i + 1)) expect(least(points, (x, y) => near(other, x, y))).toBeGreaterThan(2);
+        }
+        // The folds are the open rows. They wrap the nucleus and touch nothing.
+        const folded = some(outside.filter(({ closed }) => !closed));
+        expect(folded.length).toBeGreaterThan(40);
+        expect(least(folded, fromNucleus)).toBeGreaterThan(1.5);
+        for (const other of of) expect(least(folded, (x, y) => near(other, x, y))).toBeGreaterThan(1.5);
+      }
+    });
+
+    it('move only a little', () => {
+      for (const cell of cells)
+        for (const a of ANGLES) {
+          const [one, two] = [1, -1].map((pose) => cellEdge(cell, a, pose));
+          expect(Math.hypot(one[0] - two[0], one[1] - two[1])).toBeLessThan(0.02 * cell.radius);
+        }
+      // From rest, with the slow turn: 3 pixels at most.
+      const [ax, ay, , most] = spin(CELL, 6, space);
+      expect(Math.abs(spin(CELL, 0, space)[3])).toBeLessThan(1e-9);
+      const [px, py] = pivot(CELL, space);
+      const turned = ([x, y, z]: number[], a: number) => {
+        const [dx, dy, c] = [x - px, y - py, 1 - Math.cos(a)];
+        const along = (dx * ax + dy * ay) * c;
+        return [px + dx * Math.cos(a) + ay * z * Math.sin(a) + ax * along, py + dy * Math.cos(a) - ax * z * Math.sin(a) + ay * along];
+      };
+      let far = 0;
+      first.forEach(({ mark, kind, points }, row) => {
+        if (!mark || kind !== KIND.plain) return;
+        points.forEach((p, i) => {
+          const q = second[row].points[i];
+          const rest = [0, 1].map((d) => (p[d] + q[d]) / 2);
+          for (const pose of [p, q])
+            for (const a of [-most, most]) {
+              const [x, y] = turned(pose, a);
+              far = Math.max(far, Math.hypot(x - rest[0], y - rest[1]));
+            }
+        });
+      });
+      expect(far).toBeLessThan(3);
+      expect(far).toBeGreaterThan(0.5);
+    });
+
+    it('send one or two copper dots from the nucleus towards the edge', () => {
+      const cargo = first.filter(({ kind }) => kind === KIND.cargo);
+      expect(cargo.length).toBeGreaterThanOrEqual(1);
+      expect(cargo.length).toBeLessThanOrEqual(2);
+      for (const { points } of cargo) {
+        const out = points.map(([x, y]) => Math.hypot(x - main.nucleus.x, y - main.nucleus.y) / main.nucleus.radius);
+        expect(out[0]).toBeLessThan(1.2);
+        expect(out[COLUMNS - 1]).toBeGreaterThan(out[0] + 0.15);
+        for (const [x, y] of points) {
+          expect(fromPhoto(space, x, y)).toBeGreaterThan(1.5);
+          expect(near(outline(main), x, y)).toBeGreaterThan(1.5);
+          for (const bean of beans) expect(Math.hypot(x - bean.x, y - bean.y)).toBeGreaterThan(0.6 * bean.radius);
+        }
+      }
+    });
   });
 
-  it('gives the cell an uneven outline', () => {
-    // Opposite sides of an even shape are the same.
-    for (const pose of [-1, 0, 1]) {
-      const uneven = Array.from({ length: 180 }, (_, i) => (i / 180) * Math.PI).map((a) => Math.abs(rim(a, pose) - rim(a + Math.PI, pose)));
-      expect(Math.max(...uneven)).toBeGreaterThan(0.05);
+  it('fills the nucleus of the main cell from the chromosome, and no other', () => {
+    for (const { space } of Object.values(SCREENS)) {
+      const { nucleus } = placesOf(space).cells[0];
+      const core = rowsOf(buildShapes(space)[CELL * POSES]).filter(({ mark }) => mark === 1);
+      expect(core.length).toBeGreaterThan(40);
+      for (const { points } of core) for (const [x, y] of points) expect(Math.hypot(x - nucleus.x, y - nucleus.y)).toBeLessThan(1.12 * nucleus.radius);
     }
+  });
+
+  it('shows a full turn of the helix above the photo on a screen about 1024 wide', () => {
+    for (const name of ['1024x768', '1024x1366', '1180x820'] as const) {
+      const { space } = SCREENS[name];
+      const [x, y] = helixAxis(space);
+      const across = (p: number[]) => p[0] * -y + p[1] * x;
+      // One piece of a strand: how far it runs along the axis for its share of a turn, and how wide it is.
+      const strand = rowsOf(buildShapes(space)[0]).find(({ points: p }) => Math.abs((p[1][0] - p[0][0]) * x + (p[1][1] - p[0][1]) * y) > 0.8)!.points;
+      let turns = 0;
+      for (let i = 1; i < COLUMNS; i++) {
+        const step = Math.atan2(across(strand[i]), strand[i][2]) - Math.atan2(across(strand[i - 1]), strand[i - 1][2]);
+        turns += Math.abs(step - 2 * Math.PI * Math.round(step / (2 * Math.PI))) / (2 * Math.PI);
+      }
+      const long = Math.abs((strand[COLUMNS - 1][0] - strand[0][0]) * x + (strand[COLUMNS - 1][1] - strand[0][1]) * y);
+      const radius = Math.max(...strand.map((p) => Math.hypot(across(p), p[2])));
+      let clear = 0;
+      for (let s = 0; s < 600; s++)
+        if ([-radius, radius].every((o) => { const [px, py] = [x * s - y * o, y * s + x * o]; return px < space.right && py > space.top && py < -space.photoH; })) clear++;
+      expect((clear * turns) / long).toBeGreaterThan(1);
+    }
+    // Wider screens keep the helix they had.
+    for (const name of ['1920x1080', '1440x790', '1366x768', '1280x720'] as const) expect(helixAxis(SCREENS[name].space)[0]).toBeCloseTo(Math.cos(0.96));
   });
 
   it.each(Object.entries(EVERY))('shows the whole chromosome, with four copper tips: %s', (_, space) => {

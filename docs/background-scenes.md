@@ -60,27 +60,31 @@ Only one ambient renderer runs. Diffusion isn't one of them: it lives in the her
 | ------- | -------------- | ---------------------------------------------------------------------- |
 | 0       | Double helix   | It turns about its axis, right-handed                                  |
 | 9       | Chromosome     | Its loops sway, it turns a few degrees, and dust runs along the thread |
-| 18      | Cell           | Dust streams round the nucleus and copper specks travel out from it    |
+| 18      | Three cells    | The edges breathe a little, and copper specks leave the largest nucleus |
 | 27      | Neural network | A copper signal takes one path through it, another path in each loop    |
 | 36      | Signal track   | Peaks rise and fall slowly, and the tallest tip is copper              |
 
-Each shape rests for 5 seconds and takes 4 to become the next. The dust is the same throughout: 30,720 grains on a computer and 11,264 on a phone. The shapes are drawings. The helix is right-handed, the DNA goes round each bead (nucleosome) about 1.65 times to the left, the chromosome's halves are copies, and both tracks share their peaks. Sizes and timing are chosen for the page, and the tracks are not data. The network and the cell are illustrations too: the network is a plain one from left to right, not one of the published models.
+Each shape rests for 5 seconds and takes 4 to become the next. The dust is the same throughout: 30,720 grains on a computer, 23,040 on a tablet and 11,264 on a phone (`dustLayers`). The shapes are drawings. The helix is right-handed, the DNA goes round each bead (nucleosome) about 1.65 times to the left, the chromosome's halves are copies, and both tracks share their peaks. Sizes and timing are chosen for the page, and the tracks are not data. The network and the cells are illustrations too: the network is a plain one from left to right, not one of the published models.
 
 The first three changes tell one story, and each has its own order in `pointAt`:
 
 - **Helix to chromosome:** the lower left end leaves first and winds into beads. The upper right end folds into the X last.
-- **Chromosome to cell:** the view zooms out. The thread and beads run back behind the photo, and the X loosens into the nucleus. The rest of the cell closes in from outside. The X is never drawn inside a finished nucleus, because chromosomes loosen as the nuclear edge forms.
-- **Cell to network:** the cell's edge loosens first. Its nucleus and other parts tighten into the nearest nodes.
+- **Chromosome to cell:** the view zooms out. The thread and beads run back behind the photo, and the X loosens into the nucleus of the largest cell. Its other parts and the two small cells close in from outside. The X is never drawn inside a finished nucleus, because chromosomes loosen as the nuclear edge forms.
+- **Cell to network:** the cells' edges loosen first. The nuclei and other parts tighten into nodes.
 
-The cell and the network are drawn round the photo (December 2026, the owner's picks from drafts):
+The cells and the network are the owner's picks from drafts (December 2026):
 
-- **Cell:** the photo is inside it. Its edge passes on all four sides, and the nucleus is in full view, above the photo where there is room and beside it otherwise. `cellPlace` fits both to the page.
-- **Network:** 30 to 40 nodes in layers from left to right (`netOf`). The middle layers part above and below the photo, so no node is hidden behind it. On a phone the name is right under the photo, so the layers there stay above it.
+- **Cells:** three small ones beside the photo, about 210, 130 and 90 pixels wide on a laptop and 100, 60 and 45 on a phone. One large cell round the photo came before them. It stretched to fill the page, so it was a tube on a small laptop and a flat disc on a phone, and it was too large everywhere. So `cellPlaces` sizes the cells by the photo and never stretches them. A corner of a tall photo may cover a little of the largest one.
+- **Inside the largest cell** (`partsOf`): a nucleus about 40% of its width with DNA and a nucleolus, one set of folds, up to 4 mitochondria and 1 or 2 copper specks. A part is placed only where it has room, and is left out otherwise. The small cells have a nucleus only.
+- **Quiet life:** the edges breathe by at most 2% and no part drifts more than 3 pixels.
+- **Network:** it goes all round the photo, with 30 to 40 nodes in layers from left to right (`netOf`). The middle layers part above and below the photo, so no node is hidden behind it. On a phone the name is right under the photo, so the layers there stay above it.
 - **Signals:** `routesOf` picks four paths, each from the first layer to the last along real links. The loop's number decides which one is lit, so the whole animation repeats after four loops (180 seconds). A node or link belongs to several paths at once, which is why `kind` holds one bit for each.
 
 `placesOf` also looks for the largest chromosome that is in full view.
 
-The scene has to stay quieter than the words next to it. At rest it covers at most 2.5% of the first screen, changes at most 4% of it a second, fills at most 35% of the space round the photo (55% for the cell and the network, which have to be on all four sides of it), and never touches text. `audit:hero` measures all of these.
+Below about 1250 pixels there is little page to the right of the photo. The double helix is steeper there (`narrow`), so that at least one full turn stays in view above the photo.
+
+The scene has to stay quieter than the words next to it. At rest it covers at most 2.5% of the first screen, changes at most 4% of it a second, fills at most 35% of the space round the photo (55% for the network, which has to be on all four sides of it; at 1024 pixels the limits are 40% and 65%, but still 35% for the cells), and never touches text. `audit:hero` measures all of these.
 
 ### How it draws
 
@@ -128,7 +132,7 @@ Only the Rap1 letters are real data, and only the nucleosome is to scale. The re
 
 ### Checks
 
-`npm run audit:hero` runs Chromium and WebKit on desktop and phone sizes in light and dark, and takes about a minute after a build. It also checks the opening screen at ten sizes and the type sizes of the eight main pages. `HERO_UI_BASE_URL` points it at a running server, `HERO_UI_BROWSERS` picks engines, and `--quick` is Chromium alone. It is local only, because WebGL2 in the `site-audit.yml` browsers is unconfirmed.
+`npm run audit:hero` runs Chromium and WebKit on desktop, small laptop, tablet and phone sizes in light and dark, and takes about a minute after a build. It also checks the opening screen at ten sizes and the type sizes of the eight main pages. `HERO_UI_BASE_URL` points it at a running server, `HERO_UI_BROWSERS` picks engines, and `--quick` is Chromium alone. It is local only, because WebGL2 in the `site-audit.yml` browsers is unconfirmed.
 
 - **WebGL has no pixels to read back** after a frame. The audit compares screenshots with the canvas shown and hidden.
 - **Freeze the clock between those screenshots** (`clock.pauseAt`), since an installed Playwright clock keeps running.

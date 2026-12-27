@@ -27,6 +27,7 @@ import {
   WIDTH,
   buildDust,
   buildShapes,
+  dustLayers,
   helixAxis,
   nowAt,
   pointAt,
@@ -193,7 +194,7 @@ void main() {
   colour = vec4(vColour.rgb * a, a);
 }`;
 
-const isCoarse = () => matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+const layers = () => dustLayers(innerWidth, innerHeight, matchMedia('(pointer: coarse)').matches);
 
 export function createDiffusionRenderer(
   canvas: HTMLCanvasElement,
@@ -202,7 +203,7 @@ export function createDiffusionRenderer(
   const context = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
   if (!context || context.isContextLost()) return null;
   const gl: WebGL2RenderingContext = context;
-  const dust: Dust = buildDust(isCoarse() ? 22 : 60);
+  const dust: Dust = buildDust(layers());
 
   let program: WebGLProgram | null = null;
   let vertices: WebGLVertexArrayObject | null = null;
@@ -466,7 +467,7 @@ export function drawStill(canvas: HTMLCanvasElement, layout: Layout): void {
   const context = canvas.getContext('2d');
   if (!context) return;
   const { colours, scale } = palette();
-  const dust = buildDust(isCoarse() ? 14 : 44);
+  const dust = buildDust(Math.round(0.7 * layers()));
   const shapes = buildShapes(layout.space);
   const dpr = Math.min(devicePixelRatio || 1, 2);
   [canvas.width, canvas.height] = [Math.round(layout.width * dpr), Math.round(layout.height * dpr)];
