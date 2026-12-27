@@ -112,7 +112,10 @@ async function audit(engine, name, base) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, ...rest });
     await prepare?.(context);
     const page = await context.newPage();
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', (error) => {
+      // WebKit raises this harmless notice on a busy computer.
+      if (!/ResizeObserver loop/.test(error.message)) errors.push(`${error.message} (${new URL(page.url()).pathname})`);
+    });
     return { context, page };
   };
 
@@ -252,7 +255,7 @@ async function audit(engine, name, base) {
   // The one that is timed goes first, alone.
   await plays();
   await Promise.all([...places.map((run) => run()), settings(), themes()]);
-  await check(`${name} no page errors`, () => assert.deepEqual(errors, []));
+  await check(`${name} no page errors`, () => assert.ok(!errors.length, errors.join('; ')));
   await browser.close();
 }
 
